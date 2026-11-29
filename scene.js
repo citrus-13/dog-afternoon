@@ -72,7 +72,7 @@ uniform sampler2D uMouthPatch;
 uniform vec4 uMouthRect;
 uniform float uMouthClose;
 uniform vec4 uTouch;
-uniform vec2 uDirection;
+uniform vec2 uCoatStep;
 uniform float uContact;
 uniform float uFurPress;
 uniform vec4 uEyeA;
@@ -101,14 +101,15 @@ void main(){
   float contact=uContact*exp(-dot(offset,offset)*mix(340.,205.,uContact));
   vec2 pressOffset=(vUV-uTouch.zw)*vec2(1.,.60);
   float press=uFurPress*exp(-dot(pressOffset,pressOffset)*mix(390.,250.,uFurPress));
-  vec2 brushedUV=coatUV-uDirection*contact*.0038-vec2(0.,press*.0062)-vCoat.xy*vec2(.007,.013);
+  // Stroke direction changes the nap. Never translate the face texture with the pointer.
+  vec2 brushedUV=coatUV-vCoat.xy*uCoatStep;
   vec4 brushed=dogTexture(brushedUV);
   float inside=smoothstep(.85,.99,min(coat.a,brushed.a));
   vec3 fur=mix(coat.rgb,brushed.rgb,inside);
   float rim=press*smoothstep(-.047,.035,-pressOffset.y);
   float strands=dot(brushed.rgb-coat.rgb,vec3(.30,.59,.11));
   float lay=inside*(vCoat.w+clamp(strands*vCoat.z*.62,-.068,.075));
-  gl_FragColor=vec4(fur*(1.-contact*.115-press*.062-rim*.064+lay+vPadLight),coat.a);
+  gl_FragColor=vec4(fur*(1.-contact*.059-press*.032-rim*.027+lay+vPadLight),coat.a);
 }`;
 
 export class DogScene{
@@ -169,7 +170,7 @@ export class DogScene{
     this.indexBuffer=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);this.indexCount=indices.length;
     this.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.uniforms=Object.fromEntries(
-      ['uTouch','uDirection','uContact','uFurPress','uImage','uEyeA','uEyeB','uEyeAxes','uEyeAspect','uExpression','uMouthPatch','uMouthRect','uMouthClose']
+      ['uTouch','uCoatStep','uContact','uFurPress','uImage','uEyeA','uEyeB','uEyeAxes','uEyeAspect','uExpression','uMouthPatch','uMouthRect','uMouthClose']
         .map(name=>[name,gl.getUniformLocation(program,name)])
     );
     gl.uniform1i(this.uniforms.uImage,0);
@@ -337,15 +338,28 @@ export class DogScene{
     this.cheeks=[];this.eyeSpan=0;
     if(rightEye){
       const gap=this.eyeSpan=Math.hypot(rightEye[0]-leftEye[0],(rightEye[1]-leftEye[1])*aspect);
-      const mx=(leftEye[0]+rightEye[0])/2,my=(leftEye[1]+rightEye[1])/2;
       this.cheeks=this.rig.eyes.map(([x,y],side)=>[
         x+(noseX-x)*.16+(side?1:-1)*gap*.12,y+(noseY-y)*.58,gap*.31,gap*.29/aspect
       ]);
-      this.faceCenter=[mx,(my+noseY)*.5];
-      this.neckPivot=[mx,noseY+gap*.42/aspect];
     }
     this.playPaw=Math.max(0,this.rig.paws.findIndex(([,y])=>y>.60));
     const [chinX,chinY]=this.face.chin;
+    // Keep the measured face inside a rigid plateau. Only the surrounding
+    // neck/shoulder blends into the body; eyes and muzzle share one transform.
+    const landmarks=[this.face.head,this.face.chin,[noseX-noseWidth,noseY-noseHeight],
+      [noseX+noseWidth,noseY+noseHeight],...this.rig.eyes.flatMap(([x,y,rx,ry])=>[[x-rx,y-ry],[x+rx,y+ry]])];
+    const left=Math.min(...landmarks.map(p=>p[0]))-.014,right=Math.max(...landmarks.map(p=>p[0]))+.014;
+    const bottom=Math.max(...landmarks.map(p=>p[1]))+.012;
+    const span=Math.max(.065,right-left),depth=Math.max(.10,bottom-this.face.head[1]);
+    let clearance=Infinity;
+    if(!photoShape)for(const [x,y] of landmarks)for(const [px,py,rx,ry] of this.rig.paws){
+      const distance=Math.hypot(x-px,(y-py)*aspect),radial=Math.hypot((x-px)/rx,(y-py)/ry);
+      clearance=Math.min(clearance,distance*(1-1/Math.max(1,radial)));
+    }
+    this.headFrame={left,right,bottom,fadeX:Math.max(.075,span*.70),fadeY:Math.max(.075,depth*.38),
+      pivotX:photoShape?(left+right)*.5:right+.045,pivotY:bottom+.025,
+      radius:Math.hypot(right-left,(bottom+.025-this.face.head[1])*aspect),
+      travel:photoShape?.024:clamp(clearance*.5,.0085,.016)};
     this.muzzle=[
       (noseX+chinX)*.5,(noseY+chinY)*.5,
       Math.max(.04,Math.abs(noseX-chinX)*.5+noseWidth),
@@ -992,26 +1006,49 @@ export class DogScene{
     }
     return active?pads:null;
   }
-  deform(u,v,pose){
+  headTransform(pose){
+    const frame=this.headFrame,aspect=this.bounds.h/this.bounds.w;
+    let headAngle=pose.headTurn+pose.neckPitch+pose.chin*.030+pose.sniff*.015+pose.cheekLean*.035;
+    let headShift=pose.shoulderShift-pose.sniff*.006+pose.cheekLean*Math.min(.012,(this.eyeSpan||0)*.12);
+    let headRise=pose.headLift+pose.shoulderRise+pose.chin*.003;
+    // Several small reflexes can peak together after release. Limit their
+    // combined excursion before skinning, so the resting jaw cannot pull
+    // away from its planted wrist. Deliberate care keeps its explicit reach.
+    const excursion=Math.hypot(headShift,headRise*aspect)+Math.abs(headAngle)*frame.radius;
+    // Let the dog look back after a stroke that finishes past its shoulder.
+    const lookBack=this.returnTarget&&this.returnTarget.u>frame.right+frame.fadeX?this.returnSniff*.0135:0;
+    const limit=Math.max(frame.travel,lookBack,Math.abs(pose.cheekLean)*.016)+(pose.careWeight||0)*.12;
+    const settle=Math.min(1,limit/Math.max(.0001,excursion));
+    headAngle*=settle;headShift*=settle;headRise*=settle;
+    return {sin:Math.sin(headAngle),cos:Math.cos(headAngle)-1,shift:headShift,rise:headRise,
+      active:Math.abs(headAngle)+Math.abs(headShift)+Math.abs(headRise)>.0001};
+  }
+  deform(u,v,pose,head=this.headTransform(pose)){
     const {w,h}=this.bounds,aspect=h/w;
+    const frame=this.headFrame;
+    let skull=smooth(frame.left-frame.fadeX,frame.left,u)*(1-smooth(frame.right,frame.right+frame.fadeX,u))
+      *(1-smooth(frame.bottom,frame.bottom+frame.fadeY,v));
+    // Uploaded pictures only have inferred feet/ears. Their head transition
+    // ends toward the lower body without pretending those guesses are joints.
+    if(!this.photoShape)for(const paw of this.rig.paws)skull*=smooth(.45,1.8,regionRadius(u,v,paw));
+    const px=u-frame.pivotX,py=(v-frame.pivotY)*aspect;
+    const headDX=head.cos*px-head.sin*py+head.shift;
+    const headDY=(head.sin*px+head.cos*py)/aspect-head.rise;
     if(this.photoShape){
       const [left,top,width,height]=this.photoShape.box;
-      const [hx,hy]=this.face.head;
-      const head=1-smooth(.15,2.6,regionRadius(u,v,[hx,hy,width*.28,height*.26]));
       const center=left+width*.5, ground=top+height;
       const planted=clamp((ground-v)/height);
-      const dx=(pose.shoulderShift*.66+pose.headTurn*(hy-v)*aspect)*head
-        +(u-center)*(pose.breath*.45+(this.thickness-1)*.16)*planted;
-      const dy=-(pose.headLift+pose.shoulderRise*.76+pose.sniff*.015)*head
-        -planted*(pose.breath*height*.70+pose.chest*.012)
-        +pose.furPress*.017*Math.exp(-((u-pose.pressX)**2+(v-pose.pressY)**2)*125);
+      const dx=headDX*skull
+        +(u-center)*(pose.breath*.45+(this.thickness-1)*.16)*planted*(1-skull);
+      const dy=headDY*skull
+        -planted*(pose.breath*height*.70+pose.chest*.012)*(1-skull);
       return this.displaceCoat(u,v,pose,dx,dy);
     }
-    const {head:[headX,headY],chin:[chinX,chinY]}=this.face;
+    const [,chinY]=this.face.chin;
     const {paws,touch:{nose,chest,side,tail}}=this.rig;
-    let dx=0,dy=torso(u)*(v-.47)*(this.thickness-1);
+    let dx=0,dy=torso(u)*(v-.47)*(this.thickness-1)*(1-skull);
     const ribcage=smooth(.27,.48,u)*(1-smooth(.66,.84,u));
-    dy+=ribcage*(v-.47)*pose.breath;
+    dy+=ribcage*(v-.47)*pose.breath*(1-skull);
 
     // Weight transfers through the shoulder, with the rear and planted feet
     // carrying the load. Carry the whole upper silhouette through the shift.
@@ -1019,40 +1056,23 @@ export class DogScene{
     let shoulder=(1-smooth(.34,.88,u))*planted;
     // The foot silhouette is the anchor, including when a neck turn would
     // otherwise slide an entire front leg. Explicit paw gestures are added later.
-    for(const paw of paws)shoulder*=smooth(.16,2.8,regionRadius(u,v,paw));
-    dx+=shoulder*pose.shoulderShift;
-    dy-=shoulder*pose.shoulderRise;
-    // Spread the neck tilt over the shoulder. Rotating the muzzle alone can
-    // pinch the cheek of profile dogs that rest their face on a front paw.
-    if(Math.abs(pose.neckPitch)>.0001){
-      const pivotX=Math.max(headX,chinX,nose[0])+.092;
-      const [pitchX,pitchY]=turn(u,v,pivotX,Math.min(.79,chinY+.045),pose.neckPitch,aspect);
-      dx+=shoulder*pitchX;
-      dy+=shoulder*pitchY;
-    }
-    const headAngle=pose.headTurn+pose.chin*.030+pose.sniff*.015;
-    const movingHead=Math.abs(headAngle)+Math.abs(pose.headLift)+pose.sniff>.001&&u<.58;
+    for(const paw of paws)shoulder*=smooth(.45,1.8,regionRadius(u,v,paw));
+    dx+=shoulder*(1-skull)*pose.shoulderShift*.40;
+    dy-=shoulder*(1-skull)*pose.shoulderRise*.40;
     const movingPaws=pose.paw+pose.stretch>.001&&u<.46;
     // During care, move the muzzle with the head and taper the correction
     // before it reaches either front paw.
     let muzzle=0;
-    if(pose.careWeight>.001&&(movingHead||movingPaws)){
+    if(pose.careWeight>.001&&(head.active||movingPaws)){
       let pawDistance=Infinity;
       for(const paw of paws)pawDistance=Math.min(pawDistance,regionRadius(u,v,paw));
       const mouthWeight=1-smooth(1.18,3.1,regionRadius(u,v,this.muzzle));
       muzzle=pose.careWeight*mouthWeight*smooth(.98,1.75,pawDistance);
     }
-    if(movingHead){
-      const neckX=Math.max(headX,chinX,nose[0])+.092;
-      let skull=(1-smooth(neckX-.05,neckX+.10,u))*(1-smooth(chinY+.012,chinY+.125,v));
-      for(const [px,py,rx,ry] of paws){
-        const pawRadius=((u-px)/(rx*.92))**2+((v-py)/(ry*.96))**2;
-        skull*=smooth(.34,5.1,pawRadius);
-      }
+    if(head.active){
       skull+=muzzle*(1-skull);
-      const [hx,hy]=turn(u,v,neckX,headY*.40+nose[1]*.60,headAngle,aspect);
-      dx+=skull*(hx-pose.sniff*.006);
-      dy+=skull*(hy-pose.headLift-pose.chin*.003);
+      dx+=skull*headDX;
+      dy+=skull*headDY;
     }
     if(Math.abs(pose.earLocalA)+Math.abs(pose.earLocalB)+pose.listen+pose.listenFar>.0001){
       const count=this.rig.secondEar?2:1;
@@ -1062,9 +1082,9 @@ export class DogScene{
         const rootY=ey+ry*(this.rig.uprightEar?.74:-.78);
         const local=i===0?pose.earLocalA:pose.earLocalB;
         const orient=(i===0?pose.listen:pose.listenFar)*(this.rig.uprightEar?.14:.18);
-        const angle=outward*(local+orient);
+        const angle=outward*(local*.70+orient);
         if(Math.abs(angle)<.0001)continue;
-        const weight=jointWeight(u,v,ear);
+        const weight=1-smooth(.55,1.8,regionRadius(u,v,ear));
         const [exShift,eyShift]=turn(u,v,ex-outward*rx*.40,rootY,angle,aspect);
         dx+=weight*exShift;
         dy+=weight*eyShift;
@@ -1074,12 +1094,12 @@ export class DogScene{
       const reach=pose.stretch*(1-muzzle);
       const recoil=1-muzzle*.86;
       for(let index=0;index<paws.length;index++){
-        const area=paws[index],strength=index===0?pose.pawA:pose.pawB;
+        const area=paws[index],strength=(index===0?pose.pawA:pose.pawB)*(.32+.68*(pose.careWeight||0));
         const [px,py,rx]=area;
-        let weight=1-smooth(.70,8,regionRadius(u,v,area));
+        let weight=1-smooth(.70,1.8,regionRadius(u,v,area));
         if(paws.length>1){
           // At overlapping wrists, divide the pull smoothly between both feet.
-          const other=1-smooth(.70,7,regionRadius(u,v,paws[1-index]));
+          const other=1-smooth(.70,1.8,regionRadius(u,v,paws[1-index]));
           weight*=weight/(weight+other+.0001);
         }
         const [pxShift,pyShift]=turn(u,v,px+rx*.78,py-area[3]*.38,-strength*.080,aspect);
@@ -1091,28 +1111,15 @@ export class DogScene{
     }
     if(pose.chest>.001){
       const [cx,cy]=chest;
-      const breathing=pose.chest*jointWeight(u,v,chest);
+      const breathing=pose.chest*jointWeight(u,v,chest)*(1-skull);
       dx+=breathing*(u-cx)*.044;
       dy+=breathing*((v-cy)*.071-.016);
     }
     if(pose.side>.001){
-      const lean=pose.side*jointWeight(u,v,side);
+      const lean=pose.side*jointWeight(u,v,side)*(1-skull);
       dx+=lean*.003;
       dy+=lean*.021;
     }
-    if(pose.furPress>.001){
-      const distance=(u-pose.pressX)**2*1.8+(v-pose.pressY)**2*.65;
-      dy+=Math.exp(-distance*168)*pose.furPress*.018;
-    }
-    if(pose.coatDepth>.001){
-      const radius=((u-pose.touchX)/.085)**2+((v-pose.touchY)/.14)**2;
-      dy+=Math.exp(-radius)*pose.coatDepth*.020;
-    }
-    if(pose.back>.001){
-      const nearby=((u-pose.touchX-.030)/.17)**2+((v-pose.touchY)/.15)**2;
-      dy+=Math.exp(-nearby)*pose.back*.0045;
-    }
-
     const root=this.tail,perk=pose.tailPerk??0;
     if(u>root.x-.025&&(Math.abs(pose.wag)+perk+pose.tailStraight+pose.tailCurl)>.001){
       if(root.extended){
@@ -1143,6 +1150,16 @@ export class DogScene{
   }
   displaceCoat(u,v,pose,dx,dy){
     const {x,y,w,h}=this.bounds,aspect=h/w;
+    // When a dog deliberately reaches to sniff a still hand, the front of
+    // the body comes forward with the nose. Spread the shift through the
+    // trunk so the chin and the paw it rests on travel together.
+    if(pose.palmShift||pose.palmRise){
+      const shoulder=this.photoShape
+        ?1-smooth(this.headFrame.bottom,this.headFrame.bottom+Math.max(.17,this.photoShape.box[3]*.50),v)
+        :1-smooth(this.headFrame.right+.04,.94,u);
+      dx+=pose.palmShift*shoulder;
+      dy-=pose.palmRise*shoulder;
+    }
     if(pose.mealReach){
       const weight=this.mealHeadWeight(u,v);
       dx+=pose.mealReach.x*weight;
@@ -1167,32 +1184,14 @@ export class DogScene{
       }
       dy-=jaw*pose.mouthClose*Math.min(.009,ry*.14)*(this.mouthPatch?.5:1);
     }
-    if(Math.abs(pose.cheekLean)>.001&&this.eyeSpan){
-      const [cx,cy]=this.faceCenter,gap=this.eyeSpan;
-      const ex=(u-cx)/gap,ey=(v-cy)*aspect/gap;
-      let face=1-smooth(.94,2.40,ex*ex*.73+ey*ey);
-      if(face){
-        if(!this.photoShape)for(const paw of this.rig.paws)face*=smooth(.56,1.70,regionRadius(u,v,paw));
-        const [px,py]=this.neckPivot;
-        const [tx,ty]=turn(u,v,px,py,pose.cheekLean*.075,aspect);
-        dx+=face*(tx+pose.cheekLean*gap*.075);
-        dy+=face*ty;
-      }
-    }
-    if(this.coatTrail.active&&!this.reduce.matches){
-      const nap=this.coatTrail.at(u,v);
-      dx+=nap[0]*.0036;dy+=(nap[1]*.0036-nap[2]*.0028)/aspect;
-    }
     if(pose.pads){
       for(const pad of pose.pads){
         const px=(u-pad.u)/pad.radius,py=(v-pad.v)*aspect/pad.radius;
         const r2=px*px+py*py;
         if(r2>=1||pad.load<.008)continue;
         const bell=pad.load*(1-r2)**2;
-        // Carry the coat with the fingers; the sloping lip catches light.
-        dx+=bell*pose.skinX*pad.radius*.32;
-        dy+=bell*(.085+pose.skinY*.23)*pad.radius/aspect;
-        shade+=bell*(-.09+.27*(px*.40+py*.85)+.15*(px*pose.skinX+py*pose.skinY));
+        // A fingertip changes the local light on the hair, not the shape of the dog.
+        shade+=bell*(-.064+.15*(px*.40+py*.85)+.070*(px*pose.skinX+py*pose.skinY));
       }
     }
     return {x:x+w*(u+dx),y:y+h*(v+dy),shade:clamp(shade,-.19,.14)};
@@ -1529,9 +1528,9 @@ export class DogScene{
       pads,skinX:this.skinX,skinY:this.skinY,tailPerk:tailPerk*motion,cheekLean:this.cheekLean*motion,
       earLocalA:this.earAngles[0]*motion,earLocalB:this.earAngles[1]*motion,
       listen:this.listen*motion,listenFar:this.listenFar*motion,
-      shoulderShift:(this.shoulderShift+this.palmShift+this.cupLean*.025)*motion+greeting*(this.searchStance?.toward??0)*.027,shoulderRise:(this.shoulderRise+this.palmRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
+      palmShift:this.palmShift*motion,palmRise:this.palmRise*motion,
+      shoulderShift:(this.shoulderShift+this.cupLean*.025)*motion+greeting*(this.searchStance?.toward??0)*.027,shoulderRise:(this.shoulderRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
       touchX,touchY,pressX,pressY,
-      coatDepth:['chest','side','back'].includes(surfaceZone)?pressure*pile*motion:0,
       careWeight:careWeight*motion,ballReach:this.action?.kind==='ball',
       pawReachX:catchAt?clamp((catchAt.u-px)*1.9,-rx*.95,rx*.95):Math.min(.046,rx*.85),
       pawReachY:catchAt?clamp((catchAt.v-py)*1.8,-ry*.78,ry*1.12):-.018,
@@ -1578,13 +1577,16 @@ export class DogScene{
     if(this.stage.dataset.coatBrushed!==String(coatActive))this.stage.dataset.coatBrushed=String(coatActive);
     if(this.gl){
       const gl=this.gl;
+      const head=this.headTransform(pose);
       for(let i=0,j=0;i<this.uv.length;i+=2,j+=3){
-        const p=this.deform(this.uv[i],this.uv[i+1],pose);
+        const p=this.deform(this.uv[i],this.uv[i+1],pose,head);
         this.positions[j]=p.x/this.width*2-1;this.positions[j+1]=1-p.y/this.height*2;this.positions[j+2]=p.shade;
       }
       gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(this.program);gl.bindBuffer(gl.ARRAY_BUFFER,this.positionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,this.positions);
       gl.uniform4f(this.uniforms.uTouch,touchX,touchY,pressX,pressY);
-      gl.uniform2f(this.uniforms.uDirection,this.dx*motion,this.dy*motion);gl.uniform1f(this.uniforms.uContact,pressure);
+      const strandStep=Math.min(.85,b.w*.0018)*motion;
+      gl.uniform2f(this.uniforms.uCoatStep,strandStep/b.w,strandStep/b.h);
+      gl.uniform1f(this.uniforms.uContact,pressure);
       gl.uniform4f(this.uniforms.uExpression,lids[0]*motion,lids[1]*motion,this.gazeX*motion,this.gazeY*motion);
       gl.uniform1f(this.uniforms.uFurPress,this.furPress);
       gl.uniform1f(this.uniforms.uMouthClose,this.mouthPatch?pose.mouthBlend:0);
@@ -1627,31 +1629,23 @@ export class DogScene{
     if(this.stage.dataset.behavior!==behavior)this.stage.dataset.behavior=behavior;
   }
   drawCanvasPose(ctx,pose,dpr,texture){
-    // At rest only the ribcage moves. A single strip per column gives the
-    // same vertical breathing transform without drawing the joint mesh.
-    const activity=Math.abs(pose.shoulderShift)+Math.abs(pose.shoulderRise)+Math.abs(pose.neckPitch)
+    const activity=Math.abs(pose.palmShift)+Math.abs(pose.palmRise)+Math.abs(pose.shoulderShift)+Math.abs(pose.shoulderRise)+Math.abs(pose.neckPitch)
       +Math.abs(pose.headLift)+Math.abs(pose.headTurn)+Math.abs(pose.ear)+pose.earFold+Math.abs(pose.earLocalA)+Math.abs(pose.earLocalB)+pose.listen+pose.listenFar+pose.chin
-      +pose.sniff+pose.paw+pose.stretch+pose.side+pose.chest+pose.back+pose.furPress+pose.coatDepth
+      +pose.sniff+pose.paw+pose.stretch+pose.side+pose.chest
       +(pose.mouthClose??0)+(pose.mealReach?1:0)+Math.abs(pose.wag)+pose.tailStraight+pose.tailCurl+Math.abs(pose.cheekLean);
-    if(activity<.0005&&!this.coatTrail.active){
-      const b=this.bounds,sw=this.image.width/64,dw=b.w/64;
-      if(!pose.breath&&this.thickness===1){
-        ctx.drawImage(texture,b.x,b.y,b.w,b.h);return;
-      }
-      for(let i=0;i<64;i++){
-        const u=i/64,depth=torso(u)*(this.thickness-1)+smooth(.27,.48,u)*(1-smooth(.66,.84,u))*pose.breath;
-        const bleed=i<63?Math.min(1/dpr,dw*.12):0;
-        ctx.drawImage(texture,i*sw,0,sw+bleed*sw/dw,this.image.height,
-          b.x+b.w*u,b.y-b.h*.47*depth,dw+bleed,b.h*(1+depth));
-      }
-      return;
+    // Use the same rig at rest and under the finger. Switching to column
+    // strips at release used to change the shape of the face and ribcage.
+    if(activity<.0005&&Math.abs(pose.tailPerk)<.0005&&!pose.breath&&this.thickness===1){
+      const b=this.bounds;
+      ctx.drawImage(texture,b.x,b.y,b.w,b.h);return;
     }
     // Each patch follows the same joints used for picking and WebGL. One
     // device pixel of overlap keeps adjacent patch edges joined on rotation.
     const cols=canvasCols,rows=canvasRows,stride=cols+1,sw=this.image.width/cols,sh=this.image.height/rows;
     const points=this.canvasMesh??=new Array(stride*(rows+1));
+    const head=this.headTransform(pose);
     for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++)
-      points[y*stride+x]=this.deform(x/cols,y/rows,pose);
+      points[y*stride+x]=this.deform(x/cols,y/rows,pose,head);
     for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
       if(!this.canvasTiles[y*cols+x])continue;
       const index=y*stride+x,a=points[index],b=points[index+1],c=points[index+stride],d=points[index+stride+1];
@@ -1668,8 +1662,8 @@ export class DogScene{
   drawContactShadow(ctx,touchX,touchY,pressure,pressX,pressY){
     ctx.save();
     ctx.globalCompositeOperation='source-atop';
-    const shadows=[[touchX,touchY,pressure*.26,.056],[pressX,pressY,this.furPress*.22,.056]];
-    for(const pad of this.pose.pads??[])shadows.push([pad.u,pad.v,pad.load*.14,pad.radius]);
+    const shadows=[[touchX,touchY,pressure*.075,.045],[pressX,pressY,this.furPress*.04,.043]];
+    for(const pad of this.pose.pads??[])shadows.push([pad.u,pad.v,pad.load*.075,pad.radius]);
     for(const [u,v,strength,size] of shadows){
       if(strength<.01)continue;
       const {x,y}=this.deform(u,v,this.pose),radius=this.bounds.w*size;

@@ -1,4 +1,4 @@
-import {DogScene} from './scene.js?v=meal-expression-31';
+import {DogScene} from './scene.js?v=gentle-touch-33';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=meal-expression-31';
 import {DogSound} from './sound.js?v=face-touch-28';
 import {bindCare} from './care-ui.js?v=meal-expression-31';
