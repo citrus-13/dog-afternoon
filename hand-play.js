@@ -16,7 +16,23 @@ export function bindHandPlay({scene,finish,feedback}){
   };
   const distance=(a,b)=>Math.hypot((a.x-b.x)*scene.width,(a.y-b.y)*scene.height);
   const dogWidth=()=>scene.bounds?.w??scene.width;
-  const catchRadius=()=>clamp(dogWidth()*.050,13,30);
+  function meetPaw(from,to=from){
+    const [,,rx,ry]=scene.rig.paws[scene.playPaw];
+    const ball=clamp(dogWidth()*.027,8.5,15.5);
+    const reachX=rx*dogWidth()+ball+clamp(dogWidth()*.012,3,8);
+    const reachY=ry*scene.bounds.h+ball+clamp(dogWidth()*.012,3,8);
+    const x=(from.x-destination.x)*scene.width/reachX,y=(from.y-destination.y)*scene.height/reachY;
+    const outside=x*x+y*y-1;
+    if(outside<=0)return from;
+    // First contact with the photographed paw, including the ball's radius.
+    // Sweep the whole path so a fast roll cannot skip over a small foot.
+    const dx=(to.x-from.x)*scene.width/reachX,dy=(to.y-from.y)*scene.height/reachY;
+    const speed=dx*dx+dy*dy,along=x*dx+y*dy;
+    const disc=along*along-speed*outside;
+    if(!speed||disc<0)return null;
+    const t=(-along-Math.sqrt(disc))/speed;
+    return t>=0&&t<=1?{x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t}:null;
+  }
   function homeBall(){
     const p=scene.stageCoords(scene.ballHome.u,scene.ballHome.v);
     return {x:p.x,y:Math.max(p.y,scene.ballFloor(p.x))};
@@ -86,7 +102,7 @@ export function bindHandPlay({scene,finish,feedback}){
     stop(false);finish(mode,origin);
   }
   function roll(vx,vy,now){
-    if(distance(point,destination)<=catchRadius()){deliver();return;}
+    if(meetPaw(point)){deliver();return;}
     const speed=Math.hypot(vx,vy*scene.height/scene.width);
     if(speed<.08)return;
     const limit=Math.min(1,2.3/speed);
@@ -105,8 +121,9 @@ export function bindHandPlay({scene,finish,feedback}){
       const x=from.x+(destination.x-from.x)*along;
       const y=Math.max(scene.ballFloor(x),from.y+(destination.y-from.y)*along);
       const next=t===1?destination:{x,y};
-      turnBall(next);move(next);
-      if(distance(point,destination)<=catchRadius())deliver();
+      const contact=meetPaw(point,next);
+      turnBall(contact??next);move(contact??next);
+      if(contact)deliver();
       return;
     }
     // Viscous drag on the rug. Positions use stage fractions; hit testing
@@ -116,11 +133,8 @@ export function bindHandPlay({scene,finish,feedback}){
     const next={x:clamp(point.x+rolling.vx*step,.035,.965),y:clamp(point.y+rolling.vy*step,.06,.95)};
     const floor=scene.ballFloor(next.x);
     if(next.y<floor){next.y=floor;if(rolling.vy<0)rolling.vy*=-.18;}
-    const dx=(next.x-point.x)*scene.width,dy=(next.y-point.y)*scene.height;
-    const px=(destination.x-point.x)*scene.width,py=(destination.y-point.y)*scene.height;
-    const along=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);
-    const close={x:point.x+(next.x-point.x)*along,y:point.y+(next.y-point.y)*along};
-    if(distance(close,destination)<=catchRadius()){move(close);deliver();return;}
+    const contact=meetPaw(point,next);
+    if(contact){turnBall(contact);move(contact);deliver();return;}
     turnBall(next);
     if(next.x===.035||next.x===.965)rolling.vx*=-.18;
     if(next.y===.06||next.y===.95)rolling.vy*=-.18;

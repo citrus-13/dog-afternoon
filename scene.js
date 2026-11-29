@@ -628,7 +628,7 @@ export class DogScene{
     if(!this.prop)return;
     const duration=propDuration[kind];
     const [cx,cy]=this.face.chin;
-    const [pawX,pawY]=this.rig.paws.find(([,y])=>y>.60)??[cx,cy];
+    const [pawX,pawY]=this.rig.paws[this.playPaw];
     const reduced=this.reduce.matches;
     const origin=this.action?.origin;
     const isBall=kind==='ball',isTreat=kind==='treat';
@@ -642,10 +642,9 @@ export class DogScene{
       const home=this.ballHome;
       u=home.u+(pawX+.016-home.u)*along;
       v=home.v+(Math.min(.94,pawY+.035)-home.v)*along;
-      if(origin&&time<1.24){
-        const settle=smooth(1.01,1.23,time);
-        u=origin.u+(u-origin.u)*settle;
-        v=origin.v+(v-origin.v)*settle;
+      if(origin){
+        u=origin.u+(home.u-origin.u)*outward;
+        v=origin.v+(home.v-origin.v)*outward;
       }
       spin=reduced?0:origin?(origin.spin??0)+outward*(home.u-pawX)*620:-along*420;
     }else{
@@ -807,8 +806,8 @@ export class DogScene{
         const [pxShift,pyShift]=turn(u,v,px+rx*.78,py-area[3]*.38,-strength*.080,aspect);
         const volley=pose.ballReach&&index===this.playPaw;
         const playReach=pose.ballReach?(volley?1:0):1;
-        dx+=weight*((pxShift+strength*Math.min(.020,rx*.46))*recoil+reach*(volley?Math.min(.046,rx*.85):-.006)*playReach);
-        dy+=weight*((pyShift-strength*Math.min(.030,area[3]*.54))*recoil+reach*(volley?-.018:.005)*playReach);
+        dx+=weight*((pxShift+strength*Math.min(.020,rx*.46))*recoil+reach*(volley?pose.pawReachX:-.006)*playReach);
+        dy+=weight*((pyShift-strength*Math.min(.030,area[3]*.54))*recoil+reach*(volley?pose.pawReachY:.005)*playReach);
       }
     }
     if(pose.chest>.001){
@@ -1158,6 +1157,8 @@ export class DogScene{
     const searchStep=(this.searchStance?.step??0)*motion;
     const searchNudge=(this.searchStance?.nudge??0)*motion;
     const greeting=(this.searchStance?.greet??0)*motion;
+    const catchAt=this.action?.kind==='ball'?this.action.origin:null;
+    const [px,py,rx,ry]=this.rig.paws[this.playPaw];
     const pose={
       pads,skinX:this.skinX,skinY:this.skinY,tailPerk:tailPerk*motion,
       earLocalA:this.earAngles[0]*motion,earLocalB:this.earAngles[1]*motion,
@@ -1166,6 +1167,8 @@ export class DogScene{
       touchX,touchY,pressX,pressY,
       coatDepth:['chest','side','back'].includes(surfaceZone)?pressure*pile*motion:0,
       careWeight:careWeight*motion,ballReach:this.action?.kind==='ball',
+      pawReachX:catchAt?clamp((catchAt.u-px)*1.9,-rx*.95,rx*.95):Math.min(.046,rx*.85),
+      pawReachY:catchAt?clamp((catchAt.v-py)*1.8,-ry*.78,ry*1.12):-.018,
       headLift:(this.headResponse+this.returnSniff*.012)*motion-searchNudge*.045+greeting*.028,
       headTurn:this.headTurn*motion,
       breath:(Math.sin(this.breathPhase)*(.011+this.relax*.015)-this.exhale*.049)*motion,

@@ -1,6 +1,6 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=companion-25';
+import {bindHandPlay} from './hand-play.js?v=companion-26';
 import {bindCupGame} from './cup-game.js?v=dog-play-23';
 
 const saveHint='本机自动存档';
@@ -40,6 +40,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       if(bar.value!==value)bar.value=value;
       const label=`${value}%`;
       if(text.textContent!==label)text.textContent=label;
+      if(bar.textContent!==label){bar.textContent=label;bar.setAttribute('aria-valuetext',label);}
     }
     scene.setBond(current.affection);
     const growth=model.growth(dog);
