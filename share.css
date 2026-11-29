@@ -103,7 +103,7 @@ main { width: min(100%, 1376px); margin: auto; padding: clamp(16px, 3vw, 44px); 
 }
 /* Direct pointing leaves small body parts visible beneath the finger. */
 #stage[data-input=touch][data-touch-mode=direct] #hand { visibility:hidden; }
-#hand { position: absolute; top: 0; left: 0; z-index: 3; opacity: 0; pointer-events: none; transform-origin: 24% 17%; filter: drop-shadow(1px 2px 2px var(--contact-shadow)); }
+#hand { position: absolute; top: 0; left: 0; z-index: 3; opacity: 0; pointer-events: none; transform-origin: 24% 17%; filter: drop-shadow(1px var(--lift-shadow, 2px) var(--lift-shadow, 2px) var(--contact-shadow)); }
 /* One light field over the rug, coat and hand keeps all three in the same room. */
 #moonlight {
   z-index: 4;
@@ -245,9 +245,9 @@ body.expanded { overflow: hidden; }
 
 #touch-mode { min-height:44px; padding:0 9px; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px; cursor:pointer; }
 
-.hand-fingers { display:none; position:absolute; left:0; top:0; width:100%; height:42%; pointer-events:none; }
+.hand-fingers { display:none; position:absolute; left:0; top:0; width:100%; height:68%; pointer-events:none; }
 #hand[data-articulated=true] .hand-fingers { display:block; }
-#hand[data-articulated=true] .hand-palm { clip-path:inset(41.9% 0 31.8%); }
+#hand[data-articulated=true] .hand-palm { visibility:hidden; }
 #touch-mode { display:none; position:absolute; right:7px; top:7px; z-index:7; font-size:12px; }
 @media (any-pointer:coarse) { #stage:not([data-play]) #touch-mode { display:block; } }
 

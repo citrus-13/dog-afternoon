@@ -1,4 +1,4 @@
-import {handSurface,bendPad} from './hand-surface.js?v=palm-20';
+import {handSurface,bendPad} from './hand-surface.js?v=soft-palm-24';
 import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=expression-15';
 import {DogMotion} from './motion.js?v=bernese-13';
 import {dogRig} from './motion-rig.js?v=companion-16';
@@ -258,7 +258,7 @@ export class DogScene{
     this.contactTexture=null;
     this.furTouch=null;
     this.headTouch=null;
-    this.faceHand=0;
+    this.faceHand=0;this.handLift=1;this.wristTurn=0;
     this.shoulderShift=0;
     this.shoulderRise=0;
     this.neckPitch=0;
@@ -441,7 +441,7 @@ export class DogScene{
     this.contact=this.hit(u,v);
     const zone=this.contact?this.touchZone(u,v):'idle';
     if(zone!=='tail'&&previousZone==='tail')this.tailTravel=0;
-    if(zone!==this.zone){this.stillTime=0;this.pressAge=0;}
+    if(zone!==this.zone)this.stillTime=0;
     this.zone=zone;
     if(!this.pressed||zone!==previousZone||!this.contact||(zone==='ear'&&previousEar!==this.earIndex)){
       this.rubAnchor=null;this.rubDirection=null;this.rubTurns=0;
@@ -451,6 +451,7 @@ export class DogScene{
     this.nearNose=!this.contact&&u<noseX+.055&&v>.28&&v<.95&&
       Math.hypot(u-noseX,(v-noseY)*.5)<.167;
     if(!this.contact){
+      if(this.pressed)this.petTarget=this.target;
       this.tailGrab=false;
       this.contactTexture=null;this.motionPending=0;this.travelThisFrame=0;this.strokeTime=0;
       return;
@@ -467,7 +468,7 @@ export class DogScene{
       this.coatTrail.trace(previousCoat,at,this.pressed ? this.inputPressure??.65 : .38);
     }
     if(!wasContact){
-      if(this.pressed&&!initialPress)this.beginContact(0);
+      if(this.pressed&&!initialPress&&this.motion.time-this.tapAt>.14)this.beginContact(0);
       if(this.handAlpha<.15){
         this.handPosition={...this.petTarget};
       }
@@ -511,9 +512,11 @@ export class DogScene{
     this.stillTime=0;
     this.pressAge=0;
     this.pat=1;
-    this.handPosition={...this.target};
-    this.faceHand=Number(faceZones.has(this.zone));
-    this.handAlpha=Math.max(this.handAlpha,.86);
+    if(this.handAlpha<.10){
+      this.handPosition={...this.target};
+      this.faceHand=Number(faceZones.has(this.zone));
+      this.wristTurn=0;
+    }
     this.pendingTap={zone:this.zone,paw:this.pawIndex};
     this.tapAt=this.motion.time;this.tapPart=this.zone;
     this.tapSide=clamp((this.contactTexture.u-this.face.head[0])/.065,-1,1);
@@ -540,7 +543,7 @@ export class DogScene{
       this.tailTap=0;
     }
     this.rubAnchor=null;this.rubDirection=null;this.rubTurns=0;
-    this.contact=false;this.speed=0;this.zone='idle';this.pressed=false;
+    this.contact=false;this.zone='idle';this.pressed=false;
     this.stillTime=0;this.strokeTime=0;this.motionPending=0;this.travelThisFrame=0;
     this.contactTexture=null;this.inputPressure=undefined;this.pressAge=0;this.nearNose=false;
     this.tailGrab=false;this.tailTravel=0;this.tailOverride=0;
@@ -610,6 +613,15 @@ export class DogScene{
       this.catchBall.style.top=this.prop.style.top;
     }
   }
+  coatCoverage(u,v){
+    if(u<0||v<0||u>=1||v>=1)return 0;
+    const x=clamp(u*200-.5,0,199),y=clamp(v*100-.5,0,99);
+    const i=Math.floor(x),j=Math.floor(y),right=Math.min(i+1,199),down=Math.min(j+1,99);
+    const alpha=(col,row)=>this.alpha[(row*200+col)*4+3]/255;
+    const top=alpha(i,j)+(alpha(right,j)-alpha(i,j))*(x-i);
+    const bottom=alpha(i,down)+(alpha(right,down)-alpha(i,down))*(x-i);
+    return top+(bottom-top)*(y-j);
+  }
   contactPads(dt,load,hand){
     const old=this.padFrames[this.padSide];
     this.padSide=1-this.padSide;
@@ -620,16 +632,19 @@ export class DogScene{
       pad.u=last.u;pad.v=last.v;pad.radius=last.radius;
       let target=0;
       if(load>.001){
-        const bend=this.drawFingers?bendPad(i,last.load):{x:0,y:0};
+        const bend=this.hand.dataset?.articulated==='true'?bendPad(i,last.load):{x:0,y:0};
         const dx=(x+bend.x-hand.anchorX)*this.handSize.width*hand.scale;
         const dy=(y+bend.y-hand.anchorY)*this.handSize.height*hand.scale*hand.flatten;
         const px=this.handPosition.x+(dx*hand.cos-dy*hand.sin)/this.width;
-        const py=this.handPosition.y+(dy*hand.cos+dx*hand.sin)/this.height;
+        const py=(hand.contactY+dy*hand.cos+dx*hand.sin)/this.height;
         const at=this.contactCoords(px,py);
-        if(this.hit(at.u,at.v)){
-          target=load*Math.sqrt(weight/.325);
-          pad.u=at.u;pad.v=at.v;
-          pad.radius=Math.max(.018,radius*this.handSize.width*hand.scale/b.w);
+        const size=Math.max(.018,radius*this.handSize.width*hand.scale/b.w);
+        const rx=size*.32,ry=rx*b.w/b.h;
+        const coverage=(2*this.coatCoverage(at.u,at.v)+this.coatCoverage(at.u-rx,at.v)
+          +this.coatCoverage(at.u+rx,at.v)+this.coatCoverage(at.u,at.v-ry)+this.coatCoverage(at.u,at.v+ry))/6;
+        if(coverage>.015){
+          target=load*Math.sqrt(weight/.325)*coverage;
+          pad.u=at.u;pad.v=at.v;pad.radius=size;
         }
       }
       const settle=target>last.load?.055:.105*this.rig.pile;
@@ -939,15 +954,6 @@ export class DogScene{
         if(this.catchBall)this.catchBall.hidden=!this.ballWaiting;
       }
     }
-    // A resting palm stays in screen space while the shoulder beneath it
-    // moves. Keep the pressed patch under that palm between pointer events.
-    if(this.contact&&this.pressed&&this.pose&&coatZones.has(this.zone)&&this.zone!=='tail'){
-      const at=this.contactCoords(this.target.x,this.target.y);
-      if(this.hit(at.u,at.v)){
-        this.furTouch=at;
-        if(this.zone==='head')this.headTouch=at;
-      }
-    }
     const tapped=this.pendingTap;
     this.pendingTap=null;
     const zone=tapped?.zone??this.zone;
@@ -964,7 +970,7 @@ export class DogScene{
     const cue=this.motion.step(dt,{zone,contact:this.contact,resting,action:this.action,bond:this.bond,
       comfort:this.comfort,rubbing:this.strokeTime>0,tapped:Boolean(tapped),pawIndex,sniffHand:this.noseDwell>.28,
       pressure:this.contactForce});
-    const furTarget=this.action?0:headContact&&forceTarget>0?forceTarget:.56*smooth(0,.32,this.headTap);
+    const furTarget=this.action?0:headContact&&forceTarget>0?this.contactForce:.56*smooth(0,.32,this.headTap);
     const tailEngaged=!this.action&&tailContact&&(this.pressed||this.strokeTime>0);
     this.tailReleaseTime=Math.max(0,this.tailReleaseTime-dt);
     const carryTail=!this.action&&!this.contact?smooth(0,.18,this.tailReleaseTime):0;
@@ -990,24 +996,29 @@ export class DogScene{
     this.tailPhase+=dt*(10+this.wag*3);
     this.speed=approach(this.speed,clamp(traveled/Math.max(.001,dt)*.92),traveled>0?24:6);
     this.pat*=Math.exp(-dt*8.5);
-    const handRate=32+this.speed*34;
-    const follow=this.pressed&&this.contact?1:1-Math.exp(-dt*handRate);
+    // Filter input between samples, keeping fast strokes close to the finger.
+    const gap=Math.hypot((this.petTarget.x-this.handPosition.x)*this.width,
+      (this.petTarget.y-this.handPosition.y)*this.height);
+    const follow=-Math.expm1(-dt*(32+Math.min(60,gap*1.6)));
     this.handPosition.x+=(this.petTarget.x-this.handPosition.x)*follow;
     this.handPosition.y+=(this.petTarget.y-this.handPosition.y)*follow;
-    this.handAlpha=approach(this.handAlpha,this.contact||this.pat>.105?1:0,16);
+    this.handLift=approach(this.handLift,this.contact?0:1,this.contact?20:11);
+    // Keep the fingers opaque on the coat, and fade only after lifting away.
+    this.handAlpha=this.contact?1:1-smooth(.24,.93,this.handLift);
     const b=this.bounds;
     const motion=this.reduce.matches?0:1;
     const {width:handWidth,height:handHeight}=this.handSize;
     // Lead with the fingertips around the face so the palm leaves the eyes visible.
-    const faceHand=Number(faceZones.has(this.contact?zone:this.feedbackZone));
-    this.faceHand=motion?approach(this.faceHand,faceHand,26):faceHand;
+    const faceHand=this.contact?Number(faceZones.has(zone)):this.faceHand;
+    this.faceHand=approach(this.faceHand,faceHand,9);
+    this.wristTurn=approach(this.wristTurn,this.dx*5+this.dy*1.5,11);
     const anchorX=.24-.045*this.faceHand,anchorY=.17-.085*this.faceHand;
-    const handScale=1-.16*this.faceHand;
-    const handAngle=this.dx*2*motion-38*this.faceHand;
+    const handScale=1-.085*this.faceHand+.025*this.handLift*motion;
+    const handAngle=this.wristTurn*motion-25*this.faceHand;
     const radians=handAngle*Math.PI/180;
     const handX=this.handPosition.x*this.width-handWidth*anchorX;
     const give=this.contactForce*motion;
-    const contactY=this.handPosition.y*this.height;
+    const contactY=this.handPosition.y*this.height-this.handLift*handHeight*.062*motion;
     const handY=contactY-handHeight*anchorY;
     // Extend only the sleeve so the fingers keep their scale and the arm exits the frame.
     const down=Math.cos(radians);
@@ -1015,19 +1026,29 @@ export class DogScene{
     const sleeveLength=handHeight*.32*handScale*down;
     const sleeveMargin=handHeight*(.035+.09*this.faceHand);
     const sleeveStretch=Math.max(1,(this.height-cuffY+sleeveMargin)/sleeveLength);
+    this.hand.style.setProperty('--lift-shadow',(1.2+this.handLift*4.5).toFixed(2)+'px');
     this.hand.style.setProperty('--sleeve-stretch',sleeveStretch.toFixed(3));
     this.hand.style.transformOrigin=`${anchorX*100}% ${anchorY*100}%`;
     this.hand.style.transform=`translate3d(${handX}px,${handY}px,0) rotate(${handAngle}deg) scale(${handScale}) scaleY(${1-give*.035})`;
     this.hand.style.opacity=String(this.handAlpha);
+    const palmVisible=this.stage.dataset.input!=='touch'||this.stage.dataset.touchMode!=='direct';
+    // Track the on-screen palm on the moving coat. Direct touch uses the real fingertip.
+    if(this.contact&&this.pose&&coatZones.has(this.zone)&&this.zone!=='tail'){
+      const at=palmVisible?this.contactCoords(this.handPosition.x,contactY/this.height)
+        :this.contactCoords(this.target.x,this.target.y);
+      if(this.hit(at.u,at.v)){
+        this.furTouch=at;
+        if(this.zone==='head')this.headTouch=at;
+      }
+    }
     const {u:touchX,v:touchY}=this.furTouch??{u:.50,v:.52};
     const {u:pressX,v:pressY}=this.headTouch??{u:touchX,v:touchY};
-    const contactInk=Math.max(this.contactForce,Math.min(.65,this.pat*.72));
+    const contactInk=this.contactForce;
     const surfaceZone=tapped?.zone??(this.contact?zone:this.feedbackZone);
     const pressure=this.action?0:contactInk*(coatPressure[surfaceZone]??0);
-    const palmVisible=this.stage.dataset.input!=='touch'||this.stage.dataset.touchMode!=='direct';
     const padLoad=palmVisible&&this.contact&&(!this.stage.dataset.play||this.stage.dataset.praise==='true')&&coatZones.has(this.zone)&&this.zone!=='tail'
       ?this.contactForce*motion:0;
-    const pads=this.contactPads(dt,padLoad,{anchorX,anchorY,scale:handScale,flatten:1-give*.035,
+    const pads=this.contactPads(dt,padLoad,{anchorX,anchorY,contactY,scale:handScale,flatten:1-give*.035,
       cos:Math.cos(radians),sin:Math.sin(radians)});
     if(palmVisible&&this.handAlpha>.012)this.drawFingers?.(now,pads,this.handSize.width);
     const skinRate=padLoad>0?15:8;
@@ -1045,7 +1066,7 @@ export class DogScene{
     this.relax=approach(this.relax,resting?1:0,3);
     const careEnd=this.action?propDuration[this.action.kind]:0;
     const careWeight=this.action?smooth(0,.21,this.action.time)*(1-smooth(careEnd-.30,careEnd,this.action.time)):0;
-    const nuzzle=this.followTouch(dt,zone,cue,forceTarget);
+    const nuzzle=this.followTouch(dt,zone,cue,this.contactForce);
     const lids=this.expression(dt,cue,nuzzle,lookBack);
     this.sniffBreath=Math.max(cue.sniff,this.returnSniff*.70,this.playSniff);
     this.breathPhase+=dt*(1.35-this.relax*.22);
@@ -1199,5 +1220,5 @@ export class DogScene{
     }
     ctx.restore();
   }
-  destroy(){this.observer.disconnect();if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
+  destroy(){this.drawFingers?.dispose?.();this.observer.disconnect();if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
 }
