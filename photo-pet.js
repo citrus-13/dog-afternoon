@@ -1,3 +1,4 @@
+import {locatePhotoEyes} from './photo-eyes.js?v=face-touch-28';
 const $ = id => document.getElementById(id);
 function canvas(width,height) {
   const c = document.createElement('canvas');
@@ -68,14 +69,25 @@ async function processPhoto(file,signal) {
   g.drawImage(source,x0,y0,sw,sh,left,top,width,height);
   return {out,box:[left/960,top/560,width/960,height/560]};
 }
-export function photoSkeleton({nose:[x,y],box:[left,top,w,h]}) {
+export function photoSkeleton({nose:[x,y],box:[left,top,w,h]},image) {
   const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
-  const head=[x,clamp(y-h*.12,top+.02,top+h-.03)];
-  const chin=[x,clamp(y+h*.07,top+.03,top+h-.015)];
+  let eyes=[];
+  if(image){
+    const probe=canvas(512,Math.max(1,Math.round(512*image.height/image.width)));
+    const ctx=probe.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0,probe.width,probe.height);
+    eyes=locatePhotoEyes(ctx.getImageData(0,0,probe.width,probe.height),[x,y],[left,top,w,h]);
+  }
+  const aspect=image?image.height/image.width:560/960;
+  const gap=eyes.length?eyes[1][0]-eyes[0][0]:0;
+  const eyeY=eyes.length?(eyes[0][1]+eyes[1][1])/2:0;
+  const head=gap?[(eyes[0][0]+eyes[1][0])/2,clamp(eyeY-gap*.42/aspect,top+.015,y)]
+    :[x,clamp(y-h*.12,top+.02,top+h-.03)];
+  const chin=[x,clamp(y+(gap?gap*.55/aspect:h*.07),top+.03,top+h-.015)];
   const cy=clamp((y+top+h)*.5,top+h*.30,top+h*.84),cx=left+w*.50;
   const chest=[cx,cy,w*.18,h*.18];
-  return {head,chin,rig:{forehead:head,eyes:[],pile:1,ear:[x,head[1],.035,.05,1],
-    paws:[[cx,top+h*.86,.05,.06]], touch:{nose:[x,y,Math.min(.035,w*.10),Math.min(.055,h*.10)],
+  return {head,chin,rig:{forehead:head,eyes,pile:1,ear:[x,head[1],.035,.05,1],
+    paws:[[cx,top+h*.86,.05,.06]], touch:{nose:[x,y,Math.min(.035,w*.10,gap?gap*.28:1),Math.min(.055,h*.10,gap?gap*.25/aspect:1)],
       chest,side:[cx,cy,w*.3,h*.26],back:[cx,cy,w*.2,h*.15],tail:[2,2,.01,.01]}},box:[left,top,w,h]};
 }
 export function bindPhotoPets({register,choose}) {

@@ -1,5 +1,5 @@
 const STORAGE_KEY='pet-the-dog.haptics';
-const CONTACT_ZONES=new Set(['head','ear','chin','nose','paw','chest','side','back','tail']);
+const CONTACT_ZONES=new Set(['head','ear','cheek','chin','nose','paw','chest','side','back','tail']);
 
 export function bindHaptics(button){
   const coarse=window.matchMedia?.('(any-pointer: coarse)');

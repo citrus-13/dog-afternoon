@@ -1,8 +1,8 @@
-import {DogScene} from './scene.js?v=close-coat-27.1';
-import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
-import {DogSound} from './sound.js?v=hand-play-18';
+import {DogScene} from './scene.js?v=face-touch-28';
+import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=face-touch-28';
+import {DogSound} from './sound.js?v=face-touch-28';
 import {bindCare} from './care-ui.js?v=close-coat-27';
-import {bindHaptics} from './haptics.js?v=hand-play-18';
+import {bindHaptics} from './haptics.js?v=face-touch-28';
 
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),viewer=$('#viewer'),notice=$('#notice');
@@ -33,7 +33,7 @@ const photoPets=new Map();
 function registerPhoto(pet){
   if(photoPets.has(pet.id))return;
   const url=URL.createObjectURL(pet.blob);
-  photoPets.set(pet.id,{url,shape:photoSkeleton(pet)});
+  photoPets.set(pet.id,{url,pet,shape:null});
   names[pet.id]=pet.name;
   const button=document.createElement('button'),icon=document.createElement('img'),label=document.createElement('span');
   button.type='button';button.className='dog-choice';button.dataset.dog=pet.id;button.setAttribute('aria-pressed','false');
@@ -55,11 +55,15 @@ async function choose(id){
     }
     if(current!==ticket)return;
     care?.flushPet();
-    scene.setImage(img,id,photoPets.get(id)?.shape);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    const photo=photoPets.get(id);
+    if(photo&&!photo.shape)photo.shape=photoSkeleton(photo.pet,img);
+    scene.setImage(img,id,photo?.shape);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
     $('#companion-name').textContent=names[id];
     const isPhoto=photoPets.has(id);
     $('#breed-keys').hidden=isPhoto;$('#photo-keys').hidden=!isPhoto;
-    stage.setAttribute('aria-keyshortcuts',isPhoto?'Space Enter H J N C':'Space Enter H E Shift+E J N P Shift+P C S T Shift+T');
+    $('#cheek-keys').hidden=!scene.cheeks.length;
+    showTouchMode();
+    stage.setAttribute('aria-keyshortcuts',(isPhoto?'Space Enter H J N C':'Space Enter H E Shift+E J N P Shift+P C S T Shift+T')+(scene.cheeks.length?' K Shift+K':''));
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.dog===id));
     try{localStorage.setItem('pet-the-dog.selected',id);}catch{}
     const url=new URL(location.href);
@@ -90,7 +94,9 @@ try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
 function showTouchMode(){
   stage.dataset.touchMode=palmMode?'palm':'direct';
   $('#touch-mode').setAttribute('aria-checked',String(palmMode));
-  $('#palm-help').textContent=palmMode?'顺顺背毛，或把手停在鼻尖旁。':'用指尖顺毛，或停在鼻尖旁。';
+  const faceHint=scene?.cheeks?.length?'轻揉一边脸颊，或把手停在鼻尖旁。':'';
+  $('#desktop-help').textContent=faceHint||'顺顺背毛，或把手停在鼻尖旁。';
+  $('#palm-help').textContent=faceHint||(palmMode?'顺顺背毛，或把手停在鼻尖旁。':'用指尖顺毛，或停在鼻尖旁。');
 }
 showTouchMode();
 $('#touch-mode').addEventListener('click',()=>{
@@ -162,7 +168,7 @@ function endPointer(e){if(e.pointerId===pointerId){pointerId=null;haptics.end(e,
 stage.addEventListener('pointerup',endPointer);stage.addEventListener('pointercancel',endPointer);stage.addEventListener('lostpointercapture',endPointer);
 window.addEventListener('pointerup',endPointer);window.addEventListener('pointercancel',endPointer);
 stage.addEventListener('pointerleave',()=>{if(pointerId===null&&!key)scene?.leave();});
-function keyGesture(event){return {' ':'back',Enter:'back',h:'head',e:'ear',j:'chin',n:'nose',p:'paw',c:'chest',s:'side',t:'tail'}[event.key==='Enter'?'Enter':event.key.toLowerCase()];}
+function keyGesture(event){return {' ':'back',Enter:'back',h:'head',e:'ear',k:'cheek',j:'chin',n:'nose',p:'paw',c:'chest',s:'side',t:'tail'}[event.key==='Enter'?'Enter':event.key.toLowerCase()];}
 function startKey(next){
   key=next;scene.leave(!key);if(key)stage.dataset.input='keyboard';
   if(!key)return;
@@ -171,13 +177,13 @@ function startKey(next){
 }
 stage.addEventListener('keydown',e=>{
   if(e.target!==stage||!scene||care?.playing||e.altKey||e.ctrlKey||e.metaKey)return;
-  const type=keyGesture(e);if(!type||(scene.photoShape&&['ear','paw','side','tail'].includes(type)))return;
+  const type=keyGesture(e);if(!type||(type==='cheek'&&!scene.cheeks.length)||(scene.photoShape&&['ear','paw','side','tail'].includes(type)))return;
   e.preventDefault();if(e.repeat||pointerId!==null)return;
   const id=e.code||e.key.toLowerCase();
   if(heldKeys.has(id))return;
-  const next={id,type,other:e.shiftKey&&(type==='ear'||type==='paw'),start:performance.now(),tailDirection:type==='tail'?(e.shiftKey?-1:1):0};
+  const next={id,type,other:e.shiftKey&&['ear','paw','cheek'].includes(type),start:performance.now(),tailDirection:type==='tail'?(e.shiftKey?-1:1):0};
   heldKeys.set(id,next);startKey(next);
-  announce({head:'正在轻轻摸额头',ear:'正在轻挠耳朵',chin:'正在轻挠下巴',nose:'正在轻碰鼻尖',paw:'正在轻碰前爪',chest:'正在轻抚胸口',side:'正在轻抚身侧',back:'正在慢慢顺背毛',tail:'正在顺着尾巴轻轻抚摸'}[type]);
+  announce({head:'正在轻轻摸额头',ear:'正在轻挠耳朵',cheek:'正在轻揉脸颊',chin:'正在轻挠下巴',nose:'正在轻碰鼻尖',paw:'正在轻碰前爪',chest:'正在轻抚胸口',side:'正在轻抚身侧',back:'正在慢慢顺背毛',tail:'正在顺着尾巴轻轻抚摸'}[type]);
 });
 stage.addEventListener('keyup',e=>{
   const id=e.code||e.key.toLowerCase();

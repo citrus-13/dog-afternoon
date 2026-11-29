@@ -2,10 +2,11 @@
 // eyelids; closing an eye progressively hides that movement.
 export const eyeShader=`
 uniform vec4 uExpression; // left lid, right lid, horizontal and vertical gaze
+uniform float uEyeAspect;
 vec2 expressEye(vec2 uv,vec4 eye,vec2 axis,float lid){
   if(eye.z<=0.)return uv;
   vec2 normal=vec2(-axis.y,axis.x);
-  vec2 local=(uv-eye.xy)*vec2(1.,.5);
+  vec2 local=(uv-eye.xy)*vec2(1.,uEyeAspect);
   float across=dot(local,axis);
   float height=dot(local,normal);
   float fraction=clamp(abs(height)/(eye.w*1.20),0.,1.);
@@ -13,7 +14,7 @@ vec2 expressEye(vec2 uv,vec4 eye,vec2 axis,float lid){
   float fold=eye.w*1.20*side*(1.-fraction)*fraction/(.105+fraction);
   vec2 iris=vec2(across/(eye.z*.93),height/(eye.w*.52));
   float follow=(1.-smoothstep(.12,1.,dot(iris,iris)))*(1.-lid);
-  return uv+normal*vec2(1.,2.)*sign(height)*fold*lid
+  return uv+normal*vec2(1.,1./uEyeAspect)*sign(height)*fold*lid
     -uExpression.zw*eye.zw*vec2(.28,.18)*follow;
 }`;
 
