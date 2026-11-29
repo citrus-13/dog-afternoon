@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=meal-expression-31">
+  <link rel="stylesheet" href="./share.css?v=dog-picker-32">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -83,17 +83,17 @@
       <p id="care-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <div class="shelves">
         <details class="companions">
-          <summary><strong id="companion-name">Rana · 古牧</strong><span>换狗狗</span></summary>
-          <div class="choices" role="group" aria-label="选择狗狗">
-            <button class="dog-choice" data-dog="sheepdog" aria-label="Rana · 古牧" aria-pressed="true"><span class="coat coat-sheepdog" aria-hidden="true"></span><span class="dog-name">Rana<span class="dog-breed"> · 古牧</span></span></button>
-            <button class="dog-choice" data-dog="cockapoo" aria-label="可卡布" aria-pressed="false"><span class="coat coat-cockapoo" aria-hidden="true"></span><span>可卡布</span></button>
-            <button class="dog-choice" data-dog="golden" aria-label="金毛" aria-pressed="false"><span class="coat coat-golden" aria-hidden="true"></span><span>金毛</span></button>
-            <button class="dog-choice" data-dog="shiba" aria-label="黑柴" aria-pressed="false"><span class="coat coat-shiba" aria-hidden="true"></span><span>黑柴</span></button>
-            <button class="dog-choice" data-dog="samoyed" aria-label="萨摩耶" aria-pressed="false"><span class="coat coat-samoyed" aria-hidden="true"></span><span>萨摩耶</span></button>
-            <button class="dog-choice" data-dog="bichon" aria-label="比熊" aria-pressed="false"><span class="coat coat-bichon" aria-hidden="true"></span><span>比熊</span></button>
-            <button class="dog-choice" data-dog="bernese" aria-label="伯恩山" aria-pressed="false"><span class="coat coat-bernese" aria-hidden="true"></span><span>伯恩山</span></button>
-          </div>
-          <div id="photo-library" class="choices" role="group" aria-label="我的宠物" hidden></div>
+          <summary>
+            <span class="dog-portrait" id="current-dog-portrait" aria-hidden="true"><img src="./assets/portraits/sheepdog.webp" width="192" height="192" alt=""></span>
+            <strong id="companion-name">Rana · 古牧</strong><span class="switch-label">换狗狗</span>
+          </summary>
+          <div id="dog-choices" class="choices" role="group" aria-label="选择狗狗"></div>
+          <template id="dog-choice-template">
+            <button type="button" class="dog-choice" aria-pressed="false">
+              <span class="dog-portrait" aria-hidden="true"><img width="192" height="192" decoding="async" loading="lazy" alt=""></span>
+              <span class="dog-name"></span>
+            </button>
+          </template>
         </details>
         <details class="journal">
           <summary>照顾记录</summary>
@@ -105,21 +105,23 @@
         </details>
         <details class="settings">
           <summary>互动设置</summary>
-          <button type="button" id="upgrade-photo" class="pet-add" hidden>补回高清原图</button>
-          <button type="button" id="mouth-photo" class="pet-add" hidden>闭嘴照</button>
-          <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
           <div class="tools">
             <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">触屏显示手掌</button>
             <button id="sound" class="tool" type="button" role="switch" aria-label="呼吸和抚摸声音" aria-checked="false" title="开启 / 关闭呼吸和抚摸声音"><svg viewBox="0 0 24 24"><use href="#speaker"/><use class="muted" href="#muted"/><use class="waves" href="#waves"/></svg><span>声音</span></button>
             <button id="haptics" class="tool" type="button" role="switch" aria-label="触感反馈" aria-checked="true" title="开启 / 关闭触感反馈" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg><span>触感</span></button>
             <button id="expand" class="tool" type="button" aria-label="全屏显示" aria-pressed="false" title="全屏"><svg viewBox="0 0 24 24"><use href="#full"/></svg><span>全屏</span></button>
           </div>
+          <div id="photo-tools" class="tools" hidden>
+            <button type="button" id="mouth-photo" class="tool">闭嘴照</button>
+            <button type="button" id="upgrade-photo" class="tool" hidden>补回高清原图</button>
+          </div>
+          <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
         </details>
       </div>
       <div class="hint" id="gesture"><div class="desktop-hint"><span id="desktop-help">顺顺背毛，或把手停在鼻尖旁。</span><details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span><span id="cheek-keys" hidden> · K / Shift+K 揉两边脸颊</span></details></div><span class="touch-hint"><span id="palm-help">顺顺背毛，或把手停在鼻尖旁。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=meal-expression-31"></script>
+  <script type="module" src="./app.js?v=dog-picker-32"></script>
 </body>
 </html>

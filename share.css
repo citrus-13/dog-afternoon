@@ -127,26 +127,39 @@ html[data-daypart=night] #moonlight {
 .shelves summary::-webkit-details-marker { display: none; }
 .shelves summary::after { content: ""; width: 6px; height: 6px; flex: none; margin: 0 4px 4px auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .shelves details[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
-.companions summary strong { color: var(--ink); font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
-.companions summary span { margin-left: auto; }
-.companions summary::after { margin-left: 0; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 4px; }
+.companions summary strong { min-width:0; color:var(--ink); font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+.companions summary .switch-label { flex:none; margin-left:auto; }
+.companions summary::after { margin-left:0; }
+.choices {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));
+  grid-auto-rows:1fr; gap:6px; padding:2px 0 6px;
+}
 button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button[hidden], [hidden] { display: none !important; }
 button:focus-visible, summary:focus-visible, #stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dog-choice { min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 9px; padding: 5px 8px; text-align: left; border: 1px solid transparent; border-radius: 11px; background: transparent; font-size: 14px; line-height: 1.3; }
-.dog-name { min-width: 0; }
-.dog-breed { white-space: nowrap; }
-.dog-choice:hover, .tool:hover { background: var(--active); }
-.dog-choice[aria-pressed=true] { color: var(--accent); background: var(--active); border-color: var(--line); font-weight: 700; }
-.coat { flex: 0 0 35px; height: 35px; background-color: #cad9c7; background-repeat: no-repeat; background-size: 460% 240%; background-position: 28% 54%; border-radius: 8px; }
-.coat-sheepdog { background-image: url('./assets/rana.webp?v=portrait-detail-29'); }
-.coat-cockapoo { background-image: url('./assets/cockapoo.webp?v=portrait-detail-29'); }
-.coat-golden { background-image: url('./assets/golden.webp?v=portrait-detail-29'); background-position: 21% 58%; }
-.coat-shiba { background-image: url('./assets/shiba.webp?v=portrait-detail-29'); background-position: 23% 56%; }
-.coat-samoyed { background-image: url('./assets/samoyed.webp?v=portrait-detail-29'); background-position: 23% 61%; }
-.coat-bichon { background-image: url('./assets/bichon.webp?v=portrait-detail-29'); background-position: 18% 54%; }
-.coat-bernese { background-image: url('./assets/bernese.webp?v=portrait-detail-29'); background-position: 18% 29%; }
+.dog-choice {
+  display:flex; align-items:center; gap:10px; min-width:0; min-height:64px; padding:6px 9px;
+  border:1px solid var(--line); border-radius:13px; background:var(--panel);
+  color:var(--ink); text-align:left; font:inherit; font-size:14px; line-height:1.35;
+}
+.dog-name { min-width:0; overflow-wrap:anywhere; }
+.dog-portrait {
+  display:block; position:relative; flex:none; width:46px; height:46px;
+  border-radius:50%; background:#e2d7c4; overflow:hidden;
+}
+.dog-portrait img { position:absolute; top:0; left:0; display:block; width:100%; height:auto; max-width:none; }
+#current-dog-portrait { width:34px; height:34px; }
+.dog-choice:hover, .tool:hover { background:var(--active); }
+.dog-choice[aria-pressed=true] { background:var(--active); color:var(--accent); border-color:var(--accent); font-weight:650; }
+.dog-choice[aria-pressed=true] .dog-portrait::before,
+.dog-choice[aria-pressed=true] .dog-portrait::after { content:""; position:absolute; z-index:1; }
+.dog-choice[aria-pressed=true] .dog-portrait::before {
+  right:3px; bottom:3px; width:14px; height:14px; border-radius:50%; background:var(--accent);
+}
+.dog-choice[aria-pressed=true] .dog-portrait::after {
+  right:7px; bottom:8px; width:6px; height:3px; border:solid var(--paper);
+  border-width:0 0 1.6px 1.6px; transform:rotate(-45deg);
+}
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .ambient { display: flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .ambient time { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -182,14 +195,14 @@ body.expanded { overflow: hidden; }
 @media (max-width: 760px) {
   main { padding: 12px; }
   #stage { border-radius: 16px; }
-  .shelves { gap: 12px; }
+  .shelves { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .companions { grid-column:1 / -1; }
 }
 @media (max-width: 590px) {
   .shelves { display: block; }
   .shelves > details { padding-bottom: 0; }
   .shelves details[open] { padding-bottom: 10px; }
   .care-actions { gap: 5px; margin-block: 10px 14px; }
-  .choices { grid-template-columns: repeat(auto-fit, minmax(102px, 1fr)); }
 }
 @media (max-width: 590px) and (orientation: portrait) {
   #stage { aspect-ratio: 1.20; }
@@ -256,9 +269,7 @@ body.expanded { overflow: hidden; }
 #pet-name { min-width:0; flex:1; padding:9px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:16px; }
 #adopt-pet { background:var(--accent); color:var(--paper); }
 #adopt-pet:disabled { opacity:.45; }
-#photo-library { display:flex; gap:4px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:7px; }
-#photo-library .dog-choice { flex-direction:row; align-items:center; padding:4px 8px; max-width:100%; overflow-wrap:anywhere; }
-#photo-library img { width:48px; height:40px; object-fit:contain; }
+#photo-tools { margin-top:6px; }
 
 #stage[data-play=meal] #play-aim {
   width:54px; height:44px; border:1.5px dashed #fffae3; border-radius:50%;
