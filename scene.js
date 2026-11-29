@@ -100,6 +100,7 @@ export class DogScene{
     this.tailPhase=0;
     this.tail=tailRoot.sheepdog;
     this.face=face.sheepdog;this.prop=stage.querySelector('#toy');
+    this.floorShadow=stage.querySelector('#floor-shadow');
     this.rig=dogRig.sheepdog;
     this.coatLeft=0;this.tailEdge=1;
     this.bond=0;
@@ -176,6 +177,11 @@ export class DogScene{
       const sw=this.width*.53,sh=sw*this.image.height/this.image.width;
       this.bounds={x:this.width*x-sw*nx,y:this.height*(y+.012*nudge-.008*Math.abs(step))-sh*ny,w:sw,h:sh};
     }
+    if(this.floorShadow){
+      const {x,y,w,h}=this.bounds,style=this.floorShadow.style;
+      style.left=(x-w*.1)+'px';style.top=(y-h*.1)+'px';
+      style.width=w*1.2+'px';style.height=h*1.3+'px';
+    }
     const handWidth=clamp(this.width*.235,68,220);
     this.handSize={width:handWidth,height:handWidth*1.5};
     this.hand.style.width=`${handWidth}px`;
@@ -186,6 +192,33 @@ export class DogScene{
   async load(url){
     const img=new Image();img.src=url;await img.decode();
     return img;
+  }
+  drawFloorShadow(){
+    const ctx=this.floorShadow?.getContext('2d');
+    if(!ctx)return;
+    // Sample where the photographed animal actually meets the rug. Fur and
+    // paws close to the floor cast tight shadows; raised tails fade out.
+    ctx.setTransform(2,0,0,2,40,20);ctx.clearRect(-20,-10,240,130);
+    for(let x=2;x<200;x+=4){
+      const y=this.lowerEdge[x],gap=this.floorDepth-y,weight=1-smooth(6,29,gap);
+      if(weight<=0)continue;
+      ctx.save();ctx.translate(x+1.5,y+1.2+gap*.16);
+      ctx.scale(10+gap*.23,2.2+gap*.12);
+      const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+      shade.addColorStop(0,`rgba(57,39,24,${weight*.17})`);shade.addColorStop(1,'rgba(57,39,24,0)');
+      ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+  }
+  ballFloor(x){
+    const {w,h,x:left,y:top}=this.bounds;
+    const column=Math.floor((x*this.width-left)/w*200);
+    const edge=this.lowerEdge?.[column];
+    if(edge==null||edge<0||this.floorDepth-edge>26)return 0;
+    const floor=top+(edge+1)/100*h+clamp(w*.016,4,10);
+    // The receiving paw may be a little higher than the other planted paw.
+    const [u,v]=this.rig.paws[this.playPaw];
+    const near=1-smooth(.032,.09,Math.abs((x*this.width-left)/w-u));
+    return (floor-near*Math.max(0,floor-(top+h*v+4)))/this.height;
   }
   setImage(img,id,photoShape=null){
     this.image=img;
@@ -205,9 +238,11 @@ export class DogScene{
     ];
     const sample=document.createElement('canvas');sample.width=200;sample.height=100;const ctx=sample.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,200,100);this.alpha=ctx.getImageData(0,0,200,100).data;
     this.coatLeft=1;this.tailEdge=0;
+    this.lowerEdge=new Int16Array(200).fill(-1);
     this.canvasTiles=new Uint8Array(canvasCols*canvasRows);
     for(let i=3;i<this.alpha.length;i+=4){
       const pixel=(i-3)/4,column=pixel%200;
+      if(this.alpha[i]>100)this.lowerEdge[column]=Math.floor(pixel/200);
       if(this.alpha[i]>0){
         const x=Math.floor(column/200*canvasCols),y=Math.floor(Math.floor(pixel/200)/100*canvasRows);
         this.canvasTiles[y*canvasCols+x]=1;
@@ -216,6 +251,7 @@ export class DogScene{
       this.coatLeft=Math.min(this.coatLeft,column/200);
       this.tailEdge=Math.max(this.tailEdge,(column+1)/200);
     }
+    this.floorDepth=Math.max(...this.lowerEdge);this.drawFloorShadow();
     const occupied=this.canvasTiles.slice();
     for(let y=0;y<canvasRows;y++)for(let x=0;x<canvasCols;x++){
       if(!occupied[y*canvasCols+x])continue;
@@ -265,6 +301,7 @@ export class DogScene{
     this.contactLean=0;this.tapAt=-Infinity;this.tapPart='idle';this.tapSide=0;
     this.strokeDeltaX=0;this.strokeDeltaY=0;this.strokeGap=0;
     this.returnLookAt=-Infinity;this.returnTarget=null;this.returnSniff=0;
+    this.strokeDistance=0;this.strokeExtent=0;this.strokeStart=null;this.strokeExit=null;this.lastInvitation=-Infinity;
     this.rubDirection=null;
     this.rubAnchor=null;
     this.rubTurns=0;
@@ -283,6 +320,7 @@ export class DogScene{
     this.gazeX=0;this.gazeY=0;this.earEase=[0,0];
     this.breathRelease=-Infinity;this.exhale=0;this.listen=0;this.listenFar=0;
     this.propLook=null;this.playTarget=null;this.playSniff=0;this.cupDirection=0;this.cupJoy=0;this.cupLean=0;this.ballWaiting=false;
+    this.ballHome={u:.84,v:.93};
     this.catchBall=this.stage.querySelector('#return-ball');
     if(this.catchBall)this.catchBall.hidden=true;
     this.zone='idle';
@@ -451,6 +489,8 @@ export class DogScene{
     this.nearNose=!this.contact&&u<noseX+.055&&v>.28&&v<.95&&
       Math.hypot(u-noseX,(v-noseY)*.5)<.167;
     if(!this.contact){
+      if(wasContact&&this.pressed&&this.slowStroke&&coatZones.has(previousZone)&&previousZone!=='tail')
+        this.strokeExit={point:previousCoat,time:this.motion.time};
       if(this.pressed)this.petTarget=this.target;
       this.tailGrab=false;
       this.contactTexture=null;this.motionPending=0;this.travelThisFrame=0;this.strokeTime=0;
@@ -511,6 +551,7 @@ export class DogScene{
   beginContact(tailOverride){
     this.stillTime=0;
     this.pressAge=0;
+    this.strokeStart={...this.contactTexture};this.strokeDistance=0;this.strokeExtent=0;this.strokeExit=null;
     this.pat=1;
     if(this.handAlpha<.10){
       this.handPosition={...this.target};
@@ -529,14 +570,21 @@ export class DogScene{
       this.tailTravel=tailOverride;
     }
   }
-  leave(){
-    if(this.contact&&this.pressed&&!this.action&&this.contactTexture&&
-      this.zone===this.nuzzleZone&&this.motion.time-this.nuzzleStart<1.65){
+  get slowStroke(){return this.strokeDistance>.11&&this.strokeExtent>.045&&this.pressAge>.38&&this.strokeGap<.60;}
+  leave(released=true){
+    const now=this.motion.time;
+    if(!released){this.returnTarget=null;this.returnLookAt=-Infinity;this.breathRelease=-Infinity;}
+    const rubbed=this.zone===this.nuzzleZone&&now-this.nuzzleStart<1.65;
+    const end=this.contact&&(rubbed||this.slowStroke)?this.contactTexture
+      :this.strokeExit&&now-this.strokeExit.time<.26?this.strokeExit.point:null;
+    if(released&&this.pressed&&end&&!this.action&&!this.stage.dataset.play&&now-this.lastInvitation>2.8){
       this.returnLookAt=this.motion.time;
-      this.returnTarget={...this.contactTexture};
+      this.returnTarget={...end};
+      this.lastInvitation=now;
     }
-    if(this.contact&&this.pressed&&!this.action&&this.stillTime>1.25&&
+    if(released&&this.contact&&this.pressed&&!this.action&&this.stillTime>1.25&&
       (this.zone==='chest'||this.zone==='back'))this.breathRelease=this.motion.time;
+    this.strokeDistance=0;this.strokeStart=null;this.strokeExit=null;
     if(this.zone==='tail'&&this.pressed&&Math.abs(this.tailTravel)>.09){
       this.tailReleaseTravel=this.tailTravel;
       this.tailReleaseTime=.30;
@@ -557,13 +605,23 @@ export class DogScene{
   get canPerformCare(){return this.ready&&!this.action;}
   performCare(kind,origin=null){
     if(!this.canPerformCare||!propDuration[kind])return;
+    this.returnTarget=null;this.returnLookAt=-Infinity;
     this.ballWaiting=false;
     if(this.catchBall)this.catchBall.hidden=true;
-    this.action={kind,time:0,origin};
+    // A handed treat has already been sniffed. A freely rolled ball has
+    // already reached the paw. Continue from that part of the interaction.
+    const time=origin?(kind==='ball'?1.01:kind==='treat'?.55:0):0;
+    if(kind==='ball'&&origin?.returnTo){
+      const [px,py]=this.rig.paws[this.playPaw],back=origin.returnTo;
+      if(Math.abs(back.u-px)>.15){
+        this.ballHome={u:clamp(back.u,.045,.95),v:clamp(Math.max(back.v,py+.06),.35,1.04)};
+      }
+    }
+    this.action={kind,time,origin};
     if(this.prop){
       this.prop.dataset.kind=kind;
       this.prop.dataset.visible='true';
-      this.renderProp(0,kind);
+      this.renderProp(time,kind);
     }
   }
   renderProp(time,kind){
@@ -581,27 +639,33 @@ export class DogScene{
       const inward=reduced?1:1-(1-clamp(time/1.06))**2;
       const outward=reduced?Number(time>=1.42):1-(1-clamp((time-1.24)/1.02))**2;
       const along=inward*(1-outward);
-      u=.84+(pawX+.016-.84)*along;
-      v=.93+(Math.min(.94,pawY+.035)-.93)*along;
-      if(origin&&time<1.06){
-        u=origin.u+(pawX+.016-origin.u)*inward;
-        v=origin.v+(Math.min(.94,pawY+.035)-origin.v)*inward;
+      const home=this.ballHome;
+      u=home.u+(pawX+.016-home.u)*along;
+      v=home.v+(Math.min(.94,pawY+.035)-home.v)*along;
+      if(origin&&time<1.24){
+        const settle=smooth(1.01,1.23,time);
+        u=origin.u+(u-origin.u)*settle;
+        v=origin.v+(v-origin.v)*settle;
       }
-      spin=reduced?0:-along*420;
+      spin=reduced?0:origin?(origin.spin??0)+outward*(home.u-pawX)*620:-along*420;
     }else{
       const [nx,ny]=this.rig.touch.nose;
       const mouthX=nx+(cx-nx)*.40,mouthY=ny+(cy-ny)*.56+.022;
       u=mouthX+.044*(1-arrive);
       v=Math.min(.94,mouthY+(isTreat?.14:.16))*(1-arrive)+(mouthY+(isTreat?0:.054))*arrive;
       if(origin&&isTreat){
-        u=origin.u+(mouthX-origin.u)*arrive;
-        v=origin.v+(mouthY-origin.v)*arrive;
+        const mouth=this.pose&&this.deform(mouthX,mouthY,this.pose);
+        const bite=mouth?this.textureCoords(mouth.x/this.width,mouth.y/this.height):{u:mouthX,v:mouthY};
+        const take=smooth(.64,.94,time);
+        u=origin.u+(bite.u-origin.u)*take;
+        v=origin.v+(bite.v-origin.v)*take;
       }
       if(isTreat)scale=1-smooth(.66,.96,time);
       else portion=1-(smooth(.70,.91,time)+smooth(1.36,1.57,time)+smooth(1.99,2.22,time))/3;
     }
-    this.propLook={u,v};
     const position=this.stageCoords(u,v);
+    if(isBall)position.y=Math.max(position.y,this.ballFloor(position.x));
+    this.propLook=this.textureCoords(position.x,position.y);
     this.prop.style.left=`${position.x*100}%`;
     this.prop.style.top=`${position.y*100}%`;
     this.prop.style.setProperty('--prop-turn',`${spin}deg`);
@@ -852,12 +916,23 @@ export class DogScene{
     const chest=Math.max(cue.chest,tap('chest')*.7);
     const arch=Math.max(back,tap('back')*.82);
     const tailLook=Math.max(tap('tail')*.76,cue.tail*(zone==='tail'?.50:0));
-    const slide=nuzzle*this.nuzzleSide*.030+earLean*.032+head*this.tapSide*.016
+    // Eyes lead. The neck follows the place the hand lifted, or reaches the
+    // last short distance to a stationary morsel. The body stays planted.
+    const seek=this.returnTarget?this.returnSniff:0;
+    const offering=this.stage.dataset.play==='treat'?this.playTarget
+      :this.action?.kind==='treat'&&this.action.time<.96?this.action.origin:null;
+    const [nx,ny]=this.rig.touch.nose;
+    const dx=offering?offering.u-nx:0,dy=offering?offering.v-ny:0;
+    const reach=offering?1-smooth(.066,.17,Math.hypot(dx,dy*this.bounds.h/this.bounds.w)):0;
+    const towards=this.returnTarget?clamp((this.returnTarget.u-nx)/.22,-1,1):0;
+    const slide=seek*towards*.042+reach*clamp(dx*1.22,-.050,.050)
+      +nuzzle*this.nuzzleSide*.030+earLean*.032+head*this.tapSide*.016
       +noseBack*.045-noseReach*.024+brace*.020+flank*.032+tailLook*.018;
-    const rise=nuzzle*.043+chin*.078+chest*.064+arch*(.050+.020*pace)
+    const rise=seek*.038-reach*clamp(dy*1.12,-.060,.065)
+      +nuzzle*.043+chin*.078+chest*.064+arch*(.050+.020*pace)
       -backPress*.026*(1-arch)-head*.030-brace*.034-flank*this.contactLean*.042
       +noseBack*.032+noseReach*.013+tailLook*.030;
-    const pitch=nuzzle*(.067+this.nuzzleSide*.030)+earLean*.128+chin*.117
+    const pitch=seek*(.040+towards*.050)+nuzzle*(.067+this.nuzzleSide*.030)+earLean*.128+chin*.117
       +head*(-.080+.028*pace)+arch*.096+flank*.075+tailLook*.115-brace*.054
       -noseBack*.045+noseReach*.055;
     // The neck leads, then the dog's weight arrives through the shoulder.
@@ -870,11 +945,11 @@ export class DogScene{
     const approach=(from,to,seconds)=>from+(to-from)*-Math.expm1(-dt/seconds);
     const paired=this.rig.eyes.length===2;
     const hand=this.contactTexture??(this.nearNose?this.textureCoords(this.target.x,this.target.y):null);
-    if(this.action||(this.contact&&this.pressed)){this.returnLookAt=-Infinity;this.returnTarget=null;}
+    if(this.action||this.stage.dataset.play||(this.contact&&this.pressed)){this.returnLookAt=-Infinity;this.returnTarget=null;}
     const releaseAge=this.motion.time-this.returnLookAt;
-    const follow=smooth(.12,.36,releaseAge)*(1-smooth(.48,1.04,releaseAge));
+    const follow=smooth(.10,.42,releaseAge)*(1-smooth(.68,1.48,releaseAge));
     this.returnSniff=approach(this.returnSniff,follow,.08);
-    const target=this.action?this.propLook:this.playTarget??hand??(releaseAge<.78?this.returnTarget:null);
+    const target=this.action?this.propLook:this.playTarget??hand??(releaseAge<1.22?this.returnTarget:null);
     const [first,second=first]=this.rig.eyes;
     const gazeX=paired&&target?clamp((target.u-(first[0]+second[0])*.5)/.20,-1,1):0;
     const gazeY=paired&&target?clamp((target.v-(first[1]+second[1])*.5)/.32,-1,1):0;
@@ -935,6 +1010,13 @@ export class DogScene{
     this.strokeTime=Math.max(0,this.strokeTime-dt);
     const strokingBack=this.contact&&this.zone==='back'&&this.strokeTime>0;
     const gentle=smooth(.10,.32,this.brushPace)*(1-smooth(1.10,2.35,this.brushPace));
+    if(this.strokeStart&&this.contact&&this.pressed&&!this.action&&coatZones.has(this.zone)&&this.zone!=='tail'){
+      const dx=this.contactTexture.u-this.strokeStart.u,dy=this.contactTexture.v-this.strokeStart.v;
+      this.strokeExtent=Math.max(this.strokeExtent,Math.hypot(dx,dy*this.bounds.h/this.bounds.w));
+      if(traveled/sampleTime<1.65)this.strokeDistance+=Math.min(traveled,.050)*smooth(.018,.085,this.brushPace);
+      else this.strokeDistance=Math.max(0,this.strokeDistance-traveled);
+      if(this.strokeGap>.38)this.strokeDistance=Math.max(0,this.strokeDistance-dt*.32);
+    }else this.strokeDistance=0;
     const comfortGain=strokingBack?Math.min(traveled,.065)*gentle*2:0;
     this.comfort=clamp(this.comfort+comfortGain-dt*(strokingBack?.11:.30));
     if(this.contact&&this.pressed){this.stillTime+=dt;this.pressAge+=dt;}
@@ -1140,6 +1222,7 @@ export class DogScene{
     if(this.stage.dataset.touchPaw!==pawFeedback)this.stage.dataset.touchPaw=pawFeedback;
     const localFeedback=feedback==='idle'?'idle':this.strokeTime>0&&coatActive?'brush':contactInk>.10?'touch':'idle';
     const behavior=this.action?cue.behavior
+      :motion&&this.returnTarget&&this.returnSniff>.28?'seek-hand'
       :motion&&lookBack>.37&&(feedback==='side'||feedback==='back')?'look-back'
       :motion&&this.exhale>.18&&(feedback==='chest'||feedback==='back')?'exhale'
       :motion&&feedback===this.nuzzleZone&&nuzzle>.42?'nuzzle'

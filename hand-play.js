@@ -4,9 +4,10 @@ export function bindHandPlay({scene,finish,feedback}){
   const stage=scene.stage,grip=stage.querySelector('#play-grip'),aim=stage.querySelector('#play-aim');
   const hint=stage.querySelector('#play-prompt'),exit=stage.querySelector('#put-away');
   const returned=stage.querySelector('#return-ball');
-  let kind=null,point=null,destination=null,drag=null,since=null,aimed=false,hadBall=false;
+  let kind=null,point=null,destination=null,drag=null,offered=false,heldAt=null,hadBall=false;
+  let rolling=null,spin=0,returnTo=null;
   let inviting=false;
-  let lastText='',sniffing=false,resultUntil=0;
+  let lastText='',resultUntil=0;
   const setText=text=>{if(text!==lastText){hint.textContent=text;lastText=text;}};
   const place=(el,p)=>{el.style.left=p.x*100+'%';el.style.top=p.y*100+'%';};
   const screen=e=>{
@@ -14,6 +15,16 @@ export function bindHandPlay({scene,finish,feedback}){
     return {x:clamp((e.clientX-r.left)/r.width,.025,.975),y:clamp((e.clientY-r.top)/r.height,.04,.96)};
   };
   const distance=(a,b)=>Math.hypot((a.x-b.x)*scene.width,(a.y-b.y)*scene.height);
+  const dogWidth=()=>scene.bounds?.w??scene.width;
+  const catchRadius=()=>clamp(dogWidth()*.050,13,30);
+  function homeBall(){
+    const p=scene.stageCoords(scene.ballHome.u,scene.ballHome.v);
+    return {x:p.x,y:Math.max(p.y,scene.ballFloor(p.x))};
+  }
+  function turnBall(p){
+    spin+=Math.sign(p.x-point.x||p.y-point.y)*distance(point,p)*4;
+    scene.prop.style.setProperty('--prop-turn',spin+'deg');
+  }
   function move(p){
     point=p;place(grip,p);place(scene.prop,p);
     scene.playTarget=scene.textureCoords(p.x,p.y);
@@ -25,10 +36,10 @@ export function bindHandPlay({scene,finish,feedback}){
   function stop(restore=true){
     if(!kind)return;
     if(inviting&&scene.action?.invitation)scene.action=null;
-    if(inviting&&!hadBall){scene.ballWaiting=false;returned.hidden=true;}
-    inviting=false;kind=null;dropCapture();since=null;aimed=false;sniffing=false;lastText='';
+    if(kind==='ball'&&!hadBall){scene.ballWaiting=false;returned.hidden=true;}
+    inviting=false;kind=null;dropCapture();offered=false;heldAt=null;rolling=null;spin=0;returnTo=null;lastText='';
     scene.playTarget=null;scene.playSniff=0;delete stage.dataset.play;
-    delete aim.dataset.near;aim.style.removeProperty('--sniff');
+    delete stage.dataset.offering;
     for(const el of [grip,aim,hint,exit])el.hidden=true;
     scene.prop.dataset.visible='false';
     if(restore&&hadBall&&scene.ballWaiting){scene.prop.dataset.kind='ball';scene.prop.dataset.visible='true';scene.renderProp(2.55,'ball');returned.hidden=false;}
@@ -40,22 +51,23 @@ export function bindHandPlay({scene,finish,feedback}){
   }
   function clearResult(){
     resultUntil=0;
+    delete hint.dataset.result;
     if(!kind){hint.hidden=true;lastText='';}
   }
   function result(text,now){
     if(kind)return;
-    setText(text);hint.hidden=false;resultUntil=now+1300;
+    setText(text);hint.dataset.result='true';hint.hidden=false;resultUntil=now+1300;
   }
   function start(type){
     if(!scene.canPerformCare||!scene.pose||stage.hasAttribute('aria-busy'))return false;
-    stop();clearResult();scene.leave();kind=type;hadBall=scene.ballWaiting;
-    const home=kind==='ball'?scene.stageCoords(.84,.93):{x:.78,y:.64};
+    stop();clearResult();scene.leave(false);kind=type;hadBall=scene.ballWaiting;
+    const home=kind==='ball'?homeBall():{x:.78,y:.64};
     stage.dataset.play=kind;returned.hidden=true;
     for(const el of [grip,aim,hint,exit])el.hidden=false;
     const treat=kind==='treat';
     grip.setAttribute('aria-label',treat?'拿起零食':'拿起球');
     aim.setAttribute('aria-label',treat?'把零食送到鼻尖':'把球推向前爪');
-    setText(treat?'把零食拖到鼻尖，停一下':'轮到你了，把球推给它');
+    setText(treat?'递到鼻子旁，等它闻闻':'把球滚到它爪边');
     scene.prop.dataset.kind=kind;scene.prop.dataset.visible='true';
     scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
     move(home);destination=target();place(aim,destination);
@@ -64,38 +76,76 @@ export function bindHandPlay({scene,finish,feedback}){
       scene.performCare('ball');
       scene.action.time=1.06;scene.action.invitation=true;
       scene.renderProp(1.06,'ball');
-      setText('它把球拨给你了');
+      setText('接球');
     }
     return true;
   }
   function deliver(){
     const mode=kind,origin=scene.textureCoords(point.x,point.y);
-    stop();finish(mode,origin);
+    if(mode==='ball'){origin.spin=spin;origin.returnTo=returnTo;}
+    stop(false);finish(mode,origin);
   }
-  function tryBall(e){
-    if(distance(point,destination)<Math.max(32,scene.width*.095))return true;
-    // Read the final flick independently of how long the player held the ball.
-    const first=drag.trail[0],last=drag.trail.at(-1);
-    if(e.timeStamp-last.t>130||last.t===first.t)return false;
-    const dx=(last.x-first.x)*scene.width,dy=(last.y-first.y)*scene.height;
-    const gx=(destination.x-first.x)*scene.width,gy=(destination.y-first.y)*scene.height;
-    const len=Math.hypot(dx,dy);
-    if(len<17||len/(last.t-first.t)<.18)return false;
-    return dx*gx+dy*gy>0&&Math.abs(dx*gy-dy*gx)/len<Math.max(28,.08*scene.width);
+  function roll(vx,vy,now){
+    if(distance(point,destination)<=catchRadius()){deliver();return;}
+    const speed=Math.hypot(vx,vy*scene.height/scene.width);
+    if(speed<.08)return;
+    const limit=Math.min(1,2.3/speed);
+    rolling={vx:vx*limit,vy:vy*limit,last:now};
+    setText('');
+  }
+  function advanceBall(now){
+    const dt=clamp((now-rolling.last)/1000,0,.1);
+    rolling.last=now;
+    if(rolling.from){
+      // A tap or keyboard pass rolls along the front of the dog to its paw.
+      // A finger flick below keeps its own direction and can miss.
+      rolling.age+=dt;
+      const t=scene.reduce?.matches?1:clamp(rolling.age/rolling.duration,0,1),along=t*(2-t);
+      const from=rolling.from;
+      const x=from.x+(destination.x-from.x)*along;
+      const y=Math.max(scene.ballFloor(x),from.y+(destination.y-from.y)*along);
+      const next=t===1?destination:{x,y};
+      turnBall(next);move(next);
+      if(distance(point,destination)<=catchRadius())deliver();
+      return;
+    }
+    // Viscous drag on the rug. Positions use stage fractions; hit testing
+    // uses pixels so diagonal rolls behave the same in portrait and landscape.
+    const decay=scene.reduce?.matches?0:Math.exp(-2.9*dt);
+    const step=(1-decay)/2.9;
+    const next={x:clamp(point.x+rolling.vx*step,.035,.965),y:clamp(point.y+rolling.vy*step,.06,.95)};
+    const floor=scene.ballFloor(next.x);
+    if(next.y<floor){next.y=floor;if(rolling.vy<0)rolling.vy*=-.18;}
+    const dx=(next.x-point.x)*scene.width,dy=(next.y-point.y)*scene.height;
+    const px=(destination.x-point.x)*scene.width,py=(destination.y-point.y)*scene.height;
+    const along=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);
+    const close={x:point.x+(next.x-point.x)*along,y:point.y+(next.y-point.y)*along};
+    if(distance(close,destination)<=catchRadius()){move(close);deliver();return;}
+    turnBall(next);
+    if(next.x===.035||next.x===.965)rolling.vx*=-.18;
+    if(next.y===.06||next.y===.95)rolling.vy*=-.18;
+    rolling.vx*=decay;rolling.vy*=decay;move(next);
+    if(Math.hypot(rolling.vx,rolling.vy*scene.height/scene.width)<.025){
+      rolling=null;setText('再推一下');
+    }
   }
   function take(e){
     if(e.isPrimary===false||e.button!==0||drag)return;
     if(!kind&&e.currentTarget===returned&&!start('ball'))return;
     if(!kind)return;
     e.preventDefault();e.stopPropagation();
-    aimed=false;since=null;
-    drag={id:e.pointerId,start:{...point},trail:[{...point,t:e.timeStamp}],offset:{x:point.x-screen(e).x,y:point.y-screen(e).y}};
+    rolling=null;heldAt=null;offered=true;
+    if(kind==='ball')returnTo=scene.textureCoords(point.x,point.y);
+    drag={id:e.pointerId,trail:[{...point,t:e.timeStamp}],offset:{x:point.x-screen(e).x,y:point.y-screen(e).y}};
     stage.setPointerCapture(e.pointerId);
     feedback('pickup',e.pointerType);
   }
   function slide(e){
     if(e.pointerId!==drag?.id)return;
-    const previous=point,p=screen(e);move({x:clamp(p.x+drag.offset.x,.025,.975),y:clamp(p.y+drag.offset.y,.04,.96)});
+    const previous=point,p=screen(e);
+    const next={x:clamp(p.x+drag.offset.x,.025,.975),y:clamp(p.y+drag.offset.y,.04,.96)};
+    if(kind==='ball'){next.y=Math.max(next.y,scene.ballFloor(next.x));turnBall(next);}
+    move(next);
     if(kind==='ball'&&distance(previous,point)>.25){
       const trail=drag.trail,t=e.timeStamp;
       if(t-trail.at(-1).t>130)trail.splice(0,trail.length,{...previous,t:t-40});
@@ -107,9 +157,11 @@ export function bindHandPlay({scene,finish,feedback}){
     if(e.pointerId!==drag?.id)return;
     slide(e);
     if(kind==='ball'){
-      if(tryBall(e)){deliver();return;}
-      if(distance(point,drag.start)>8)setText('朝它的前爪推，松手让球滚过去');
-    }else if(distance(point,destination)<32){aimed=true;}
+      const first=drag.trail[0],last=drag.trail.at(-1);
+      const dt=Math.max(12,last.t-first.t)/1000;
+      const moving=e.timeStamp-last.t<130;
+      roll(moving?(last.x-first.x)/dt:0,moving?(last.y-first.y)/dt:0,e.timeStamp);
+    }
     dropCapture();
   }
   function update(now){
@@ -118,24 +170,23 @@ export function bindHandPlay({scene,finish,feedback}){
     if(inviting){
       if(scene.action)return;
       inviting=false;returned.hidden=true;grip.hidden=false;aim.hidden=false;
-      move(scene.stageCoords(.84,.93));
-      setText('轮到你了，把球推给它');grip.focus({preventScroll:true});
+      move(homeBall());
+      setText('把球滚到它爪边');grip.focus({preventScroll:true});
     }
     destination=target();place(aim,destination);
-    const near=distance(point,destination)<Math.max(30,Math.min(48,scene.width*.065));
-    if(kind==='ball'){aim.dataset.near=String(near);return;}
-    if(aimed)move(destination);
-    if(near&&(drag||aimed)){
-      if(since===null){since=now;setText('它在闻，等它张口');}
-      const amount=clamp((now-since)/520,0,1);
-      aim.style.setProperty('--sniff',amount+'turn');aim.dataset.near='true';
-      scene.playSniff=Math.sin(amount*Math.PI*2)**2;
-      sniffing=true;
-      if(amount===1)deliver();
-    }else if(sniffing){
-      since=null;sniffing=false;scene.playSniff=0;aim.dataset.near='false';aim.style.setProperty('--sniff','0turn');
-      setText('再靠近鼻尖一点');
+    scene.playTarget=scene.textureCoords(point.x,point.y);
+    if(kind==='ball'){if(rolling)advanceBall(now);return;}
+    const near=offered&&distance(point,destination)<clamp(dogWidth()*.044,12,28);
+    if(!near){
+      if(heldAt){heldAt=null;scene.playSniff=0;stage.dataset.offering='away';setText('递到鼻子旁，等它闻闻');}
+      return;
     }
+    if(!heldAt||distance(point,heldAt)>clamp(dogWidth()*.017,4,10)){
+      heldAt={...point,time:now};stage.dataset.offering='sniff';setText('');
+    }
+    const amount=clamp((now-heldAt.time)/560,0,1);
+    scene.playSniff=Math.sin(amount*Math.PI*2)**2;
+    if(amount===1)deliver();
   }
   grip.addEventListener('pointerdown',take);returned.addEventListener('pointerdown',take);
   stage.addEventListener('pointermove',slide);stage.addEventListener('pointerup',release);
@@ -144,8 +195,12 @@ export function bindHandPlay({scene,finish,feedback}){
   function assist(e){
     if(!kind||drag||inviting)return;
     feedback('pickup',e?.pointerType||'keyboard');
-    if(kind==='ball'){deliver();return;}
-    aimed=true;move(destination);
+    if(kind==='ball'){
+      returnTo=scene.textureCoords(point.x,point.y);
+      rolling={from:{...point},age:0,last:performance.now(),duration:clamp(distance(point,destination)/scene.width*1.35,.28,1.1)};
+      setText('');return;
+    }
+    offered=true;heldAt=null;move({...destination});
   }
   aim.addEventListener('click',assist);
   grip.addEventListener('click',e=>{if(!e.detail)assist(e);});

@@ -1,19 +1,15 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=dog-play-23';
+import {bindHandPlay} from './hand-play.js?v=companion-25';
 import {bindCupGame} from './cup-game.js?v=dog-play-23';
 
-const messages={
-  treat:'它嗅了嗅，把零食吃掉了。',
-  meal:'它低下头，开始吃狗粮。',
-  ball:'它顺着滚球的方向抬起了头。'
-};
 const saveHint='本机自动存档';
 const saveUnavailable='当前浏览器暂时无法存档。';
 
 export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   const model=new DogCare();
   const status=document.querySelector('#care-status');
+  const saveStatus=document.querySelector('#save-status');
   const growthStatus=document.querySelector('#growth-status');
   const meters=['affection','fullness'].map(key=>({
     key,
@@ -34,8 +30,8 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
 
   function showStatus(message=''){
     statusUntil=message?performance.now()+4000:0;
-    const text=message||saveHint;
-    status.textContent=model.canSave?text:message?`${message} ${saveUnavailable}`:saveUnavailable;
+    status.textContent=message||(model.canSave?'':saveUnavailable);
+    saveStatus.textContent=model.canSave?saveHint:saveUnavailable;
   }
 
   function render(current=model.get(dog)){
@@ -67,8 +63,8 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
     }
     scene.performCare(kind,origin);impact=false;
     if(kind==='ball')passes++;
-    wasWaiting=false;ball.textContent='推球玩';
-    showStatus(messages[kind]);
+    wasWaiting=false;ball.textContent='滚球';
+    showStatus();
     render();
   }
 
@@ -103,7 +99,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   return {
     flushPet,stopPlay,get playing(){return cups.blocksTouch||play.active;},
     selectDog(id){
-      play.clearResult();dog=id;passes=0;impact=false;wasWaiting=false;ball.textContent='推球玩';
+      play.clearResult();dog=id;passes=0;impact=false;wasWaiting=false;ball.textContent='滚球';
       showStatus();
       render();
     },
@@ -112,14 +108,13 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       if(scene.action&&!scene.action.invitation&&!impact&&((scene.action.kind==='ball'&&scene.action.time>=1.06)||(scene.action.kind==='treat'&&scene.action.time>=.67))){
         impact=true;
         const caught=scene.action.kind==='ball';
-        play.result(caught?'接住了 · 第 '+passes+' 次':'咔嚓，吃到了',now);
+        play.result(caught?'接住了第 '+passes+' 个球':'吃到了',now);
         feedback(caught?'catch':'bite',input);
       }
       if(!dog||now<nextUpdate)return;
       nextUpdate=now+240;
       if(scene.ballWaiting&&!wasWaiting&&!play.active&&!cups.active){
-        ball.textContent='再推一次';
-        showStatus('它把球拨回来了。已接 '+passes+' 次，按住球可以继续。');
+        ball.textContent='再滚球';
       }else if(statusUntil&&now>=statusUntil)showStatus();
       wasWaiting=Boolean(scene.ballWaiting);
       const previous=model.get(dog).affection;
@@ -127,7 +122,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       const current=model.get(dog);
       if(previous<25&&current.affection>=25)showStatus('它已经熟悉你的手了。');
       if(previous<65&&current.affection>=65)showStatus('它现在更容易摇尾巴了。');
-      if(!model.canSave&&status.textContent===saveHint)showStatus();
+      if(!model.canSave&&saveStatus.textContent!==saveUnavailable)showStatus();
       render(current);
     }
   };

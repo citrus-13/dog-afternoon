@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=soft-palm-24">
+  <link rel="stylesheet" href="./share.css?v=companion-25">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -20,10 +20,17 @@
     <symbol id="paw" viewBox="0 0 24 24"><ellipse cx="7" cy="7" rx="2" ry="3" transform="rotate(-25 7 7)"/><ellipse cx="17" cy="7" rx="2" ry="3" transform="rotate(25 17 7)"/><ellipse cx="3.5" cy="12" rx="1.7" ry="2.5" transform="rotate(-35 3.5 12)"/><ellipse cx="20.5" cy="12" rx="1.7" ry="2.5" transform="rotate(35 20.5 12)"/><path d="M6 19c0-3 3.5-7 6-7s6 4 6 7c0 4-4 1-6 1s-6 3-6-1Z"/></symbol>
   </svg>
   <main>
-    <header class="pet-header"><h1 class="heading">狗狗午后</h1><button type="button" id="add-pet" class="pet-add">＋ 我的宠物</button></header>
+    <header class="pet-header">
+      <h1 class="heading">狗狗午后</h1>
+      <div id="ambient" class="ambient" role="group" aria-label="设备本地时间" title="跟随设备本地时间">
+        <span id="ambient-phase">本地</span><time id="ambient-time">--:--</time>
+      </div>
+      <button type="button" id="add-pet" class="pet-add">＋ 我的宠物</button>
+    </header>
     <section id="viewer" aria-label="狗狗午后">
       <div id="stage" tabindex="0" role="group" aria-label="抚摸Rana · 古牧" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
         <img id="room" src="./assets/window-rug.webp" alt="" draggable="false">
+        <canvas id="floor-shadow" width="480" height="260" aria-hidden="true"></canvas>
         <canvas id="scene" aria-hidden="true"></canvas>
         <span id="toy" data-kind="ball" aria-hidden="true"></span>
         <button id="return-ball" type="button" aria-label="把球滚回给狗狗" title="把球滚回给狗狗" hidden></button>
@@ -42,9 +49,7 @@
           <canvas class="hand-fingers"></canvas>
           <img class="hand-palm" src="./assets/petting-hand.webp" alt="" draggable="false">
         </div>
-        <button type="button" id="touch-mode">改用指尖直触</button>
         <div id="moonlight" aria-hidden="true"></div>
-        <p id="touch-feedback" aria-live="off" aria-hidden="true" data-visible="false"></p>
         <span id="loading">狗狗正在趴好…</span>
         <button id="retry" hidden>重新加载</button>
       </div>
@@ -58,22 +63,16 @@
         <label class="pet-name-label">名字<input id="pet-name" maxlength="20" placeholder="我的宠物" autocomplete="off"></label>
         <button type="button" id="adopt-pet" disabled>接回家</button>
       </dialog>
-      <div class="sidebar">
-        <section class="care" aria-label="照顾狗狗">
-          <div class="care-meters">
-            <div class="care-meter"><label for="affection">好感 <span id="affection-value">0%</span></label><progress id="affection" max="100" value="0">0%</progress></div>
-            <div class="care-meter"><label for="fullness">饱腹 <span id="fullness-value">46%</span></label><progress id="fullness" max="100" value="46">46%</progress></div>
-          </div>
-          <div class="care-actions" role="group" aria-label="照料与玩耍">
-            <button id="feed-treat" type="button">手喂零食</button>
-            <button id="feed-meal" type="button">喂狗粮</button>
-            <button id="roll-ball" type="button">推球玩</button>
-            <button id="find-ball" type="button">藏球给它找</button>
-          </div>
-          <p id="growth-status">体型随照顾慢慢变化。</p>
-          <p id="care-status" role="status" aria-live="polite" aria-atomic="true">本机自动存档</p>
-        </section>
-        <div class="toolbar">
+      <div class="care-actions" role="group" aria-label="照料与玩耍">
+        <button id="feed-treat" type="button">递零食</button>
+        <button id="feed-meal" type="button">放饭</button>
+        <button id="roll-ball" type="button">滚球</button>
+        <button id="find-ball" type="button">藏球</button>
+      </div>
+      <p id="care-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div class="shelves">
+        <details class="companions">
+          <summary><strong id="companion-name">Rana · 古牧</strong><span>换狗狗</span></summary>
           <div class="choices" role="group" aria-label="选择狗狗">
             <button class="dog-choice" data-dog="sheepdog" aria-label="Rana · 古牧" aria-pressed="true"><span class="coat coat-sheepdog" aria-hidden="true"></span><span class="dog-name">Rana<span class="dog-breed"> · 古牧</span></span></button>
             <button class="dog-choice" data-dog="cockapoo" aria-label="可卡布" aria-pressed="false"><span class="coat coat-cockapoo" aria-hidden="true"></span><span>可卡布</span></button>
@@ -84,20 +83,29 @@
             <button class="dog-choice" data-dog="bernese" aria-label="伯恩山" aria-pressed="false"><span class="coat coat-bernese" aria-hidden="true"></span><span>伯恩山</span></button>
           </div>
           <div id="photo-library" class="choices" role="group" aria-label="我的宠物" hidden></div>
+        </details>
+        <details class="journal">
+          <summary>照顾记录</summary>
+          <div class="care-meters">
+            <div class="care-meter"><label for="affection">好感 <span id="affection-value">0%</span></label><progress id="affection" max="100" value="0">0%</progress></div>
+            <div class="care-meter"><label for="fullness">饱腹 <span id="fullness-value">46%</span></label><progress id="fullness" max="100" value="46">46%</progress></div>
+          </div>
+          <p id="growth-status"></p><p id="save-status">本机自动存档</p>
+        </details>
+        <details class="settings">
+          <summary>互动设置</summary>
           <div class="tools">
-            <div id="ambient" class="ambient" role="group" aria-label="设备本地时间" aria-live="off" title="跟随设备本地时间">
-              <span id="ambient-phase">本地</span><time id="ambient-time">--:--</time>
-            </div>
+            <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">显示手掌</button>
             <button id="sound" class="tool" type="button" role="switch" aria-label="呼吸和抚摸声音" aria-checked="false" title="开启 / 关闭呼吸和抚摸声音"><svg viewBox="0 0 24 24"><use href="#speaker"/><use class="muted" href="#muted"/><use class="waves" href="#waves"/></svg><span>声音</span></button>
             <button id="haptics" class="tool" type="button" role="switch" aria-label="触感反馈" aria-checked="true" title="开启 / 关闭触感反馈" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg><span>触感</span></button>
             <button id="expand" class="tool" type="button" aria-label="全屏显示" aria-pressed="false" title="全屏"><svg viewBox="0 0 24 24"><use href="#full"/></svg><span>全屏</span></button>
           </div>
-        </div>
+        </details>
       </div>
-      <div class="hint" id="gesture"><div class="desktop-hint">按住顺毛。<details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span></details></div><span class="touch-hint"><span id="palm-help">在想摸的位置下方滑动。</span></span></div>
+      <div class="hint" id="gesture"><div class="desktop-hint">按住顺毛。<details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span></details></div><span class="touch-hint"><span id="palm-help">按住狗狗，慢慢顺毛。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=soft-palm-24"></script>
+  <script type="module" src="./app.js?v=companion-25"></script>
 </body>
 </html>

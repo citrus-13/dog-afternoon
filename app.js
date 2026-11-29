@@ -1,20 +1,17 @@
-import {DogScene} from './scene.js?v=soft-palm-24';
+import {DogScene} from './scene.js?v=companion-25';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
 import {DogSound} from './sound.js?v=hand-play-18';
-import {bindCare} from './care-ui.js?v=dog-play-23';
+import {bindCare} from './care-ui.js?v=companion-25';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
 
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),viewer=$('#viewer'),notice=$('#notice');
 const soundButton=$('#sound'),expand=$('#expand'),ambientPhase=$('#ambient-phase'),ambientTime=$('#ambient-time');
-const touchFeedback=$('#touch-feedback');
 const buttons=[...document.querySelectorAll('[data-dog]')];
 const names={sheepdog:'Rana · 古牧',cockapoo:'可卡布',golden:'金毛',shiba:'黑柴',samoyed:'萨摩耶',bichon:'比熊',bernese:'伯恩山'},images=new Map();
 const sound=new DogSound();
 const haptics=bindHaptics($('#haptics'));
 const heldKeys=new Map();
-const touchLabels={head:'额头',ear:'耳朵',chin:'下巴',nose:'鼻尖',paw:'前爪',chest:'胸口',side:'身侧',back:'背部',tail:'尾巴'};
-let feedbackKey='',feedbackUntil=0,feedbackVisible=false;
 let scene,wanted='sheepdog',ticket=0,pointerId=null,key=null,loop=null,ambientTimer=null,active=true,expandedFallback=false;
 try{scene=new DogScene($('#scene'),stage,$('#hand'));}catch(error){$('#loading').textContent='画面暂时无法启动';$('#retry').hidden=false;console.error(error);}
 const announce=text=>{notice.textContent=text;};
@@ -27,29 +24,11 @@ function updateAmbient(){
   document.documentElement.dataset.theme=phase==='night'?'dark':'light';
   ambientPhase.textContent={dawn:'清晨',day:'白天',dusk:'傍晚',night:'夜间'}[phase];
   ambientTime.textContent=time;ambientTime.dateTime=time;
-  document.querySelector('meta[name="theme-color"]').content=phase==='night'?'#111d1a':'#f4efe6';
+  document.querySelector('meta[name="theme-color"]').content=phase==='night'?'#25201d':'#f4efe6';
   clearTimeout(ambientTimer);ambientTimer=null;
   if(!document.hidden)ambientTimer=setTimeout(updateAmbient,60000-now.getSeconds()*1000-now.getMilliseconds()+20);
 }
 updateAmbient();
-function showTouchFeedback(visible){
-  if(feedbackVisible===visible)return;
-  feedbackVisible=visible;touchFeedback.dataset.visible=String(visible);
-  touchFeedback.setAttribute('aria-hidden',String(!visible));
-}
-function resetTouchFeedback(){feedbackKey='';feedbackUntil=0;showTouchFeedback(false);}
-function updateTouchFeedback(now){
-  const zone=stage.dataset.touchZone;
-  if(!Object.hasOwn(touchLabels,zone)){resetTouchFeedback();return;}
-  const paw=zone==='paw'&&['1','2'].includes(stage.dataset.touchPaw)?stage.dataset.touchPaw:'';
-  const next=zone+':'+paw;
-  if(next!==feedbackKey){
-    feedbackKey=next;feedbackUntil=now+1150;
-    const caption=touchLabels[zone];
-    if(touchFeedback.textContent!==caption)touchFeedback.textContent=caption;
-  }
-  showTouchFeedback(now<feedbackUntil);
-}
 const photoPets=new Map();
 function registerPhoto(pet){
   if(photoPets.has(pet.id))return;
@@ -59,7 +38,7 @@ function registerPhoto(pet){
   const button=document.createElement('button'),icon=document.createElement('img'),label=document.createElement('span');
   button.type='button';button.className='dog-choice';button.dataset.dog=pet.id;button.setAttribute('aria-pressed','false');
   icon.src=url;icon.alt='';label.textContent=pet.name;button.append(icon,label);
-  button.onclick=()=>choose(pet.id);buttons.push(button);
+  button.onclick=()=>chooseFromShelf(pet.id);buttons.push(button);
   $('#photo-library').hidden=false;$('#photo-library').append(button);
 }
 async function choose(id){
@@ -76,7 +55,8 @@ async function choose(id){
     }
     if(current!==ticket)return;
     care?.flushPet();
-    scene.setImage(img,id,photoPets.get(id)?.shape);resetTouchFeedback();care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    scene.setImage(img,id,photoPets.get(id)?.shape);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    $('#companion-name').textContent=names[id];
     const isPhoto=photoPets.has(id);
     $('#breed-keys').hidden=isPhoto;$('#photo-keys').hidden=!isPhoto;
     stage.setAttribute('aria-keyshortcuts',isPhoto?'Space Enter H J N C':'Space Enter H E Shift+E J N P Shift+P C S T Shift+T');
@@ -91,7 +71,13 @@ async function choose(id){
   }catch(error){if(current!==ticket)return;stage.dataset.loadError='true';$('#loading').textContent='狗狗没有加载好';$('#retry').hidden=false;announce('加载失败，请重试');console.error(error);}
   finally{if(current===ticket)stage.removeAttribute('aria-busy');}
 }
-for(const b of buttons)b.addEventListener('click',()=>choose(b.dataset.dog));
+async function chooseFromShelf(id){
+  await choose(id);
+  if(wanted!==id||stage.dataset.selected!==id)return;
+  const shelf=$('.companions');shelf.open=false;
+  shelf.querySelector('summary').focus({preventScroll:true});
+}
+for(const b of buttons)b.addEventListener('click',()=>chooseFromShelf(b.dataset.dog));
 $('#retry').addEventListener('click',()=>scene&&!scene.contextLost?choose(wanted):location.reload());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expandedFallback)setFallback(false);});
 soundButton.addEventListener('click',async()=>{soundButton.disabled=true;try{const enabled=await sound.setEnabled(soundButton.getAttribute('aria-checked')!=='true');soundButton.setAttribute('aria-checked',String(enabled));announce(enabled?'已开启呼吸和抚摸声音':'已关闭声音');}catch(error){soundButton.setAttribute('aria-checked','false');announce('当前浏览器暂时不能播放声音');console.error(error);}finally{soundButton.disabled=false;}});
@@ -103,8 +89,8 @@ let palmMode=true,touchLift=0;
 try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
 function showTouchMode(){
   stage.dataset.touchMode=palmMode?'palm':'direct';
-  $('#touch-mode').textContent=palmMode?'改用指尖直触':'改用手掌抚摸';
-  $('#palm-help').textContent=palmMode?'在想摸的位置下方滑动。':'指尖贴着狗毛滑动。';
+  $('#touch-mode').setAttribute('aria-checked',String(palmMode));
+  $('#palm-help').textContent=palmMode?'按住狗狗，慢慢顺毛。':'用指尖沿着狗毛滑动。';
 }
 showTouchMode();
 $('#touch-mode').addEventListener('click',()=>{
@@ -115,13 +101,14 @@ function pointerPosition(event,begin=false){
   const rect=stage.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
   if(event.pointerType!=='touch'||!palmMode)return {x,y};
   if(begin){
-    touchLift=Math.min(56,rect.height*.18);
-    // Keep a single offset throughout a stroke. At a silhouette edge the
-    // player can still start directly on a small head, paw or tail tip.
+    touchLift=0;
+    // A fingertip on fur always touches that exact spot. From just below the
+    // silhouette the illustrated hand can still reach up onto the nearest fur.
     if(scene.ready){
-      for(const fraction of [1,.75,.50,.25,0]){
-        const at=scene.contactCoords(x,y-touchLift*fraction/rect.height);
-        if(scene.hit(at.u,at.v)){touchLift*=fraction;break;}
+      const reach=Math.min(42,rect.height*.14);
+      for(const fraction of [0,.25,.50,.75,1]){
+        const at=scene.contactCoords(x,y-reach*fraction/rect.height);
+        if(scene.hit(at.u,at.v)){touchLift=reach*fraction;break;}
       }
     }
   }
@@ -140,12 +127,12 @@ function clearInput(){
   clearKeys();
   const captured=pointerId;pointerId=null;
   if(captured!==null){try{if(stage.hasPointerCapture?.(captured))stage.releasePointerCapture?.(captured);}catch{}}
-  haptics.cancel();scene?.leave();resetTouchFeedback();
+  haptics.cancel();scene?.leave(false);
 }
 stage.addEventListener('pointerdown',e=>{
   if(!scene||care?.playing||stage.hasAttribute?.('aria-busy')||e.target.closest('button')||e.isPrimary===false||pointerId!==null)return;
   if(e.pointerType!=='touch'&&e.button!==0)return;
-  clearKeys();scene.leave();pointerId=e.pointerId;stage.dataset.input=e.pointerType;
+  clearKeys();scene.leave(false);pointerId=e.pointerId;stage.dataset.input=e.pointerType;
   const p=pointerPosition(e,true);scene.press(p.x,p.y,pointerPressure(e));haptics.press(e,scene);e.preventDefault();
   try{stage.setPointerCapture?.(e.pointerId);}catch{}
   if(e.pointerType!=='touch')stage.focus?.({preventScroll:true});
@@ -166,13 +153,13 @@ stage.addEventListener('pointermove',e=>{
   }
   const p=pointerPosition(e);scene.point(p.x,p.y,pointerPressure(e));haptics.point(e,scene);
 });
-function endPointer(e){if(e.pointerId===pointerId){pointerId=null;haptics.end(e,scene);scene?.leave();}}
+function endPointer(e){if(e.pointerId===pointerId){pointerId=null;haptics.end(e,scene);scene?.leave(e.type==='pointerup');}}
 stage.addEventListener('pointerup',endPointer);stage.addEventListener('pointercancel',endPointer);stage.addEventListener('lostpointercapture',endPointer);
 window.addEventListener('pointerup',endPointer);window.addEventListener('pointercancel',endPointer);
 stage.addEventListener('pointerleave',()=>{if(pointerId===null&&!key)scene?.leave();});
 function keyGesture(event){return {' ':'back',Enter:'back',h:'head',e:'ear',j:'chin',n:'nose',p:'paw',c:'chest',s:'side',t:'tail'}[event.key==='Enter'?'Enter':event.key.toLowerCase()];}
 function startKey(next){
-  key=next;scene.leave();if(key)stage.dataset.input='keyboard';
+  key=next;scene.leave(!key);if(key)stage.dataset.input='keyboard';
   if(!key)return;
   const p=scene.gesturePoint(key.type,(performance.now()-key.start)/1000,key.other);
   scene.press(p.x,p.y,undefined,key.tailDirection);
@@ -198,7 +185,7 @@ window.addEventListener('blur',clearInput);
 function frame(now){
   if(active&&scene){
     if(key&&!care?.playing){const p=scene.gesturePoint(key.type,(now-key.start)/1000,key.other);scene.point(p.x,p.y);}
-    scene.frame(now);updateTouchFeedback(now);care?.update(now);sound.update(scene.pet,scene.speed,now/1000,{zone:scene.zone,pressure:scene.contactForce,tap:scene.pat,breathPhase:scene.breathPhase,exhale:scene.exhale,sniff:scene.sniffBreath});
+    scene.frame(now);care?.update(now);sound.update(scene.pet,scene.speed,now/1000,{zone:scene.zone,pressure:scene.contactForce,tap:scene.pat,breathPhase:scene.breathPhase,exhale:scene.exhale,sniff:scene.sniffBreath});
   }
   loop=requestAnimationFrame(frame);
 }
