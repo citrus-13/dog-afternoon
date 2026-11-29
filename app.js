@@ -1,6 +1,6 @@
 import {DogScene} from './scene.js?v=palm-20';
 import {DogSound} from './sound.js?v=hand-play-18';
-import {bindCare} from './care-ui.js?v=cup-play-19';
+import {bindCare} from './care-ui.js?v=window-light-21';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
 
 const $=s=>document.querySelector(s);
@@ -13,17 +13,6 @@ const sound=new DogSound();
 const haptics=bindHaptics($('#haptics'));
 const heldKeys=new Map();
 const touchLabels={head:'额头',ear:'耳朵',chin:'下巴',nose:'鼻尖',paw:'前爪',chest:'胸口',side:'身侧',back:'背部',tail:'尾巴'};
-const touchResponses={
-  head:{'fur-press':'毛毛轻轻压下','head-soften':'眯了眯眼睛'},
-  ear:{ear:'耳尖动了动','ear-fold':'耳尖轻轻折下'},
-  chin:{chin:'仰起脸，把下巴送到手边'},
-  nose:{sniff:'缩了缩鼻子，又凑过来闻'},
-  paw:{paw:'把碰到的那只前爪收回来'},
-  chest:{chest:'缓缓起伏'},
-  side:{side:'身体向手边靠'},
-  back:{back:'毛毛顺着手伏下',blink:'慢慢眨了眨眼',settle:'顺毛后安静下来'},
-  tail:{'tail-straight':'顺着手舒展开','tail-curl':'往里轻轻卷起来',tail:'轻摆一下'},
-};
 let feedbackKey='',feedbackUntil=0,feedbackVisible=false;
 let scene,wanted='sheepdog',ticket=0,pointerId=null,key=null,loop=null,ambientTimer=null,active=true,expandedFallback=false;
 try{scene=new DogScene($('#scene'),stage,$('#hand'));}catch(error){$('#loading').textContent='画面暂时无法启动';$('#retry').hidden=false;console.error(error);}
@@ -48,27 +37,14 @@ function showTouchFeedback(visible){
   touchFeedback.setAttribute('aria-hidden',String(!visible));
 }
 function resetTouchFeedback(){feedbackKey='';feedbackUntil=0;showTouchFeedback(false);}
-function touchCaption(zone,behavior){
-  const responses=touchResponses[zone];
-  if(behavior==='look-back')return touchLabels[zone]+' · 偏过头来找你的手';
-  if(behavior==='exhale')return touchLabels[zone]+' · 呼了口气，肩膀落下来';
-  if(behavior==='nuzzle')return touchLabels[zone]+' · 伸了伸脖子，往手边蹭';
-  if(behavior==='touch')return touchLabels[zone]+' · 轻触了一下';
-  if(behavior==='brush')return touchLabels[zone]+' · 顺着手轻轻动';
-  if(!Object.hasOwn(responses,behavior))return touchLabels[zone];
-  const response=zone==='tail'&&stage.dataset.contact==='false'?'松手后慢慢收回':responses[behavior];
-  return touchLabels[zone]+' · '+response;
-}
 function updateTouchFeedback(now){
   const zone=stage.dataset.touchZone;
   if(!Object.hasOwn(touchLabels,zone)){resetTouchFeedback();return;}
   const paw=zone==='paw'&&['1','2'].includes(stage.dataset.touchPaw)?stage.dataset.touchPaw:'';
-  const behavior=stage.dataset.behavior||'';
-  const tailContact=zone==='tail'&&stage.dataset.contact==='false'?'released':'';
-  const next=zone+':'+paw+':'+behavior+':'+tailContact;
+  const next=zone+':'+paw;
   if(next!==feedbackKey){
-    feedbackKey=next;feedbackUntil=now+2800;
-    const caption=touchCaption(zone,behavior);
+    feedbackKey=next;feedbackUntil=now+1150;
+    const caption=touchLabels[zone];
     if(touchFeedback.textContent!==caption)touchFeedback.textContent=caption;
   }
   showTouchFeedback(now<feedbackUntil);
@@ -112,7 +88,7 @@ try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
 function showTouchMode(){
   stage.dataset.touchMode=palmMode?'palm':'direct';
   $('#touch-mode').textContent=palmMode?'改用指尖直触':'改用手掌抚摸';
-  $('#palm-help').textContent=palmMode?'手指在想摸的位置下方滑动，看手掌顺过狗毛。':'用指尖直接碰想摸的部位。';
+  $('#palm-help').textContent=palmMode?'在想摸的位置下方滑动。':'指尖贴着狗毛滑动。';
 }
 showTouchMode();
 $('#touch-mode').addEventListener('click',()=>{

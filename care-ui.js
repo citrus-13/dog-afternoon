@@ -8,7 +8,7 @@ const messages={
   meal:'它低下头，开始吃狗粮。',
   ball:'它顺着滚球的方向抬起了头。'
 };
-const saveHint='进度会自动保存在这个浏览器。';
+const saveHint='本机自动存档';
 const saveUnavailable='当前浏览器暂时无法存档。';
 
 export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
