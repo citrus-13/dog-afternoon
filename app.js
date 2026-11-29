@@ -1,4 +1,4 @@
-import {DogScene} from './scene.js?v=close-coat-27';
+import {DogScene} from './scene.js?v=close-coat-27.1';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
 import {DogSound} from './sound.js?v=hand-play-18';
 import {bindCare} from './care-ui.js?v=close-coat-27';

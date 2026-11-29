@@ -2,7 +2,7 @@ import {handSurface,bendPad} from './hand-surface.js?v=soft-palm-24';
 import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=expression-15';
 import {DogMotion} from './motion.js?v=bernese-13';
 import {dogRig} from './motion-rig.js?v=companion-16';
-import {CoatTrail,coatColumns,coatRows} from './coat-trail.js?v=close-coat-27';
+import {CoatTrail,coatColumns,coatRows} from './coat-trail.js?v=close-coat-27.1';
 
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const smooth=(a,b,t)=>{const p=clamp((t-a)/(b-a));return p*p*(3-2*p);};

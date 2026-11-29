@@ -65,7 +65,8 @@ export class CoatTrail{
       const k=i*4,against=Math.max(0,-ax*gx-ay*gy);
       this.values[k]+=(ax*force-this.values[k])*mix;
       this.values[k+1]+=(ay*force-this.values[k+1])*mix;
-      this.values[k+2]+=(against*force-this.values[k+2])*mix*(against>.1?.85:1.18);
+      const liftMix=Math.min(1,mix*(against>.1?.85:1.18));
+      this.values[k+2]+=(against*force-this.values[k+2])*liftMix;
       this.age[i]=0;this.live.add(i);
     }
     this.active=this.live.size>0;
