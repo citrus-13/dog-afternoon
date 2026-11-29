@@ -266,12 +266,11 @@ body.expanded { overflow: hidden; }
 }
 .feeder-setup { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-size:14px; }
 
-#toy[data-kind=meal][data-raised=true] { overflow:visible; }
-#toy[data-kind=meal][data-raised=true]::after {
-  display:block; left:-5%; top:95%; width:110%; height:calc(var(--bowl-stand) - 45%);
-  border:0; border-radius:3px 3px 0 0;
-  background:linear-gradient(#9b7550,#775438) center top / 100% 4px no-repeat,
-    linear-gradient(#805c3e,#ae8b62) left 10% top / 11% 100% no-repeat,
-    linear-gradient(#79563b,#a5855e) right 10% top / 11% 100% no-repeat,
-    radial-gradient(ellipse,#51402c65,transparent 70%) center bottom / 100% 4px no-repeat;
+#bowl-rest {
+  --dish-width:clamp(44px,8.6vw,77px);
+  position:absolute; z-index:3; pointer-events:none;
+  transform:translateX(-50%); width:calc(var(--dish-width) * 1.42);
+  margin-top:calc(var(--dish-width) * .10);
+  height:calc(var(--stand-drop) - var(--dish-width) * .10);
+  background:url('./assets/bowl-riser.webp') center / 100% 100% no-repeat;
 }

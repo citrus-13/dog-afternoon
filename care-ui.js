@@ -1,6 +1,6 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=grounded-care-30';
+import {bindHandPlay} from './hand-play.js?v=grounded-care-30.1';
 import {bindCupGame} from './cup-game.js?v=close-coat-27';
 
 const saveHint='本机自动存档';

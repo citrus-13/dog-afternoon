@@ -1,7 +1,7 @@
 import {handSurface,bendPad} from './hand-surface.js?v=portrait-detail-29';
 import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=portrait-detail-29';
-import {DogMotion} from './motion.js?v=grounded-care-30';
-import {dogRig} from './motion-rig.js?v=grounded-care-30';
+import {DogMotion} from './motion.js?v=grounded-care-30.1';
+import {dogRig} from './motion-rig.js?v=grounded-care-30.1';
 import {CoatTrail,coatColumns,coatRows} from './coat-trail.js?v=close-coat-27.1';
 
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
@@ -403,6 +403,8 @@ export class DogScene{
     this.breathRelease=-Infinity;this.exhale=0;this.listen=0;this.listenFar=0;this.bowlSoundAt=-Infinity;
     this.propLook=null;this.playTarget=null;this.playSniff=0;this.cupDirection=0;this.cupJoy=0;this.cupLean=0;this.ballWaiting=false;
     this.ballHome={u:.84,v:.93};
+    this.bowlRest=this.stage.querySelector('#bowl-rest');
+    if(this.bowlRest)this.bowlRest.hidden=true;
     this.catchBall=this.stage.querySelector('#return-ball');
     if(this.catchBall)this.catchBall.hidden=true;
     this.zone='idle';
@@ -774,15 +776,27 @@ export class DogScene{
     const [nx,ny]=this.rig.touch.nose,[cx,cy]=this.face.chin;
     return {u:nx+(cx-nx)*.40,v:ny+(cy-ny)*.56+.022};
   }
+  mealGround(){
+    return this.photoShape?this.photoShape.box[1]+this.photoShape.box[3]:Math.max(...this.rig.paws.map(p=>p[1]));
+  }
   mealSpot(){
-    const mouth=this.foodMouth();
+    const mouth=this.foodMouth(),ground=this.mealGround();
     // The resting dog can reach a bowl beside its muzzle without walking or
     // dragging the photographed body. The bowl stays on that patch of rug.
-    return {u:clamp(mouth.u-.012,.035,.95),v:Math.min(.96,mouth.v+.080)};
+    return {u:clamp(mouth.u-.012,.035,.95),v:Math.min(.96,mouth.v+clamp((ground-mouth.v)*.40,.075,.118))};
+  }
+  placeBowlRest(spot,opacity=1){
+    if(!this.bowlRest)return;
+    const drop=spot?this.mealGround()-spot.v:0;
+    this.bowlRest.hidden=drop<=.14;
+    if(this.bowlRest.hidden)return;
+    const pos=this.stageCoords(spot.u,spot.v),style=this.bowlRest.style;
+    style.left=pos.x*100+'%';style.top=pos.y*100+'%';
+    style.setProperty('--stand-drop',drop*this.bounds.h+'px');style.opacity=String(opacity);
   }
   cancelFood(){
     if(!this.action||this.action.kind==='ball')return false;
-    this.action=null;this.propLook=null;
+    this.action=null;this.propLook=null;this.placeBowlRest(null);
     if(this.prop)this.prop.dataset.visible='false';
     return true;
   }
@@ -846,9 +860,7 @@ export class DogScene{
       spin=reduced?0:origin?(origin.spin??0)+outward*(home.u-pawX)*620:-along*420;
     }else if(kind==='meal'){
       const spot=origin??this.mealSpot();u=spot.u;v=spot.v;
-      const ground=this.photoShape?this.photoShape.box[1]+this.photoShape.box[3]:Math.max(...this.rig.paws.map(p=>p[1]));
-      this.prop.dataset.raised=String(ground-v>.14);
-      this.prop.style.setProperty('--bowl-stand',`${Math.max(0,(ground-v)*this.bounds.h)}px`);
+      this.placeBowlRest(spot,1-smooth(duration-.55,duration,time));
       if(this.action?.consumed)portion=1-(smooth(.70,.91,time)+smooth(1.36,1.57,time)+smooth(1.99,2.22,time))/3;
     }else{
       const [nx,ny]=this.rig.touch.nose;
@@ -1085,7 +1097,10 @@ export class DogScene{
     const {x,y,w,h}=this.bounds,aspect=h/w;
     if(pose.mealReach){
       const weight=this.mealHeadWeight(u,v);
-      dx+=pose.mealReach.x*weight;dy+=pose.mealReach.y*weight;
+      dx+=pose.mealReach.x*weight;
+      // As the muzzle dips, the brow comes forward over it. Carry the
+      // ears with the skull and leave vertices near the paws anchored.
+      dy+=(pose.mealReach.y+(pose.mealReach.mouthV-v)*pose.mealReach.nod)*weight;
     }
     let shade=0;
     if(Math.abs(pose.cheekLean)>.001&&this.eyeSpan){
@@ -1308,7 +1323,7 @@ export class DogScene{
       const duration=propDuration[kind];
       this.renderProp(elapsed,kind);
       if(elapsed>=duration){
-        this.action=null;
+        this.action=null;this.placeBowlRest(null);
         this.ballWaiting=kind==='ball';
         if(this.prop)this.prop.dataset.visible=String(this.ballWaiting);
         if(this.catchBall)this.catchBall.hidden=!this.ballWaiting;
@@ -1481,7 +1496,8 @@ export class DogScene{
       const reach=(this.reduce.matches?1:smooth(.10,.62,action.time)*(1-smooth(2.30,2.72,action.time)))*(1-chew);
       const weight=Math.max(.12,this.mealHeadWeight(mouth.u,mouth.v));
       // Move only the neck and head to the stationary rim. No body translation.
-      pose.mealReach={x:(rim.u-(at.x-b.x)/b.w)*reach/weight,y:(rim.v-(at.y-b.y)/b.h)*reach/weight};
+      pose.mealReach={x:(rim.u-(at.x-b.x)/b.w)*reach/weight,y:(rim.v-(at.y-b.y)/b.h)*reach/weight,
+        mouthV:mouth.v,nod:this.reduce.matches?0:reach*.13};
       const contact=this.deform(mouth.u,mouth.v,pose);
       const target=this.stageCoords(rim.u,rim.v);
       if(!action.consumed&&action.time>=.70&&Math.hypot(contact.x-target.x*this.width,contact.y-target.y*this.height)<Math.max(2,b.w*.008)){

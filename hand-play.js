@@ -51,6 +51,7 @@ export function bindHandPlay({scene,finish,feedback}){
   }
   function stop(restore=true){
     if(!kind)return;
+    if(kind==='meal')scene.placeBowlRest?.(null);
     if(inviting&&scene.action?.invitation)scene.action=null;
     if(kind==='ball'&&!hadBall){scene.ballWaiting=false;returned.hidden=true;}
     inviting=false;kind=null;dropCapture();offered=false;heldAt=null;rolling=null;placing=null;spin=0;returnTo=null;lastText='';
@@ -61,7 +62,10 @@ export function bindHandPlay({scene,finish,feedback}){
     if(restore&&hadBall&&scene.ballWaiting){scene.prop.dataset.kind='ball';scene.prop.dataset.visible='true';scene.renderProp(2.55,'ball');returned.hidden=false;}
   }
   function target(){
-    if(kind==='meal')return scene.stageCoords(scene.mealSpot().u,scene.mealSpot().v);
+    if(kind==='meal'){
+      const spot=scene.mealSpot();scene.placeBowlRest?.(spot);
+      return scene.stageCoords(spot.u,spot.v);
+    }
     const region=kind==='treat'?scene.rig.touch.nose:scene.rig.paws[scene.playPaw];
     const p=scene.deform(region[0],region[1],scene.pose);
     return {x:p.x/scene.width,y:p.y/scene.height};
@@ -87,7 +91,7 @@ export function bindHandPlay({scene,finish,feedback}){
     aim.setAttribute('aria-label',treat?'把零食送到鼻尖':kind==='meal'?'把饭碗放在嘴边':'把球推向前爪');
     setText(treat?'递到鼻子旁，等它闻闻':kind==='meal'?'把饭碗拖到圆圈里再松手，也可点圆圈':'把球滚到它爪边');
     scene.prop.dataset.kind=kind;scene.prop.dataset.visible='true';
-    scene.prop.dataset.raised='false';scene.prop.style.setProperty('--portion','1');scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
+    scene.prop.style.setProperty('--portion','1');scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
     move(home);destination=target();place(aim,destination);
     if(kind==='ball'&&!hadBall){
       inviting=true;grip.hidden=true;aim.hidden=true;scene.playTarget=null;
@@ -180,7 +184,11 @@ export function bindHandPlay({scene,finish,feedback}){
     }
     dropCapture();
     if(kind==='meal'){
-      if(distance(point,destination)<clamp(dogWidth()*.035,12,24))deliver();
+      if(distance(point,destination)<clamp(dogWidth()*.035,12,24)){
+        const remaining=distance(point,destination);
+        if(remaining<2)deliver();
+        else placing={from:{...point},time:e.timeStamp,duration:120};
+      }
       else setText('离嘴边有点远，把饭碗放进圆圈');
     }
   }
@@ -198,7 +206,7 @@ export function bindHandPlay({scene,finish,feedback}){
     if(kind==='ball'){if(rolling)advanceBall(now);return;}
     if(kind==='meal'){
       if(placing){
-        const t=scene.reduce?.matches?1:clamp((now-placing.time)/420,0,1),along=t*t*(3-2*t);
+        const t=scene.reduce?.matches?1:clamp((now-placing.time)/(placing.duration??420),0,1),along=t*t*(3-2*t);
         move({x:placing.from.x+(destination.x-placing.from.x)*along,y:placing.from.y+(destination.y-placing.from.y)*along});
         if(t===1)deliver();
       }

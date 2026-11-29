@@ -1,7 +1,7 @@
-import {DogScene} from './scene.js?v=grounded-care-30';
+import {DogScene} from './scene.js?v=grounded-care-30.1';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=portrait-detail-29';
 import {DogSound} from './sound.js?v=face-touch-28';
-import {bindCare} from './care-ui.js?v=grounded-care-30';
+import {bindCare} from './care-ui.js?v=grounded-care-30.1';
 import {bindHaptics} from './haptics.js?v=face-touch-28';
 
 const $=s=>document.querySelector(s);
