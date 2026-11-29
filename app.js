@@ -1,7 +1,7 @@
-import {DogScene} from './scene.js?v=grounded-care-30.1';
-import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=portrait-detail-29';
+import {DogScene} from './scene.js?v=meal-expression-31';
+import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=meal-expression-31';
 import {DogSound} from './sound.js?v=face-touch-28';
-import {bindCare} from './care-ui.js?v=grounded-care-30.1';
+import {bindCare} from './care-ui.js?v=meal-expression-31';
 import {bindHaptics} from './haptics.js?v=face-touch-28';
 
 const $=s=>document.querySelector(s);
@@ -41,6 +41,15 @@ function updateAmbient(){
 }
 updateAmbient();
 const photoPets=new Map();
+async function loadMouthPatch(patch){
+  if(!(patch?.blob instanceof Blob)||!Array.isArray(patch.rect)||patch.rect.length!==4)return null;
+  const [x,y,w,h]=patch.rect;
+  if(!patch.rect.every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>1.000001||y+h>1.000001)return null;
+  const url=URL.createObjectURL(patch.blob);
+  try{return {image:await scene.load(url),rect:patch.rect};}
+  catch{return null;}
+  finally{URL.revokeObjectURL(url);}
+}
 function registerPhoto(pet){
   const previous=photoPets.get(pet.id);
   if(previous?.pet.detailVersion&&!pet.detailVersion)return;
@@ -48,7 +57,7 @@ function registerPhoto(pet){
   names[pet.id]=pet.name;
   const icon=previous?.icon??document.createElement('img');
   icon.src=url;
-  photoPets.set(pet.id,{url,pet,icon,shape:null});
+  photoPets.set(pet.id,{url,pet,icon,shape:null,patchLoad:null});
   if(previous){images.delete(pet.id);URL.revokeObjectURL(previous.url);return;}
   const button=document.createElement('button'),label=document.createElement('span');
   button.type='button';button.className='dog-choice';button.dataset.dog=pet.id;button.setAttribute('aria-pressed','false');
@@ -62,20 +71,23 @@ async function choose(id,refresh=false){
   care?.stopPlay();clearInput();delete stage.dataset.loadError;
   wanted=id;const current=++ticket;stage.setAttribute('aria-busy','true');$('#retry').hidden=true;
   try{
+    const photo=photoPets.get(id);
+    if(photo?.pet.mouthPatch&&!photo.patchLoad)photo.patchLoad=loadMouthPatch(photo.pet.mouthPatch);
     let img=images.get(id);
     if(!img){
       const artwork=id==='sheepdog'?'rana':id;
-      img=await scene.load(photoPets.get(id)?.url??`./assets/${artwork}.webp?v=portrait-detail-29`);
+      img=await scene.load(photo?.url??`./assets/${artwork}.webp?v=portrait-detail-29`);
     }
+    const mouthPatch=photo?.patchLoad?await photo.patchLoad:null;
     if(current!==ticket)return;
     images.set(id,img);
     care?.flushPet();
-    const photo=photoPets.get(id);
     if(photo&&!photo.shape)photo.shape=photoSkeleton(photo.pet,img);
-    scene.setImage(img,id,photo?.shape);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    scene.setImage(img,id,photo?.shape,mouthPatch);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
     $('#companion-name').textContent=names[id];
     const isPhoto=photoPets.has(id);
     $('#upgrade-photo').hidden=!isPhoto||Boolean(photo.pet.detailVersion);
+    $('#mouth-photo').hidden=!isPhoto;
     $('#breed-keys').hidden=isPhoto;$('#photo-keys').hidden=!isPhoto;
     $('#cheek-keys').hidden=!scene.cheeks.length;
     showTouchMode();
@@ -234,7 +246,7 @@ if(scene){
   try{saved=localStorage.getItem('pet-the-dog.selected');}catch{}
   const libraryReady=bindPhotoPets({register:registerPhoto,choose,selectedPhoto:()=>{
     const id=stage.dataset.selected,photo=photoPets.get(id);
-    return photo&&images.has(id)?{pet:photo.pet,image:images.get(id)}:null;
+    return photo&&images.has(id)?{pet:photo.pet,image:images.get(id),shape:photo.shape}:null;
   }});
   if(saved?.startsWith('pet-')&&!Object.hasOwn(names,requested)){
     libraryReady.then(()=>{if(ticket===0)choose(photoPets.has(saved)?saved:'sheepdog');});

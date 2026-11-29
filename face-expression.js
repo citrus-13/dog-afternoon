@@ -21,7 +21,8 @@ vec2 expressEye(vec2 uv,vec4 eye,vec2 axis,float lid){
 const smooth=(a,b,n)=>{const t=Math.max(0,Math.min(1,(n-a)/(b-a)));return t*t*(3-2*t);};
 
 export class CanvasEyeTexture{
-  constructor(image,eyes){
+  constructor(image,eyes,mouthPatch=null){
+    this.image=image;this.mouthPatch=mouthPatch;this.mouthClose=0;
     this.canvas=document.createElement('canvas');
     const w=this.canvas.width=image.width,h=this.canvas.height=image.height;
     this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});
@@ -53,7 +54,25 @@ export class CanvasEyeTexture{
       return {x,y,width,height,original,changed,samples,dirty:[left,top,right-left+1,bottom-top+1],key:'0:0:0'};
     });
   }
-  update(lids,gazeX,gazeY){
+  update(lids,gazeX,gazeY,mouthClose=0){
+    const patch=this.mouthPatch;
+    if(patch&&mouthClose!==this.mouthClose){
+      const [u,v,uw,vh]=patch.rect,w=this.canvas.width,h=this.canvas.height;
+      const x=u*w,y=v*h,pw=uw*w,ph=vh*h;
+      // Restore the exact original before every blend: no accumulated ghosting
+      // and no full-size texture copy on each animation frame.
+      const left=Math.floor(x),top=Math.floor(y),right=Math.ceil(x+pw),bottom=Math.ceil(y+ph);
+      this.ctx.clearRect(left,top,right-left,bottom-top);
+      this.ctx.drawImage(this.image,left,top,right-left,bottom-top,left,top,right-left,bottom-top);
+      if(mouthClose>0){
+        this.ctx.globalAlpha=mouthClose;
+        this.ctx.drawImage(patch.image,x,y,pw,ph);
+        this.ctx.globalAlpha=1;
+      }
+      this.mouthClose=mouthClose;
+      // An unusually large supplied rectangle must not erase an active eye.
+      for(const eye of this.patches)if(eye.x<right&&eye.x+eye.width>left&&eye.y<bottom&&eye.y+eye.height>top)eye.key='';
+    }
     for(const [index,p] of this.patches.entries()){
       if(!p.samples.length)continue;
       const lid=Math.round(lids[index]*48)/48,gx=Math.round(gazeX*32)/32,gy=Math.round(gazeY*32)/32;

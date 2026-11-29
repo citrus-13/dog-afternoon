@@ -6,6 +6,22 @@ const localLength={nose:1.1,paw:1.2,chin:2.8,chest:3.2,side:2.6,tail:2.5};
 const responseWindow={nose:.84,paw:.78,ear:1.0,chin:1.4,chest:1.15,side:1.0,tail:1.25,head:.24,back:.25};
 const pulse=(age,rise,hold,end)=>smooth(0,rise,age)*(1-smooth(hold,end,age));
 
+// Bite closure follows the existing food-contact times. Each short hold has a
+// softer release, and the final chew finishes before the action settles.
+export function feedingMouthClose(kind,time){
+  const bites=kind==='treat'?[.94,1.29,1.59]:kind==='meal'?[.70,1.06,1.42,1.78,2.14]:[];
+  return bites.reduce((close,at)=>Math.max(close,
+    pulse(time-at+.13,.13,.18,.34)),0);
+}
+
+// A photographed tongue withdraws once, stays inside during chewing, then
+// returns in a single relaxed release after the head begins to rise.
+export function feedingMouthBlend(kind,time){
+  if(kind==='treat')return smooth(.86,1.02,time)*(1-smooth(1.71,1.89,time));
+  if(kind==='meal')return smooth(.62,.77,time)*(1-smooth(2.46,2.75,time));
+  return 0;
+}
+
 // Timing and intent only: the rig decides how these normalized cues move the art.
 export class DogMotion{
   constructor(random=Math.random){
@@ -201,7 +217,8 @@ export class DogMotion{
     let behavior=slowRest?'settle':contact?'watch':'idle';
     if(kind){
       const t=actionTime,end=duration[kind];
-      const orient=smooth(.08,.40,t)*(1-smooth(end-.64,end-.08,t));
+      const returnAt=kind==='treat'?1.60:kind==='meal'?2.22:end-.64;
+      const orient=smooth(.08,.40,t)*(1-smooth(returnAt,end-(kind==='ball'?.08:.04),t));
       if(kind==='ball'){
         nod=.36*orient;tilt=.54*orient*(1-.25*smooth(.8,1.8,t));tail=.66*orient;
         // One deliberate reach once the rolling ball arrives at the paws.

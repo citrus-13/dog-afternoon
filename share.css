@@ -274,3 +274,19 @@ body.expanded { overflow: hidden; }
   height:calc(var(--stand-drop) - var(--dish-width) * .10);
   background:url('./assets/bowl-riser.webp') center / 100% 100% no-repeat;
 }
+
+/* Owner-supplied expression reference; the saved portrait stays untouched. */
+#mouth-editor { width:min(460px,calc(100vw - 24px)); max-height:90dvh; overflow:auto; padding:20px; border:1px solid var(--line); border-radius:20px; background:var(--panel); color:var(--ink); }
+#mouth-editor::backdrop { background:rgb(22 25 19 / 52%); }
+#mouth-note { font-size:13px; line-height:1.6; }
+#mouth-mark { display:block; width:100%; border:0; padding:0; background:transparent; cursor:crosshair; border-radius:12px; overflow:hidden; }
+#mouth-donor { display:block; width:100%; height:auto; }
+#mouth-result { display:block; width:100%; height:auto; border-radius:12px; background:#c7b698; }
+#mouth-review { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; font-size:13px; }
+#mouth-review label { display:flex; gap:6px; align-items:center; }
+#save-mouth { width:100%; margin-top:16px; padding:12px; border:0; border-radius:12px; background:#366d54; color:white; cursor:pointer; }
+#save-mouth:disabled { opacity:.45; cursor:default; }
+#mouth-editor [hidden] { display:none; }
+
+#cancel-mouth { flex-shrink:0; min-width:44px; min-height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:28px; line-height:1; cursor:pointer; }
+#mouth-retry { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:9px; background:transparent; color:inherit; cursor:pointer; }

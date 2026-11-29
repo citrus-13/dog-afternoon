@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=grounded-care-30.1">
+  <link rel="stylesheet" href="./share.css?v=meal-expression-31">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -65,6 +65,15 @@
         <label class="pet-name-label">名字<input id="pet-name" maxlength="20" placeholder="我的宠物" autocomplete="off"></label>
         <button type="button" id="adopt-pet" disabled>接回家</button>
       </dialog>
+      <dialog id="mouth-editor" aria-labelledby="mouth-title">
+        <div class="photo-title"><h2 id="mouth-title">闭嘴照</h2><button type="button" id="cancel-mouth" aria-label="取消闭嘴照">×</button></div>
+        <label class="file-label">选择它的闭嘴照片<input type="file" id="mouth-file" accept="image/*"></label>
+        <p id="mouth-note" role="status">选一张同一只宠物的正面闭嘴照，照片只留在本机。</p>
+        <button type="button" id="mouth-mark" hidden aria-label="标记照片左眼、右眼和鼻尖，方向键微调，Enter 确认"><canvas id="mouth-donor"></canvas></button>
+        <canvas id="mouth-result" width="960" height="720" hidden aria-label="当前宠物的闭嘴效果预览"></canvas>
+        <div id="mouth-review" hidden><label><input type="checkbox" id="mouth-compare"> 看原照片</label><button type="button" id="mouth-retry">重新标记</button></div>
+        <button type="button" id="save-mouth" disabled>保存闭嘴照</button>
+      </dialog>
       <div class="care-actions" role="group" aria-label="照料与玩耍">
         <button id="feed-treat" type="button">递零食</button>
         <button id="feed-meal" type="button">放饭</button>
@@ -97,6 +106,7 @@
         <details class="settings">
           <summary>互动设置</summary>
           <button type="button" id="upgrade-photo" class="pet-add" hidden>补回高清原图</button>
+          <button type="button" id="mouth-photo" class="pet-add" hidden>闭嘴照</button>
           <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
           <div class="tools">
             <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">触屏显示手掌</button>
@@ -110,6 +120,6 @@
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=grounded-care-30.1"></script>
+  <script type="module" src="./app.js?v=meal-expression-31"></script>
 </body>
 </html>

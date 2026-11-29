@@ -1,3 +1,4 @@
+import {bindMouthReference} from './muzzle-reference.js?v=meal-expression-31';
 import {locatePhotoEyes} from './photo-eyes.js?v=face-touch-28';
 const $ = id => document.getElementById(id);
 function canvas(width,height) {
@@ -14,20 +15,20 @@ function openLibrary() {
     request.onerror=()=>reject(request.error);
   });
 }
-async function library(pet,detailBlob) {
+async function library(pet,detailBlob,mouthPatch) {
   const db=await openLibrary();
   try {
     return await new Promise((resolve,reject)=>{
       const tx=db.transaction('pets',pet?'readwrite':'readonly');
       const store=tx.objectStore('pets');
       let result;
-      if(detailBlob){
+      if(detailBlob||mouthPatch){
         const request=store.get(pet.id);
         request.onsuccess=()=>{
           const current=request.result;
           if(!current){tx.abort();return;}
           // Keep the original saved cutout and merge into the same pet record.
-          result=current.detailVersion?current:{...current,detailVersion:2,detailBlob};
+          result=mouthPatch?{...current,mouthPatch}:current.detailVersion?current:{...current,detailVersion:2,detailBlob};
           if(result!==current)store.put(result);
         };
       }else{
@@ -141,6 +142,7 @@ export function photoSkeleton({nose:[x,y],box:[left,top,w,h]},image) {
       chest,side:[cx,cy,w*.3,h*.26],back:[cx,cy,w*.2,h*.15],tail:[2,2,.01,.01]}},box:[left,top,w,h]};
 }
 export function bindPhotoPets({register,choose,selectedPhoto}) {
+  bindMouthReference({selectedPhoto,register,choose,saveRecord:(pet,patch)=>library(pet,null,patch),photoSkeleton});
   const dialog=$('photo-editor'), file=$('pet-file'), preview=$('pet-preview'), note=$('photo-note');
   const save=$('adopt-pet'),name=$('pet-name'), pin=$('nose-pin');
   let draft=null,nose=null,controller=null,saving=false,upgrading=null;

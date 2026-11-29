@@ -82,7 +82,7 @@ export function bindHandPlay({scene,finish,feedback}){
   function start(type){
     if(!scene.canPerformCare||!scene.pose||stage.hasAttribute('aria-busy'))return false;
     stop();clearResult();scene.leave(false);kind=type;hadBall=scene.ballWaiting;
-    if(scene.closeView||scene.viewProgress)scene.setCloseView(false,false);
+    scene.prepareCareView?.(kind);
     const home=kind==='ball'?homeBall():kind==='meal'?{x:.73,y:.78}:{x:.78,y:.64};
     stage.dataset.play=kind;returned.hidden=true;
     for(const el of [grip,aim,hint,exit])el.hidden=false;
