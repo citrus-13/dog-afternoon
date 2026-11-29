@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=window-light-21">
+  <link rel="stylesheet" href="./share.css?v=photo-pet-22">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <symbol id="paw" viewBox="0 0 24 24"><ellipse cx="7" cy="7" rx="2" ry="3" transform="rotate(-25 7 7)"/><ellipse cx="17" cy="7" rx="2" ry="3" transform="rotate(25 17 7)"/><ellipse cx="3.5" cy="12" rx="1.7" ry="2.5" transform="rotate(-35 3.5 12)"/><ellipse cx="20.5" cy="12" rx="1.7" ry="2.5" transform="rotate(35 20.5 12)"/><path d="M6 19c0-3 3.5-7 6-7s6 4 6 7c0 4-4 1-6 1s-6 3-6-1Z"/></symbol>
   </svg>
   <main>
-    <h1 class="heading">狗狗午后</h1>
+    <header class="pet-header"><h1 class="heading">狗狗午后</h1><button type="button" id="add-pet" class="pet-add">＋ 我的宠物</button></header>
     <section id="viewer" aria-label="狗狗午后">
       <div id="stage" tabindex="0" role="group" aria-label="抚摸Rana · 古牧" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
         <img id="room" src="./assets/window-rug.webp" alt="" draggable="false">
@@ -48,6 +48,16 @@
         <span id="loading">狗狗正在趴好…</span>
         <button id="retry" hidden>重新加载</button>
       </div>
+      <dialog id="photo-editor" aria-labelledby="photo-title">
+        <div class="photo-title"><h2 id="photo-title">我的宠物</h2><button type="button" id="cancel-photo" aria-label="关闭">×</button></div>
+        <label class="file-label">选择宠物照片<input type="file" id="pet-file" accept="image/*"></label>
+        <p id="photo-note" role="status">选一张只有它的清晰照片。照片只留在本机。</p>
+        <button type="button" id="pet-preview" hidden aria-label="点选鼻尖，可用方向键微调">
+          <canvas id="pet-sample" width="960" height="560"></canvas><span id="nose-pin" hidden></span>
+        </button>
+        <label class="pet-name-label">名字<input id="pet-name" maxlength="20" placeholder="我的宠物" autocomplete="off"></label>
+        <button type="button" id="adopt-pet" disabled>接回家</button>
+      </dialog>
       <div class="sidebar">
         <section class="care" aria-label="照顾狗狗">
           <div class="care-meters">
@@ -73,6 +83,7 @@
             <button class="dog-choice" data-dog="bichon" aria-label="比熊" aria-pressed="false"><span class="coat coat-bichon" aria-hidden="true"></span><span>比熊</span></button>
             <button class="dog-choice" data-dog="bernese" aria-label="伯恩山" aria-pressed="false"><span class="coat coat-bernese" aria-hidden="true"></span><span>伯恩山</span></button>
           </div>
+          <div id="photo-library" class="choices" role="group" aria-label="我的宠物" hidden></div>
           <div class="tools">
             <div id="ambient" class="ambient" role="group" aria-label="设备本地时间" aria-live="off" title="跟随设备本地时间">
               <span id="ambient-phase">本地</span><time id="ambient-time">--:--</time>
@@ -83,10 +94,10 @@
           </div>
         </div>
       </div>
-      <div class="hint" id="gesture"><div class="desktop-hint">按住顺毛，来回揉耳。<details class="keyboard-hint"><summary>键盘操作</summary>H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</details></div><span class="touch-hint"><span id="palm-help">在想摸的位置下方滑动。</span></span></div>
+      <div class="hint" id="gesture"><div class="desktop-hint">按住顺毛。<details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span></details></div><span class="touch-hint"><span id="palm-help">在想摸的位置下方滑动。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=window-light-21"></script>
+  <script type="module" src="./app.js?v=photo-pet-22"></script>
 </body>
 </html>

@@ -181,9 +181,13 @@ export class DogScene{
     const img=new Image();img.src=url;await img.decode();
     return img;
   }
-  setImage(img,id){
+  setImage(img,id,photoShape=null){
     this.image=img;
-    if(id){this.tail=tailRoot[id]??tailRoot.sheepdog;this.face=face[id]??face.sheepdog;this.rig=dogRig[id]??dogRig.sheepdog;}
+    this.photoShape=photoShape;
+    if(photoShape){
+      this.face={head:photoShape.head,chin:photoShape.chin};
+      this.rig=photoShape.rig;this.tail={x:2,y:2};
+    }else if(id){this.tail=tailRoot[id]??tailRoot.sheepdog;this.face=face[id]??face.sheepdog;this.rig=dogRig[id]??dogRig.sheepdog;}
     this.canvasEyes=!this.gl&&this.ctx?.createImageData?new CanvasEyeTexture(img,this.rig.eyes):null;
     const [noseX,noseY,noseWidth,noseHeight]=this.rig.touch.nose;
     this.playPaw=Math.max(0,this.rig.paws.findIndex(([,y])=>y>.60));
@@ -333,6 +337,13 @@ export class DogScene{
     return {x:point.x/this.width,y:point.y/this.height};
   }
   touchZone(u,v){
+    if(this.photoShape){
+      const {nose,chest}=this.rig.touch;
+      if(regionRadius(u,v,nose)<1)return 'nose';
+      const [hx,hy]=this.face.head,[,,w,h]=this.photoShape.box;
+      if(regionRadius(u,v,[hx,hy,w*.26,h*.22])<1)return v>nose[1]?'chin':'head';
+      return regionRadius(u,v,chest)<1?'chest':'back';
+    }
     let best=null,bestDistance=Infinity;
     for(const zone of pointZones){
       const areas=zone==='paw'?this.rig.paws:zone==='ear'?[this.rig.ear,this.rig.secondEar]
@@ -622,7 +633,20 @@ export class DogScene{
     return active?pads:null;
   }
   deform(u,v,pose){
-    const {x,y,w,h}=this.bounds,aspect=h/w;
+    const {w,h}=this.bounds,aspect=h/w;
+    if(this.photoShape){
+      const [left,top,width,height]=this.photoShape.box;
+      const [hx,hy]=this.face.head;
+      const head=1-smooth(.15,2.6,regionRadius(u,v,[hx,hy,width*.28,height*.26]));
+      const center=left+width*.5, ground=top+height;
+      const planted=clamp((ground-v)/height);
+      const dx=(pose.shoulderShift*.66+pose.headTurn*(hy-v)*aspect)*head
+        +(u-center)*(pose.breath*.45+(this.thickness-1)*.16)*planted;
+      const dy=-(pose.headLift+pose.shoulderRise*.76+pose.sniff*.015)*head
+        -planted*(pose.breath*height*.70+pose.chest*.012)
+        +pose.furPress*.017*Math.exp(-((u-pose.pressX)**2+(v-pose.pressY)**2)*125);
+      return this.displaceCoat(u,v,pose,dx,dy);
+    }
     const {head:[headX,headY],chin:[chinX,chinY]}=this.face;
     const {paws,touch:{nose,chest,side,tail}}=this.rig;
     let dx=0,dy=torso(u)*(v-.47)*(this.thickness-1);
@@ -752,6 +776,10 @@ export class DogScene{
         dy+=along*band*ty;
       }
     }
+    return this.displaceCoat(u,v,pose,dx,dy);
+  }
+  displaceCoat(u,v,pose,dx,dy){
+    const {x,y,w,h}=this.bounds,aspect=h/w;
     let shade=0;
     if(pose.pads){
       for(const pad of pose.pads){

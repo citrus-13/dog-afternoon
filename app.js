@@ -1,4 +1,5 @@
-import {DogScene} from './scene.js?v=palm-20';
+import {DogScene} from './scene.js?v=photo-pet-22';
+import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
 import {DogSound} from './sound.js?v=hand-play-18';
 import {bindCare} from './care-ui.js?v=window-light-21';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
@@ -49,6 +50,18 @@ function updateTouchFeedback(now){
   }
   showTouchFeedback(now<feedbackUntil);
 }
+const photoPets=new Map();
+function registerPhoto(pet){
+  if(photoPets.has(pet.id))return;
+  const url=URL.createObjectURL(pet.blob);
+  photoPets.set(pet.id,{url,shape:photoSkeleton(pet)});
+  names[pet.id]=pet.name;
+  const button=document.createElement('button'),icon=document.createElement('img'),label=document.createElement('span');
+  button.type='button';button.className='dog-choice';button.dataset.dog=pet.id;button.setAttribute('aria-pressed','false');
+  icon.src=url;icon.alt='';label.textContent=pet.name;button.append(icon,label);
+  button.onclick=()=>choose(pet.id);buttons.push(button);
+  $('#photo-library').hidden=false;$('#photo-library').append(button);
+}
 async function choose(id){
   if(!scene||!Object.hasOwn(names,id))return;
   if(scene.ready&&stage.dataset.selected===id&&wanted===id&&!stage.dataset.loadError)return;
@@ -58,17 +71,20 @@ async function choose(id){
     let img=images.get(id);
     if(!img){
       const artwork=id==='sheepdog'?'rana':id;
-      img=await scene.load(`./assets/${artwork}.webp`);
+      img=await scene.load(photoPets.get(id)?.url??`./assets/${artwork}.webp`);
       images.set(id,img);
     }
     if(current!==ticket)return;
     care?.flushPet();
-    scene.setImage(img,id);resetTouchFeedback();care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    scene.setImage(img,id,photoPets.get(id)?.shape);resetTouchFeedback();care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    const isPhoto=photoPets.has(id);
+    $('#breed-keys').hidden=isPhoto;$('#photo-keys').hidden=!isPhoto;
+    stage.setAttribute('aria-keyshortcuts',isPhoto?'Space Enter H J N C':'Space Enter H E Shift+E J N P Shift+P C S T Shift+T');
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.dog===id));
     try{localStorage.setItem('pet-the-dog.selected',id);}catch{}
     const url=new URL(location.href);
     if(url.searchParams.get('dog')!==id){
-      url.searchParams.set('dog',id);
+      if(photoPets.has(id))url.searchParams.delete('dog');else url.searchParams.set('dog',id);
       try{history.replaceState(history.state,'',url);}catch{}
     }
     announce(`已选择${names[id]}`);
@@ -163,7 +179,7 @@ function startKey(next){
 }
 stage.addEventListener('keydown',e=>{
   if(e.target!==stage||!scene||care?.playing||e.altKey||e.ctrlKey||e.metaKey)return;
-  const type=keyGesture(e);if(!type)return;
+  const type=keyGesture(e);if(!type||(scene.photoShape&&['ear','paw','side','tail'].includes(type)))return;
   e.preventDefault();if(e.repeat||pointerId!==null)return;
   const id=e.code||e.key.toLowerCase();
   if(heldKeys.has(id))return;
@@ -193,6 +209,9 @@ if(scene){
   const requested=new URLSearchParams(location.search).get('dog');
   let saved;
   try{saved=localStorage.getItem('pet-the-dog.selected');}catch{}
-  choose(Object.hasOwn(names,requested)?requested:Object.hasOwn(names,saved)?saved:'sheepdog');
+  const libraryReady=bindPhotoPets({register:registerPhoto,choose});
+  if(saved?.startsWith('pet-')&&!Object.hasOwn(names,requested)){
+    libraryReady.then(()=>{if(ticket===0)choose(photoPets.has(saved)?saved:'sheepdog');});
+  }else choose(Object.hasOwn(names,requested)?requested:Object.hasOwn(names,saved)?saved:'sheepdog');
   loop=requestAnimationFrame(frame);
 }

@@ -1,0 +1,10 @@
+ONNX Runtime Web 1.17.3, Microsoft Corporation.
+https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.17.3.tgz
+See ONNX-Runtime-LICENSE.txt and ONNX-Notices.txt.
+
+U-2-Net lightweight salient object segmentation model, Xuebin Qin et al.
+https://github.com/xuebinqin/U-2-Net
+ONNX conversion distributed by rembg:
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Model MD5: 8e83ca70e441ab06c318d82300c84806
+See U2NET-LICENSE.txt.
