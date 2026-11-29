@@ -5,6 +5,7 @@ export function bindHandPlay({scene,finish,feedback}){
   const hint=stage.querySelector('#play-prompt'),exit=stage.querySelector('#put-away');
   const returned=stage.querySelector('#return-ball');
   let kind=null,point=null,destination=null,drag=null,since=null,aimed=false,hadBall=false;
+  let inviting=false;
   let lastText='',sniffing=false,resultUntil=0;
   const setText=text=>{if(text!==lastText){hint.textContent=text;lastText=text;}};
   const place=(el,p)=>{el.style.left=p.x*100+'%';el.style.top=p.y*100+'%';};
@@ -23,7 +24,9 @@ export function bindHandPlay({scene,finish,feedback}){
   }
   function stop(restore=true){
     if(!kind)return;
-    kind=null;dropCapture();since=null;aimed=false;sniffing=false;lastText='';
+    if(inviting&&scene.action?.invitation)scene.action=null;
+    if(inviting&&!hadBall){scene.ballWaiting=false;returned.hidden=true;}
+    inviting=false;kind=null;dropCapture();since=null;aimed=false;sniffing=false;lastText='';
     scene.playTarget=null;scene.playSniff=0;delete stage.dataset.play;
     delete aim.dataset.near;aim.style.removeProperty('--sniff');
     for(const el of [grip,aim,hint,exit])el.hidden=true;
@@ -52,10 +55,17 @@ export function bindHandPlay({scene,finish,feedback}){
     const treat=kind==='treat';
     grip.setAttribute('aria-label',treat?'拿起零食':'拿起球');
     aim.setAttribute('aria-label',treat?'把零食送到鼻尖':'把球推向前爪');
-    setText(treat?'把零食拖到鼻尖，停一下':'把球朝前爪推，再松手');
+    setText(treat?'把零食拖到鼻尖，停一下':'轮到你了，把球推给它');
     scene.prop.dataset.kind=kind;scene.prop.dataset.visible='true';
     scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
     move(home);destination=target();place(aim,destination);
+    if(!treat&&!hadBall){
+      inviting=true;grip.hidden=true;aim.hidden=true;scene.playTarget=null;
+      scene.performCare('ball');
+      scene.action.time=1.06;scene.action.invitation=true;
+      scene.renderProp(1.06,'ball');
+      setText('它把球拨给你了');
+    }
     return true;
   }
   function deliver(){
@@ -63,7 +73,7 @@ export function bindHandPlay({scene,finish,feedback}){
     stop();finish(mode,origin);
   }
   function tryBall(e){
-    if(distance(point,destination)<32)return true;
+    if(distance(point,destination)<Math.max(32,scene.width*.095))return true;
     // Read the final flick independently of how long the player held the ball.
     const first=drag.trail[0],last=drag.trail.at(-1);
     if(e.timeStamp-last.t>130||last.t===first.t)return false;
@@ -98,13 +108,19 @@ export function bindHandPlay({scene,finish,feedback}){
     slide(e);
     if(kind==='ball'){
       if(tryBall(e)){deliver();return;}
-      if(distance(point,drag.start)>8)setText('再试一次，朝亮圈推球');
+      if(distance(point,drag.start)>8)setText('朝它的前爪推，松手让球滚过去');
     }else if(distance(point,destination)<32){aimed=true;}
     dropCapture();
   }
   function update(now){
     if(resultUntil&&now>=resultUntil)clearResult();
     if(!kind||!scene.pose)return;
+    if(inviting){
+      if(scene.action)return;
+      inviting=false;returned.hidden=true;grip.hidden=false;aim.hidden=false;
+      move(scene.stageCoords(.84,.93));
+      setText('轮到你了，把球推给它');grip.focus({preventScroll:true});
+    }
     destination=target();place(aim,destination);
     const near=distance(point,destination)<Math.max(30,Math.min(48,scene.width*.065));
     if(kind==='ball'){aim.dataset.near=String(near);return;}
@@ -126,14 +142,14 @@ export function bindHandPlay({scene,finish,feedback}){
   const cancel=e=>{if(e.pointerId===drag?.id)stop();};
   stage.addEventListener('pointercancel',cancel);stage.addEventListener('lostpointercapture',cancel);
   function assist(e){
-    if(!kind||drag)return;
+    if(!kind||drag||inviting)return;
     feedback('pickup',e?.pointerType||'keyboard');
     if(kind==='ball'){deliver();return;}
     aimed=true;move(destination);
   }
   aim.addEventListener('click',assist);
   grip.addEventListener('click',e=>{if(!e.detail)assist(e);});
-  returned.addEventListener('click',()=>{if(!kind&&scene.ballWaiting){start('ball');}});
+  returned.addEventListener('click',()=>{if(!kind&&scene.ballWaiting&&start('ball'))grip.focus({preventScroll:true});});
   exit.addEventListener('click',()=>stop());
   stage.addEventListener('keydown',e=>{if(kind&&e.key==='Escape'){e.preventDefault();stop();}});
   window.addEventListener('blur',()=>stop());

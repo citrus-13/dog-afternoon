@@ -1,7 +1,7 @@
-import {DogScene} from './scene.js?v=photo-pet-22';
+import {DogScene} from './scene.js?v=dog-play-23';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
 import {DogSound} from './sound.js?v=hand-play-18';
-import {bindCare} from './care-ui.js?v=window-light-21';
+import {bindCare} from './care-ui.js?v=dog-play-23';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
 
 const $=s=>document.querySelector(s);

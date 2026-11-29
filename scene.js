@@ -170,6 +170,12 @@ export class DogScene{
     const scale=Math.min(.91*this.size,.429/Math.max(.50-this.coatLeft,.10),.486/Math.max(this.tailEdge-.50,.10));
     const w=this.width*scale,h=w*(this.image?this.image.height/this.image.width:.5);
     this.bounds={x:(this.width-w)/2,y:this.height*.52-h*.5,w,h};
+    if(this.searchStance){
+      const {x,y,step,nudge}=this.searchStance;
+      const [nx,ny]=this.rig.touch.nose;
+      const sw=this.width*.53,sh=sw*this.image.height/this.image.width;
+      this.bounds={x:this.width*x-sw*nx,y:this.height*(y+.012*nudge-.008*Math.abs(step))-sh*ny,w:sw,h:sh};
+    }
     const handWidth=clamp(this.width*.235,68,220);
     this.handSize={width:handWidth,height:handWidth*1.5};
     this.hand.style.width=`${handWidth}px`;
@@ -1019,7 +1025,7 @@ export class DogScene{
     const surfaceZone=tapped?.zone??(this.contact?zone:this.feedbackZone);
     const pressure=this.action?0:contactInk*(coatPressure[surfaceZone]??0);
     const palmVisible=this.stage.dataset.input!=='touch'||this.stage.dataset.touchMode!=='direct';
-    const padLoad=palmVisible&&this.contact&&!this.stage.dataset.play&&coatZones.has(this.zone)&&this.zone!=='tail'
+    const padLoad=palmVisible&&this.contact&&(!this.stage.dataset.play||this.stage.dataset.praise==='true')&&coatZones.has(this.zone)&&this.zone!=='tail'
       ?this.contactForce*motion:0;
     const pads=this.contactPads(dt,padLoad,{anchorX,anchorY,scale:handScale,flatten:1-give*.035,
       cos:Math.cos(radians),sin:Math.sin(radians)});
@@ -1046,15 +1052,18 @@ export class DogScene{
     const tailAge=this.motion.time-this.tapAt;
     const tailPerk=!this.action&&this.tapPart==='tail'
       ?smooth(0,.15,tailAge)*(1-smooth(.26,.74,tailAge))*(1-Math.max(this.tailCurl,this.tailStraight)):0;
+    const searchStep=(this.searchStance?.step??0)*motion;
+    const searchNudge=(this.searchStance?.nudge??0)*motion;
+    const greeting=(this.searchStance?.greet??0)*motion;
     const pose={
       pads,skinX:this.skinX,skinY:this.skinY,tailPerk:tailPerk*motion,
       earLocalA:this.earAngles[0]*motion,earLocalB:this.earAngles[1]*motion,
       listen:this.listen*motion,listenFar:this.listenFar*motion,
-      shoulderShift:(this.shoulderShift+this.cupLean*.025)*motion,shoulderRise:(this.shoulderRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
+      shoulderShift:(this.shoulderShift+this.cupLean*.025)*motion+greeting*(this.searchStance?.toward??0)*.027,shoulderRise:(this.shoulderRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
       touchX,touchY,pressX,pressY,
       coatDepth:['chest','side','back'].includes(surfaceZone)?pressure*pile*motion:0,
       careWeight:careWeight*motion,ballReach:this.action?.kind==='ball',
-      headLift:(this.headResponse+this.returnSniff*.012)*motion,
+      headLift:(this.headResponse+this.returnSniff*.012)*motion-searchNudge*.045+greeting*.028,
       headTurn:this.headTurn*motion,
       breath:(Math.sin(this.breathPhase)*(.011+this.relax*.015)-this.exhale*.049)*motion,
       wag:Math.sin(this.tailPhase)*Math.max(this.wag,this.cupJoy*.82)*motion*(1-.8*Math.max(this.tailStraight,this.tailCurl)),
@@ -1063,9 +1072,9 @@ export class DogScene{
       ear:cue.ear*motion,
       earFold:cue.earFold*motion,
       sniff:cue.sniff*motion,
-      paw:cue.paw*motion,
-      pawA:cue.pawA*motion,
-      pawB:cue.pawB*motion,
+      paw:Math.max(cue.paw*motion,Math.abs(searchStep)*.6),
+      pawA:Math.max(cue.pawA*motion,searchStep*.6),
+      pawB:Math.max(cue.pawB*motion,-searchStep*.6),
       chin:cue.chin*motion,
       chest:cue.chest*motion,
       side:cue.side*motion,

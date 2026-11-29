@@ -1,7 +1,7 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=cup-play-19';
-import {bindCupGame} from './cup-game.js?v=cup-play-19';
+import {bindHandPlay} from './hand-play.js?v=dog-play-23';
+import {bindCupGame} from './cup-game.js?v=dog-play-23';
 
 const messages={
   treat:'它嗅了嗅，把零食吃掉了。',
@@ -88,7 +88,8 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       input='';
       if(play.start(kind)){
         scene.stage.scrollIntoView({block:'nearest'});
-        scene.stage.querySelector('#play-grip').focus({preventScroll:true});
+        const grip=scene.stage.querySelector('#play-grip');
+        (grip.hidden?scene.stage:grip).focus({preventScroll:true});
       }
     });
   }
@@ -100,7 +101,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   }
 
   return {
-    flushPet,stopPlay,get playing(){return cups.active||play.active;},
+    flushPet,stopPlay,get playing(){return cups.blocksTouch||play.active;},
     selectDog(id){
       play.clearResult();dog=id;passes=0;impact=false;wasWaiting=false;ball.textContent='推球玩';
       showStatus();
@@ -108,7 +109,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
     },
     update(now){
       if(cups.active)cups.update(now);else play.update(now);
-      if(scene.action&&!impact&&((scene.action.kind==='ball'&&scene.action.time>=1.06)||(scene.action.kind==='treat'&&scene.action.time>=.67))){
+      if(scene.action&&!scene.action.invitation&&!impact&&((scene.action.kind==='ball'&&scene.action.time>=1.06)||(scene.action.kind==='treat'&&scene.action.time>=.67))){
         impact=true;
         const caught=scene.action.kind==='ball';
         play.result(caught?'接住了 · 第 '+passes+' 次':'咔嚓，吃到了',now);
@@ -116,7 +117,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       }
       if(!dog||now<nextUpdate)return;
       nextUpdate=now+240;
-      if(scene.ballWaiting&&!wasWaiting){
+      if(scene.ballWaiting&&!wasWaiting&&!play.active&&!cups.active){
         ball.textContent='再推一次';
         showStatus('它把球拨回来了。已接 '+passes+' 次，按住球可以继续。');
       }else if(statusUntil&&now>=statusUntil)showStatus();
