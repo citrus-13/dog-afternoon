@@ -1,7 +1,7 @@
-import {DogScene} from './scene.js?v=portrait-detail-29';
+import {DogScene} from './scene.js?v=grounded-care-30';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=portrait-detail-29';
 import {DogSound} from './sound.js?v=face-touch-28';
-import {bindCare} from './care-ui.js?v=close-coat-27';
+import {bindCare} from './care-ui.js?v=grounded-care-30';
 import {bindHaptics} from './haptics.js?v=face-touch-28';
 
 const $=s=>document.querySelector(s);
@@ -16,6 +16,17 @@ let scene,wanted='sheepdog',ticket=0,pointerId=null,key=null,loop=null,ambientTi
 try{scene=new DogScene($('#scene'),stage,$('#hand'));}catch(error){$('#loading').textContent='画面暂时无法启动';$('#retry').hidden=false;console.error(error);}
 const announce=text=>{notice.textContent=text;};
 const care=scene?bindCare({scene,feedback:(beat,input)=>{haptics.play(beat,input);sound.playBeat(beat);},isSelecting:()=>stage.hasAttribute('aria-busy')}):null;
+// Embedded household dashboards can send a one-way sound cue. Ordinary
+// visitors and game actions have no route to the household or the feeder.
+if(window.parent!==window&&new URLSearchParams(location.search).get('home')==='feeder'&&document.referrer){
+  const dashboardOrigin=new URL(document.referrer).origin;
+  window.addEventListener('message',event=>{
+    if(event.source===window.parent&&event.origin===dashboardOrigin&&
+       event.data?.type==='dog-afternoon:bowl-sound'&&!document.hidden&&!care?.playing){
+      scene?.hearBowl();
+    }
+  });
+}
 function localDaypart(hour){return hour<6||hour>=20?'night':hour<8?'dawn':hour<17?'day':'dusk';}
 function updateAmbient(){
   const now=new Date(),hour=now.getHours(),phase=localDaypart(hour);
@@ -94,8 +105,13 @@ function syncExpanded(){const expanded=Boolean(document.fullscreenElement)||expa
 function setFallback(value){expandedFallback=value;viewer.classList.toggle('is-expanded',value);document.body.classList.toggle('expanded',value);syncExpanded();}
 expand.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(expandedFallback)setFallback(false);else if(viewer.requestFullscreen)await viewer.requestFullscreen();else setFallback(true);}catch{setFallback(!expandedFallback);}syncExpanded();});
 document.addEventListener('fullscreenchange',syncExpanded);
-let palmMode=true,touchLift=0;
-try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
+// A real fingertip already marks the contact on glass. Drawing a second
+// hand over it hides the expression, especially on a small phone.
+let palmMode=!window.matchMedia('(pointer: coarse)').matches,touchLift=0;
+try{
+  const savedMode=localStorage.getItem('pet-the-dog.touch-mode');
+  if(savedMode==='palm'||savedMode==='direct')palmMode=savedMode==='palm';
+}catch{}
 function showTouchMode(){
   stage.dataset.touchMode=palmMode?'palm':'direct';
   $('#touch-mode').setAttribute('aria-checked',String(palmMode));
@@ -110,6 +126,10 @@ $('#touch-mode').addEventListener('click',()=>{
 });
 function pointerPosition(event,begin=false){
   const rect=stage.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+  if(event.pointerType==='touch'||event.pointerType==='pen'){
+    const diameter=Math.sqrt((event.width||1)*(event.height||1));
+    scene.tipRadius=diameter>1?Math.max(5,Math.min(22,diameter/2)):event.pointerType==='pen'?5:10;
+  }
   if(event.pointerType!=='touch'||!palmMode)return {x,y};
   if(begin){
     touchLift=0;

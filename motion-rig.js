@@ -11,8 +11,11 @@ const placeRana=([x,y,rx,ry,...rest])=>[
   (x*1600+20)/1920,(y*800+80)/960,rx*1600/1920,ry*800/960,...rest
 ];
 
+// Small performance differences suit the weight and pose of each cutout.
+// They scale touch reactions only; care and play retain their explicit timing.
 export const dogRig = {
   sheepdog: {
+    response: {gain:.84,latency:1.12,recovery:1.22},
     eyes: [
       [0.19875, 0.5675, 0.015, 0.02375, 0.18],
       [0.30625, 0.48125, 0.015, 0.025, 0.1],
@@ -32,6 +35,7 @@ export const dogRig = {
     },
   },
   cockapoo: {
+    response: {gain:.94,latency:.92,recovery:1.06},
     eyes: [
       [0.190625, 0.59625, 0.0175, 0.025, 0.05],
       [0.295, 0.5275, 0.015, 0.02875, -0.18],
@@ -51,6 +55,7 @@ export const dogRig = {
     },
   },
   golden: {
+    response: {gain:.72,latency:1.20,recovery:1.30},
     eyes: [[0.1675, 0.5625, 0.01875, 0.00875, 0.36]],
     paws: [
       [0.11, 0.47625, 0.031875, 0.03625],
@@ -66,6 +71,7 @@ export const dogRig = {
     },
   },
   shiba: {
+    response: {gain:.69,latency:.88,recovery:.94},
     forehead:[.135,.447],
     uprightEar: true,
     eyes: [[0.133125, 0.6, 0.018125, 0.00875, 0.24]],
@@ -84,6 +90,7 @@ export const dogRig = {
     },
   },
   samoyed: {
+    response: {gain:.77,latency:1.08,recovery:1.16},
     forehead:[.152,.458],
     uprightEar: true,
     eyes: [[0.12875, 0.635, 0.015625, 0.0075, 0.24]],
@@ -99,6 +106,7 @@ export const dogRig = {
     },
   },
   bichon: {
+    response: {gain:.88,latency:.94,recovery:1.08},
     eyes: [[.227,.515,.017,.020,.05],[.310,.476,.015,.019,-.09]],
     paws: [[.123,.763,.047,.051],[.226,.787,.062,.042]],
     ear: [.153,.574,.047,.122,-1],
@@ -112,6 +120,7 @@ export const dogRig = {
     },
   },
   bernese: {
+    response: {gain:.72,latency:1.22,recovery:1.34},
     eyes: [[.193,.266,.012,.017,.06],[.267,.280,.012,.017,-.08]],
     paws: [[.064,.833,.043,.057],[.194,.849,.057,.049]],
     ear: [.133,.318,.042,.100,-1],

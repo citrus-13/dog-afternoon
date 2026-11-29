@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=portrait-detail-29">
+  <link rel="stylesheet" href="./share.css?v=grounded-care-30">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -96,8 +96,9 @@
         <details class="settings">
           <summary>互动设置</summary>
           <button type="button" id="upgrade-photo" class="pet-add" hidden>补回高清原图</button>
+          <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
           <div class="tools">
-            <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">显示手掌</button>
+            <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">触屏显示手掌</button>
             <button id="sound" class="tool" type="button" role="switch" aria-label="呼吸和抚摸声音" aria-checked="false" title="开启 / 关闭呼吸和抚摸声音"><svg viewBox="0 0 24 24"><use href="#speaker"/><use class="muted" href="#muted"/><use class="waves" href="#waves"/></svg><span>声音</span></button>
             <button id="haptics" class="tool" type="button" role="switch" aria-label="触感反馈" aria-checked="true" title="开启 / 关闭触感反馈" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg><span>触感</span></button>
             <button id="expand" class="tool" type="button" aria-label="全屏显示" aria-pressed="false" title="全屏"><svg viewBox="0 0 24 24"><use href="#full"/></svg><span>全屏</span></button>
@@ -108,6 +109,6 @@
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=portrait-detail-29"></script>
+  <script type="module" src="./app.js?v=grounded-care-30"></script>
 </body>
 </html>

@@ -96,7 +96,7 @@ export class DogMotion{
     if(contact||resting||tapEdge)this.stretchAt=-Infinity;
     if(freshAction){
       this.stretchAt=-Infinity;this.slowBlinkAt=Infinity;
-      if(kind!=='ball')this.blink(.25,true);
+      if(kind==='treat')this.blink(.25,true);
     }
     if(!kind&&zone==='head'&&intent&&!this.headAcknowledged&&this.time>=this.nextHeadEye&&
       (heldIntent||this.strokeIntentTime>=.14)){
@@ -178,13 +178,18 @@ export class DogMotion{
     const earFold=kind?0:Math.max(this.earFoldStrength*pulse(earAge-.16,.26,.60,1.20),earHold)*localGain('ear');
     const noseAge=this.time-this.localAt.nose;
     const sniff=kind?0:(.86*pulse(noseAge,.045,.15,.27)+pulse(noseAge-.34,.050,.17,.31))*localGain('nose')*this.sniffScale;
-    const pawTarget=index=>kind?0:pulse(this.time-this.pawAt[index],.055,.28,.72)*localGain('paw')*(this.activePaw===index?1:0);
+    const pawTarget=index=>kind?0:pulse(this.time-this.pawAt[index],.085,.25,.76)*localGain('paw')*(this.activePaw===index?1:0);
     const pawA=pawTarget(0),pawB=pawTarget(1),paw=Math.max(pawA,pawB);
     const chinAge=this.time-this.localAt.chin;
     const chinHold=intent&&zone==='chin'?smooth(.35,1.05,chinAge)*(.42+.28*pressure):0;
     const chin=kind?0:Math.max(this.chinStrength*pulse(chinAge,.48,1.08,2.20),chinHold)*localGain('chin');
-    const chest=kind?0:pulse(this.time-this.localAt.chest,.65,1.10,2.60)*localGain('chest');
-    const side=kind?0:pulse(this.time-this.localAt.side,.38,.82,1.95)*localGain('side');
+    const chestAge=this.time-this.localAt.chest,sideAge=this.time-this.localAt.side;
+    // A quiet palm is accepted after the first response. Keep a small resting
+    // weight instead of repeating a lift or falling abruptly back to zero.
+    const chestHold=intent&&zone==='chest'?smooth(.55,1.35,chestAge)*(.20+.14*pressure):0;
+    const sideHold=intent&&zone==='side'?smooth(.45,1.10,sideAge)*(.16+.12*pressure):0;
+    const chest=kind?0:Math.max(pulse(chestAge,.65,1.10,2.60),chestHold)*localGain('chest');
+    const side=kind?0:Math.max(pulse(sideAge,.38,.82,1.95),sideHold)*localGain('side');
     const back=kind?0:smooth(.10,.28,this.backStrokeTime)*(.65+.25*pressure)*(.85+.15*comfort)*localGain('back');
     const tailTouch=kind?0:this.tailTouchSize*pulse(this.time-this.localAt.tail,.13,.43,1.52)*localGain('tail');
     const comfortAge=this.time-this.comfortAt;
@@ -209,7 +214,7 @@ export class DogMotion{
       behavior=t>end-.56?'settle':kind==='ball'||t<.40?'watch':'eat';
     }
     const ease=(a,b,seconds)=>a+(b-a)*-Math.expm1(-dt/seconds),v=this.value;
-    const localEase=(part,from,to,rise,fall)=>ease(from,to,to>from?rise:this.activePart===part?fall:Math.min(fall,.12));
+    const localEase=(part,from,to,rise,fall)=>ease(from,to,to>from?rise:this.activePart===part?fall:Math.min(fall,.22));
     this.headEye=clamp(ease(this.headEye,headEye,headEye>this.headEye?.035:.075));
     v.blink=clamp(Math.max(blink,this.headEye));
     v.nod=clamp(ease(v.nod,nod,resting?.42:kind?.12:contact?.17:.38),-1,1);

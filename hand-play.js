@@ -5,7 +5,7 @@ export function bindHandPlay({scene,finish,feedback}){
   const hint=stage.querySelector('#play-prompt'),exit=stage.querySelector('#put-away');
   const returned=stage.querySelector('#return-ball');
   let kind=null,point=null,destination=null,drag=null,offered=false,heldAt=null,hadBall=false;
-  let rolling=null,spin=0,returnTo=null;
+  let rolling=null,spin=0,returnTo=null,placing=null;
   let inviting=false;
   let lastText='',resultUntil=0;
   const setText=text=>{if(text!==lastText){hint.textContent=text;lastText=text;}};
@@ -53,7 +53,7 @@ export function bindHandPlay({scene,finish,feedback}){
     if(!kind)return;
     if(inviting&&scene.action?.invitation)scene.action=null;
     if(kind==='ball'&&!hadBall){scene.ballWaiting=false;returned.hidden=true;}
-    inviting=false;kind=null;dropCapture();offered=false;heldAt=null;rolling=null;spin=0;returnTo=null;lastText='';
+    inviting=false;kind=null;dropCapture();offered=false;heldAt=null;rolling=null;placing=null;spin=0;returnTo=null;lastText='';
     scene.playTarget=null;scene.playSniff=0;delete stage.dataset.play;
     delete stage.dataset.offering;
     for(const el of [grip,aim,hint,exit])el.hidden=true;
@@ -61,6 +61,7 @@ export function bindHandPlay({scene,finish,feedback}){
     if(restore&&hadBall&&scene.ballWaiting){scene.prop.dataset.kind='ball';scene.prop.dataset.visible='true';scene.renderProp(2.55,'ball');returned.hidden=false;}
   }
   function target(){
+    if(kind==='meal')return scene.stageCoords(scene.mealSpot().u,scene.mealSpot().v);
     const region=kind==='treat'?scene.rig.touch.nose:scene.rig.paws[scene.playPaw];
     const p=scene.deform(region[0],region[1],scene.pose);
     return {x:p.x/scene.width,y:p.y/scene.height};
@@ -78,17 +79,17 @@ export function bindHandPlay({scene,finish,feedback}){
     if(!scene.canPerformCare||!scene.pose||stage.hasAttribute('aria-busy'))return false;
     stop();clearResult();scene.leave(false);kind=type;hadBall=scene.ballWaiting;
     if(scene.closeView||scene.viewProgress)scene.setCloseView(false,false);
-    const home=kind==='ball'?homeBall():{x:.78,y:.64};
+    const home=kind==='ball'?homeBall():kind==='meal'?{x:.73,y:.78}:{x:.78,y:.64};
     stage.dataset.play=kind;returned.hidden=true;
     for(const el of [grip,aim,hint,exit])el.hidden=false;
     const treat=kind==='treat';
-    grip.setAttribute('aria-label',treat?'拿起零食':'拿起球');
-    aim.setAttribute('aria-label',treat?'把零食送到鼻尖':'把球推向前爪');
-    setText(treat?'递到鼻子旁，等它闻闻':'把球滚到它爪边');
+    grip.setAttribute('aria-label',treat?'拿起零食':kind==='meal'?'拿起饭碗，按回车放到嘴边':'拿起球');
+    aim.setAttribute('aria-label',treat?'把零食送到鼻尖':kind==='meal'?'把饭碗放在嘴边':'把球推向前爪');
+    setText(treat?'递到鼻子旁，等它闻闻':kind==='meal'?'把饭碗拖到圆圈里再松手，也可点圆圈':'把球滚到它爪边');
     scene.prop.dataset.kind=kind;scene.prop.dataset.visible='true';
-    scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
+    scene.prop.dataset.raised='false';scene.prop.style.setProperty('--portion','1');scene.prop.style.opacity='1';scene.prop.style.setProperty('--prop-scale','1');scene.prop.style.setProperty('--prop-turn','0deg');
     move(home);destination=target();place(aim,destination);
-    if(!treat&&!hadBall){
+    if(kind==='ball'&&!hadBall){
       inviting=true;grip.hidden=true;aim.hidden=true;scene.playTarget=null;
       scene.performCare('ball');
       scene.action.time=1.06;scene.action.invitation=true;
@@ -149,7 +150,7 @@ export function bindHandPlay({scene,finish,feedback}){
     if(!kind&&e.currentTarget===returned&&!start('ball'))return;
     if(!kind)return;
     e.preventDefault();e.stopPropagation();
-    rolling=null;heldAt=null;offered=true;
+    rolling=null;placing=null;heldAt=null;offered=true;
     if(kind==='ball')returnTo=scene.textureCoords(point.x,point.y);
     drag={id:e.pointerId,trail:[{...point,t:e.timeStamp}],offset:{x:point.x-screen(e).x,y:point.y-screen(e).y}};
     stage.setPointerCapture(e.pointerId);
@@ -178,6 +179,10 @@ export function bindHandPlay({scene,finish,feedback}){
       roll(moving?(last.x-first.x)/dt:0,moving?(last.y-first.y)/dt:0,e.timeStamp);
     }
     dropCapture();
+    if(kind==='meal'){
+      if(distance(point,destination)<clamp(dogWidth()*.035,12,24))deliver();
+      else setText('离嘴边有点远，把饭碗放进圆圈');
+    }
   }
   function update(now){
     if(resultUntil&&now>=resultUntil)clearResult();
@@ -191,6 +196,14 @@ export function bindHandPlay({scene,finish,feedback}){
     destination=target();place(aim,destination);
     scene.playTarget=scene.textureCoords(point.x,point.y);
     if(kind==='ball'){if(rolling)advanceBall(now);return;}
+    if(kind==='meal'){
+      if(placing){
+        const t=scene.reduce?.matches?1:clamp((now-placing.time)/420,0,1),along=t*t*(3-2*t);
+        move({x:placing.from.x+(destination.x-placing.from.x)*along,y:placing.from.y+(destination.y-placing.from.y)*along});
+        if(t===1)deliver();
+      }
+      return;
+    }
     const near=offered&&distance(point,destination)<clamp(dogWidth()*.044,12,28);
     if(!near){
       if(heldAt){heldAt=null;scene.playSniff=0;stage.dataset.offering='away';setText('递到鼻子旁，等它闻闻');}
@@ -214,6 +227,9 @@ export function bindHandPlay({scene,finish,feedback}){
       returnTo=scene.textureCoords(point.x,point.y);
       rolling={from:{...point},age:0,last:performance.now(),duration:clamp(distance(point,destination)/scene.width*1.35,.28,1.1)};
       setText('');return;
+    }
+    if(kind==='meal'){
+      placing={from:{...point},time:performance.now()};setText('把饭碗轻轻放下…');return;
     }
     offered=true;heldAt=null;move({...destination});
   }

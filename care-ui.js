@@ -1,6 +1,6 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=close-coat-27';
+import {bindHandPlay} from './hand-play.js?v=grounded-care-30';
 import {bindCupGame} from './cup-game.js?v=close-coat-27';
 
 const saveHint='本机自动存档';
@@ -26,7 +26,22 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   const cups=bindCupGame({scene,feedback,onWin(count){
     model.play(dog);render();showStatus('你和它一起找到了 '+count+' 次球。');
   }});
-  function stopPlay(){cups.stop();play.stop();play.clearResult();}
+  function stopPlay(){cups.stop();play.stop();play.clearResult();scene.cancelFood?.();document.getElementById('put-away').hidden=true;}
+  // A food action owns one receipt. Scene emits it only after mouth contact;
+  // a canceled action or a dog selection can never credit a later companion.
+  scene.onFoodTaken=action=>{
+    if(action.dog!==dog||isSelecting())return;
+    if(model.feed(dog,action.kind)){
+      render();showStatus(action.kind==='meal'?'吃到了，慢慢吃。':'吃到了');
+      feedback('bite',input);
+    }else{
+      scene.cancelFood();render();showStatus('它已经吃饱了。');
+    }
+  };
+  document.getElementById('put-away').addEventListener('click',stopPlay);
+  scene.stage.addEventListener('keydown',e=>{if(e.key==='Escape'&&scene.action?.kind!=='ball'){stopPlay();}});
+  window.addEventListener('blur',()=>{if(scene.action?.kind!=='ball')stopPlay();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlay();});
 
   function showStatus(message=''){
     statusUntil=message?performance.now()+4000:0;
@@ -58,11 +73,12 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
       return;
     }
     if(kind==='ball')model.play(dog);
-    if(kind!=='ball'&&!model.feed(dog,kind)){
+    if(kind!=='ball'&&model.get(dog).fullness>(kind==='meal'?64:83)){
       showStatus(kind==='meal'?'它还不饿，先留着狗粮吧。':'它肚子挺饱，待会儿再给零食吧。');
       return;
     }
     scene.performCare(kind,origin);impact=false;
+    if(scene.action&&kind!=='ball'){scene.action.dog=dog;document.getElementById('put-away').hidden=false;}
     if(kind==='ball')passes++;
     wasWaiting=false;ball.textContent='滚球';
     showStatus();
@@ -72,13 +88,14 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   for(const [id,kind] of [['feed-treat','treat'],['feed-meal','meal'],['roll-ball','ball'],['find-ball','cups']]){
     document.getElementById(id).addEventListener('click',()=>{
       if(!dog||!scene.ready||isSelecting())return;
+      if(scene.action&&scene.action.kind!=='ball')stopPlay();
       if(!scene.canPerformCare){showStatus('等它做完这个动作。');return;}
       stopPlay();
       if(kind==='cups'){
         if(cups.start())scene.stage.scrollIntoView({block:'nearest'});
         return;
       }
-      if(kind==='meal'){act(kind);return;}
+      if(kind==='meal'&&model.get(dog).fullness>64){showStatus('它还不饿，先留着狗粮吧。');return;}
       if(kind==='treat'&&model.get(dog).fullness>83){
         showStatus('它肚子挺饱，待会儿再给零食吧。');return;
       }
@@ -98,19 +115,19 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
   }
 
   return {
-    flushPet,stopPlay,get playing(){return cups.blocksTouch||play.active;},
+    flushPet,stopPlay,get playing(){return cups.blocksTouch||play.active||Boolean(scene.action&&scene.action.kind!=='ball');},
     selectDog(id){
-      play.clearResult();dog=id;passes=0;impact=false;wasWaiting=false;ball.textContent='滚球';
+      stopPlay();dog=id;passes=0;impact=false;wasWaiting=false;ball.textContent='滚球';
       showStatus();
       render();
     },
     update(now){
       if(cups.active)cups.update(now);else play.update(now);
-      if(scene.action&&!scene.action.invitation&&!impact&&((scene.action.kind==='ball'&&scene.action.time>=1.06)||(scene.action.kind==='treat'&&scene.action.time>=.67))){
+      if(!scene.action&&!play.active&&!cups.active)document.getElementById('put-away').hidden=true;
+      if(scene.action?.kind==='ball'&&!scene.action.invitation&&!impact&&scene.action.time>=1.06){
         impact=true;
-        const caught=scene.action.kind==='ball';
-        play.result(caught?'接住了第 '+passes+' 个球':'吃到了',now);
-        feedback(caught?'catch':'bite',input);
+        play.result('接住了第 '+passes+' 个球',now);
+        feedback('catch',input);
       }
       if(!dog||now<nextUpdate)return;
       nextUpdate=now+240;
