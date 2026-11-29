@@ -1,4 +1,4 @@
-import {DogScene} from './scene.js?v=cup-play-19';
+import {DogScene} from './scene.js?v=palm-20';
 import {DogSound} from './sound.js?v=hand-play-18';
 import {bindCare} from './care-ui.js?v=cup-play-19';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
@@ -107,9 +107,33 @@ function syncExpanded(){const expanded=Boolean(document.fullscreenElement)||expa
 function setFallback(value){expandedFallback=value;viewer.classList.toggle('is-expanded',value);document.body.classList.toggle('expanded',value);syncExpanded();}
 expand.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(expandedFallback)setFallback(false);else if(viewer.requestFullscreen)await viewer.requestFullscreen();else setFallback(true);}catch{setFallback(!expandedFallback);}syncExpanded();});
 document.addEventListener('fullscreenchange',syncExpanded);
-function pointerPosition(event){
-  const rect=stage.getBoundingClientRect();
-  return {x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height};
+let palmMode=true,touchLift=0;
+try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
+function showTouchMode(){
+  stage.dataset.touchMode=palmMode?'palm':'direct';
+  $('#touch-mode').textContent=palmMode?'改用指尖直触':'改用手掌抚摸';
+  $('#palm-help').textContent=palmMode?'手指在想摸的位置下方滑动，看手掌顺过狗毛。':'用指尖直接碰想摸的部位。';
+}
+showTouchMode();
+$('#touch-mode').addEventListener('click',()=>{
+  clearInput();palmMode=!palmMode;showTouchMode();
+  try{localStorage.setItem('pet-the-dog.touch-mode',palmMode?'palm':'direct');}catch{}
+});
+function pointerPosition(event,begin=false){
+  const rect=stage.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+  if(event.pointerType!=='touch'||!palmMode)return {x,y};
+  if(begin){
+    touchLift=Math.min(56,rect.height*.18);
+    // Keep a single offset throughout a stroke. At a silhouette edge the
+    // player can still start directly on a small head, paw or tail tip.
+    if(scene.ready){
+      for(const fraction of [1,.75,.50,.25,0]){
+        const at=scene.contactCoords(x,y-touchLift*fraction/rect.height);
+        if(scene.hit(at.u,at.v)){touchLift*=fraction;break;}
+      }
+    }
+  }
+  return {x,y:y-touchLift/rect.height};
 }
 function pointerPressure(event){
   const pressure=event.pressure;
@@ -130,7 +154,7 @@ stage.addEventListener('pointerdown',e=>{
   if(!scene||care?.playing||stage.hasAttribute?.('aria-busy')||e.target.closest('button')||e.isPrimary===false||pointerId!==null)return;
   if(e.pointerType!=='touch'&&e.button!==0)return;
   clearKeys();scene.leave();pointerId=e.pointerId;stage.dataset.input=e.pointerType;
-  const p=pointerPosition(e);scene.press(p.x,p.y,pointerPressure(e));haptics.press(e,scene);e.preventDefault();
+  const p=pointerPosition(e,true);scene.press(p.x,p.y,pointerPressure(e));haptics.press(e,scene);e.preventDefault();
   try{stage.setPointerCapture?.(e.pointerId);}catch{}
   if(e.pointerType!=='touch')stage.focus?.({preventScroll:true});
 });

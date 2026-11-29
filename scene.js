@@ -1,3 +1,4 @@
+import {handSurface,bendPad} from './hand-surface.js?v=palm-20';
 import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=expression-15';
 import {DogMotion} from './motion.js?v=bernese-13';
 import {dogRig} from './motion-rig.js?v=companion-16';
@@ -45,7 +46,12 @@ function turn(u,v,x,y,angle,aspect){
 const torso=(u)=>smooth(.34,.52,u)*(1-smooth(.73,.93,u));
 const canvasCols=36,canvasRows=18;
 const propDuration={treat:1.90,meal:2.80,ball:2.55};
-const vertexShader=`attribute vec2 aPosition;attribute vec2 aUV;varying mediump vec2 vUV;void main(){vUV=aUV;gl_Position=vec4(aPosition,0.,1.);}`;
+// Contact locations on the open-hand photograph, measured in its own UV space.
+const palmPads=[
+  [.048,.073,.14,.095],[.124,.034,.19,.105],[.228,.047,.18,.099],
+  [.377,.088,.10,.088],[.075,.264,.065,.106],[.312,.283,.325,.245]
+];
+const vertexShader=`attribute vec3 aPosition;attribute vec2 aUV;varying mediump vec2 vUV;varying mediump float vPadLight;void main(){vUV=aUV;vPadLight=aPosition.z;gl_Position=vec4(aPosition.xy,0.,1.);}`;
 const fragmentShader=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -62,6 +68,7 @@ uniform vec4 uEyeB;
 uniform vec4 uEyeAxes;
 ${eyeShader}
 varying mediump vec2 vUV;
+varying mediump float vPadLight;
 ${coatTrailGLSL}
 
 void main(){
@@ -79,12 +86,12 @@ void main(){
   float rim=press*smoothstep(-.047,.035,-pressOffset.y);
   vec2 grain=normalize(vec2(1.,mix(.37,.16,smoothstep(.34,.57,vUV.x))));
   float lay=inside*(dot(trail.xy,grain)*-.055-trail.z*.015);
-  gl_FragColor=vec4(fur*(1.-contact*.115-press*.062-rim*.064+lay),coat.a);
+  gl_FragColor=vec4(fur*(1.-contact*.115-press*.062-rim*.064+lay+vPadLight),coat.a);
 }`;
 
 export class DogScene{
   constructor(canvas,stage,hand){
-    this.canvas=canvas;this.stage=stage;this.hand=hand;
+    this.canvas=canvas;this.stage=stage;this.hand=hand;this.drawFingers=handSurface(hand);
     this.size=1;this.thickness=1;this.pet=0;this.wag=0;this.speed=0;this.dx=0;this.dy=0;
     this.target={x:.50,y:.52};this.handPosition={...this.target};
     this.petTarget={...this.target};
@@ -115,14 +122,14 @@ export class DogScene{
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);this.program=program;
     this.cols=64;this.rows=32;
-    const count=(this.cols+1)*(this.rows+1);this.uv=new Float32Array(count*2);this.positions=new Float32Array(count*2);
+    const count=(this.cols+1)*(this.rows+1);this.uv=new Float32Array(count*2);this.positions=new Float32Array(count*3);
     const indices=[];
     for(let y=0;y<=this.rows;y++)for(let x=0;x<=this.cols;x++){
       const n=y*(this.cols+1)+x;this.uv[n*2]=x/this.cols;this.uv[n*2+1]=y/this.rows;
       if(y<this.rows&&x<this.cols)indices.push(n,n+this.cols+1,n+1,n+1,n+this.cols+1,n+this.cols+2);
     }
     this.positionBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.positionBuffer);gl.bufferData(gl.ARRAY_BUFFER,this.positions,gl.DYNAMIC_DRAW);
-    const pos=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+    const pos=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,0,0);
     this.uvBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.uvBuffer);gl.bufferData(gl.ARRAY_BUFFER,this.uv,gl.STATIC_DRAW);
     const uv=gl.getAttribLocation(program,'aUV');gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
     this.indexBuffer=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);this.indexCount=indices.length;
@@ -236,6 +243,8 @@ export class DogScene{
   resetInteraction(){
     this.motion=new DogMotion();
     this.coatTrail=new CoatTrail();
+    this.padFrames=[0,1].map(()=>palmPads.map(()=>({u:0,v:0,radius:.03,load:0})));
+    this.padSide=0;this.skinX=0;this.skinY=0;
     this.contactTexture=null;
     this.furTouch=null;
     this.headTouch=null;
@@ -584,6 +593,34 @@ export class DogScene{
       this.catchBall.style.top=this.prop.style.top;
     }
   }
+  contactPads(dt,load,hand){
+    const old=this.padFrames[this.padSide];
+    this.padSide=1-this.padSide;
+    const pads=this.padFrames[this.padSide],b=this.bounds;
+    let active=false;
+    for(let i=0;i<pads.length;i++){
+      const pad=pads[i],last=old[i],[x,y,weight,radius]=palmPads[i];
+      pad.u=last.u;pad.v=last.v;pad.radius=last.radius;
+      let target=0;
+      if(load>.001){
+        const bend=this.drawFingers?bendPad(i,last.load):{x:0,y:0};
+        const dx=(x+bend.x-hand.anchorX)*this.handSize.width*hand.scale;
+        const dy=(y+bend.y-hand.anchorY)*this.handSize.height*hand.scale*hand.flatten;
+        const px=this.handPosition.x+(dx*hand.cos-dy*hand.sin)/this.width;
+        const py=this.handPosition.y+(dy*hand.cos+dx*hand.sin)/this.height;
+        const at=this.contactCoords(px,py);
+        if(this.hit(at.u,at.v)){
+          target=load*Math.sqrt(weight/.325);
+          pad.u=at.u;pad.v=at.v;
+          pad.radius=Math.max(.018,radius*this.handSize.width*hand.scale/b.w);
+        }
+      }
+      const settle=target>last.load?.055:.105*this.rig.pile;
+      pad.load=last.load+(target-last.load)*-Math.expm1(-dt/settle);
+      active||=pad.load>.008;
+    }
+    return active?pads:null;
+  }
   deform(u,v,pose){
     const {x,y,w,h}=this.bounds,aspect=h/w;
     const {head:[headX,headY],chin:[chinX,chinY]}=this.face;
@@ -715,7 +752,20 @@ export class DogScene{
         dy+=along*band*ty;
       }
     }
-    return {x:x+w*(u+dx),y:y+h*(v+dy)};
+    let shade=0;
+    if(pose.pads){
+      for(const pad of pose.pads){
+        const px=(u-pad.u)/pad.radius,py=(v-pad.v)*aspect/pad.radius;
+        const r2=px*px+py*py;
+        if(r2>=1||pad.load<.008)continue;
+        const bell=pad.load*(1-r2)**2;
+        // Carry the coat with the fingers; the sloping lip catches light.
+        dx+=bell*pose.skinX*pad.radius*.32;
+        dy+=bell*(.085+pose.skinY*.23)*pad.radius/aspect;
+        shade+=bell*(-.09+.27*(px*.40+py*.85)+.15*(px*pose.skinX+py*pose.skinY));
+      }
+    }
+    return {x:x+w*(u+dx),y:y+h*(v+dy),shade:clamp(shade,-.19,.14)};
   }
   followTouch(dt,zone,cue,force){
     const approach=(from,to,rise,fall)=>from+(to-from)*-Math.expm1(-dt/(Math.abs(to)>Math.abs(from)?rise:fall));
@@ -875,7 +925,7 @@ export class DogScene{
     const tailContact=this.contact&&this.zone==='tail';
     const heldDepth=this.inputPressure===undefined ? .41+.51*smooth(.045,.54,this.pressAge)
       : .29+.70*smooth(0,1,this.inputPressure);
-    const forceTarget=!this.contact?0:this.pressed?heldDepth:this.strokeTime>0?.27:0;
+    const forceTarget=!this.contact?0:this.pressed?heldDepth:this.stage.dataset.input==='mouse'?.46:this.strokeTime>0?.27:0;
     this.contactForce=approach(this.contactForce,forceTarget,19);
     const cue=this.motion.step(dt,{zone,contact:this.contact,resting,action:this.action,bond:this.bond,
       comfort:this.comfort,rubbing:this.strokeTime>0,tapped:Boolean(tapped),pawIndex,sniffHand:this.noseDwell>.28,
@@ -940,6 +990,15 @@ export class DogScene{
     const contactInk=Math.max(this.contactForce,Math.min(.65,this.pat*.72));
     const surfaceZone=tapped?.zone??(this.contact?zone:this.feedbackZone);
     const pressure=this.action?0:contactInk*(coatPressure[surfaceZone]??0);
+    const palmVisible=this.stage.dataset.input!=='touch'||this.stage.dataset.touchMode!=='direct';
+    const padLoad=palmVisible&&this.contact&&!this.stage.dataset.play&&coatZones.has(this.zone)&&this.zone!=='tail'
+      ?this.contactForce*motion:0;
+    const pads=this.contactPads(dt,padLoad,{anchorX,anchorY,scale:handScale,flatten:1-give*.035,
+      cos:Math.cos(radians),sin:Math.sin(radians)});
+    if(palmVisible&&this.handAlpha>.012)this.drawFingers?.(now,pads,this.handSize.width);
+    const skinRate=padLoad>0?15:8;
+    this.skinX=approach(this.skinX,this.dx*padLoad,skinRate);
+    this.skinY=approach(this.skinY,this.dy*padLoad,skinRate);
     const targetNoseX=(this.target.x*this.width-b.x)/b.w-this.rig.touch.nose[0];
     this.noseLook=approach(this.noseLook,this.nearNose&&!this.action?clamp(targetNoseX*.17,-.021,.016):0,4.5);
     const lift=cue.nod*.052*(1-this.furPress*.76);
@@ -960,7 +1019,7 @@ export class DogScene{
     const tailPerk=!this.action&&this.tapPart==='tail'
       ?smooth(0,.15,tailAge)*(1-smooth(.26,.74,tailAge))*(1-Math.max(this.tailCurl,this.tailStraight)):0;
     const pose={
-      tailPerk:tailPerk*motion,
+      pads,skinX:this.skinX,skinY:this.skinY,tailPerk:tailPerk*motion,
       earLocalA:this.earAngles[0]*motion,earLocalB:this.earAngles[1]*motion,
       listen:this.listen*motion,listenFar:this.listenFar*motion,
       shoulderShift:(this.shoulderShift+this.cupLean*.025)*motion,shoulderRise:(this.shoulderRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
@@ -993,7 +1052,10 @@ export class DogScene{
     if(this.stage.dataset.coatBrushed!==String(coatActive))this.stage.dataset.coatBrushed=String(coatActive);
     if(this.gl){
       const gl=this.gl;
-      for(let i=0;i<this.uv.length;i+=2){const p=this.deform(this.uv[i],this.uv[i+1],pose);this.positions[i]=p.x/this.width*2-1;this.positions[i+1]=1-p.y/this.height*2;}
+      for(let i=0,j=0;i<this.uv.length;i+=2,j+=3){
+        const p=this.deform(this.uv[i],this.uv[i+1],pose);
+        this.positions[j]=p.x/this.width*2-1;this.positions[j+1]=1-p.y/this.height*2;this.positions[j+2]=p.shade;
+      }
       gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(this.program);gl.bindBuffer(gl.ARRAY_BUFFER,this.positionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,this.positions);
       gl.uniform4f(this.uniforms.uTouch,touchX,touchY,pressX,pressY);
       gl.uniform2f(this.uniforms.uDirection,this.dx*motion,this.dy*motion);gl.uniform1f(this.uniforms.uContact,pressure);
@@ -1007,7 +1069,7 @@ export class DogScene{
       const texture=this.canvasEyes?.update(lids.map(lid=>lid*motion),this.gazeX*motion,this.gazeY*motion)??this.image;
       this.drawCanvasPose(ctx,pose,dpr,texture);
       if(coatActive)this.drawBrushedCoat(ctx,coat);
-      if(pressure>.012||this.furPress>.012)this.drawContactShadow(ctx,touchX,touchY,pressure,pressX,pressY);
+      if(pads||pressure>.012||this.furPress>.012)this.drawContactShadow(ctx,touchX,touchY,pressure,pressX,pressY);
     }
     this.stage.dataset.contact=String(this.contact);this.stage.dataset.wagging=String(this.wag>.1);
     this.stage.dataset.reaction=this.action?.kind??(resting?'rest':this.zone);
@@ -1070,9 +1132,11 @@ export class DogScene{
   drawContactShadow(ctx,touchX,touchY,pressure,pressX,pressY){
     ctx.save();
     ctx.globalCompositeOperation='source-atop';
-    for(const [u,v,strength] of [[touchX,touchY,pressure*.26],[pressX,pressY,this.furPress*.22]]){
+    const shadows=[[touchX,touchY,pressure*.26,.056],[pressX,pressY,this.furPress*.22,.056]];
+    for(const pad of this.pose.pads??[])shadows.push([pad.u,pad.v,pad.load*.14,pad.radius]);
+    for(const [u,v,strength,size] of shadows){
       if(strength<.01)continue;
-      const {x,y}=this.deform(u,v,this.pose),radius=this.bounds.w*.056;
+      const {x,y}=this.deform(u,v,this.pose),radius=this.bounds.w*size;
       const shadow=ctx.createRadialGradient(x,y,0,x,y,radius);
       shadow.addColorStop(0,`rgba(38,26,20,${strength})`);
       shadow.addColorStop(1,'rgba(38,26,20,0)');
