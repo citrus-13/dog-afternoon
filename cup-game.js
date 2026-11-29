@@ -30,6 +30,7 @@ export function bindCupGame({scene,onWin,feedback}){
   function start(){
     if(!scene.ready||!scene.canPerformCare||!scene.pose||stage.hasAttribute('aria-busy'))return false;
     if(!phase){restoreBall=scene.ballWaiting;rounds=0;}
+    if(scene.closeView||scene.viewProgress)scene.setCloseView(false,false);
     scene.leave();hidden=-1;hold=0;scene.cupJoy=0;scene.playSniff=0;
     scene.prop.dataset.visible='false';scene.catchBall.hidden=true;stage.dataset.play='cups';
     board.hidden=false;exit.hidden=false;prompt.hidden=false;

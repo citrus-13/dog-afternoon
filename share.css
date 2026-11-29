@@ -44,7 +44,9 @@ main { width: min(100%, 1060px); margin: auto; padding: clamp(16px, 3vw, 36px); 
 }
 #stage[data-contact=true] { cursor: none; }
 #room, #scene, #moonlight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#room { object-fit: cover; }
+#room { object-fit: cover; transform-origin: 0 0; }
+#close-view { position:absolute; z-index:5; right:8px; top:8px; min-height:44px; padding:0 12px; border:0; border-radius:22px; background:var(--panel); color:var(--ink); font-size:13px; }
+#stage:not([data-ready=true]) #close-view, #stage[data-play] #close-view, #stage:is([data-reaction=meal],[data-reaction=treat],[data-reaction=ball]) #close-view { display:none; }
 #floor-shadow { position: absolute; z-index: 1; pointer-events: none; }
 #scene {
   z-index: 2;

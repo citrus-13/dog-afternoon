@@ -2,7 +2,7 @@ import {handSurface,bendPad} from './hand-surface.js?v=soft-palm-24';
 import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=expression-15';
 import {DogMotion} from './motion.js?v=bernese-13';
 import {dogRig} from './motion-rig.js?v=companion-16';
-import {CoatTrail,coatTrailGLSL} from './coat-trail.js?v=soft-touch-7';
+import {CoatTrail,coatColumns,coatRows} from './coat-trail.js?v=close-coat-27';
 
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const smooth=(a,b,t)=>{const p=clamp((t-a)/(b-a));return p*p*(3-2*p);};
@@ -51,7 +51,9 @@ const palmPads=[
   [.048,.073,.14,.095],[.124,.034,.19,.105],[.228,.047,.18,.099],
   [.377,.088,.10,.088],[.075,.264,.065,.106],[.312,.283,.325,.245]
 ];
-const vertexShader=`attribute vec3 aPosition;attribute vec2 aUV;varying mediump vec2 vUV;varying mediump float vPadLight;void main(){vUV=aUV;vPadLight=aPosition.z;gl_Position=vec4(aPosition.xy,0.,1.);}`;
+const vertexShader=`attribute vec3 aPosition;attribute vec2 aUV;attribute vec4 aCoat;
+varying mediump vec2 vUV;varying mediump float vPadLight;varying mediump vec4 vCoat;
+void main(){vUV=aUV;vPadLight=aPosition.z;vCoat=aCoat;gl_Position=vec4(aPosition.xy,0.,1.);}`;
 const fragmentShader=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -69,7 +71,7 @@ uniform vec4 uEyeAxes;
 ${eyeShader}
 varying mediump vec2 vUV;
 varying mediump float vPadLight;
-${coatTrailGLSL}
+varying mediump vec4 vCoat;
 
 void main(){
   vec2 coatUV=expressEye(expressEye(vUV,uEyeA,uEyeAxes.xy,uExpression.x),uEyeB,uEyeAxes.zw,uExpression.y);
@@ -78,14 +80,13 @@ void main(){
   float contact=uContact*exp(-dot(offset,offset)*mix(340.,205.,uContact));
   vec2 pressOffset=(vUV-uTouch.zw)*vec2(1.,.60);
   float press=uFurPress*exp(-dot(pressOffset,pressOffset)*mix(390.,250.,uFurPress));
-  vec3 trail=coatTrail(vUV);
-  vec2 brushedUV=coatUV-uDirection*contact*.0038-vec2(0.,press*.0062)-trail.xy*.010;
+  vec2 brushedUV=coatUV-uDirection*contact*.0038-vec2(0.,press*.0062)-vCoat.xy*vec2(.007,.013);
   vec4 brushed=texture2D(uImage,brushedUV);
   float inside=smoothstep(.85,.99,min(coat.a,brushed.a));
   vec3 fur=mix(coat.rgb,brushed.rgb,inside);
   float rim=press*smoothstep(-.047,.035,-pressOffset.y);
-  vec2 grain=normalize(vec2(1.,mix(.37,.16,smoothstep(.34,.57,vUV.x))));
-  float lay=inside*(dot(trail.xy,grain)*-.055-trail.z*.015);
+  float strands=dot(brushed.rgb-coat.rgb,vec3(.30,.59,.11));
+  float lay=inside*(vCoat.w+clamp(strands*vCoat.z*.62,-.068,.075));
   gl_FragColor=vec4(fur*(1.-contact*.115-press*.062-rim*.064+lay+vPadLight),coat.a);
 }`;
 
@@ -101,6 +102,8 @@ export class DogScene{
     this.tail=tailRoot.sheepdog;
     this.face=face.sheepdog;this.prop=stage.querySelector('#toy');
     this.floorShadow=stage.querySelector('#floor-shadow');
+    this.room=stage.querySelector('#room');this.viewButton=stage.querySelector('#close-view');
+    this.closeView=false;this.viewProgress=0;
     this.rig=dogRig.sheepdog;
     this.coatLeft=0;this.tailEdge=1;
     this.bond=0;
@@ -122,7 +125,7 @@ export class DogScene{
     gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(program);this.program=program;
-    this.cols=64;this.rows=32;
+    this.cols=coatColumns;this.rows=coatRows;
     const count=(this.cols+1)*(this.rows+1);this.uv=new Float32Array(count*2);this.positions=new Float32Array(count*3);
     const indices=[];
     for(let y=0;y<=this.rows;y++)for(let x=0;x<=this.cols;x++){
@@ -133,10 +136,12 @@ export class DogScene{
     const pos=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,0,0);
     this.uvBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.uvBuffer);gl.bufferData(gl.ARRAY_BUFFER,this.uv,gl.STATIC_DRAW);
     const uv=gl.getAttribLocation(program,'aUV');gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
+    this.coatBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.coatBuffer);gl.bufferData(gl.ARRAY_BUFFER,count*16,gl.DYNAMIC_DRAW);
+    const comb=gl.getAttribLocation(program,'aCoat');gl.enableVertexAttribArray(comb);gl.vertexAttribPointer(comb,4,gl.FLOAT,false,0,0);
     this.indexBuffer=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);this.indexCount=indices.length;
     this.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.uniforms=Object.fromEntries(
-      ['uTouch','uDirection','uContact','uFurPress','uImage','uEyeA','uEyeB','uEyeAxes','uExpression','uCoatTrail[0]','uCoatTrailActive']
+      ['uTouch','uDirection','uContact','uFurPress','uImage','uEyeA','uEyeB','uEyeAxes','uExpression']
         .map(name=>[name,gl.getUniformLocation(program,name)])
     );
     gl.uniform1i(this.uniforms.uImage,0);gl.clearColor(0,0,0,0);gl.disable(gl.BLEND);
@@ -171,6 +176,20 @@ export class DogScene{
     const scale=Math.min(.91*this.size,.429/Math.max(.50-this.coatLeft,.10),.486/Math.max(this.tailEdge-.50,.10));
     const w=this.width*scale,h=w*(this.image?this.image.height/this.image.width:.5);
     this.bounds={x:(this.width-w)/2,y:this.height*.52-h*.5,w,h};
+    let zoom=1,panX=0,panY=0;
+    if(this.viewProgress>0&&this.image&&!this.searchStance){
+      const [hx,hy]=this.face.head,[nx,ny]=this.rig.touch.nose;
+      const centerX=this.bounds.x+w*(hx*.4+nx*.6+(this.photoShape?0:.065));
+      const centerY=this.bounds.y+h*(hy*.43+ny*.57);
+      const portrait=this.height>this.width*.65;
+      const close=this.photoShape?clamp(.87*this.width/(w*this.photoShape.box[2]),1.62,2.42):portrait?1.84:1.65;
+      const t=smooth(0,1,this.viewProgress);
+      zoom=1+(close-1)*t;
+      panX=clamp(this.width*.46-centerX*close,this.width*(1-close),0)*t;
+      panY=clamp(this.height*.51-centerY*close,this.height*(1-close),0)*t;
+      this.bounds={x:this.bounds.x*zoom+panX,y:this.bounds.y*zoom+panY,w:w*zoom,h:h*zoom};
+    }
+    if(this.room)this.room.style.transform=zoom===1?'':`translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
     if(this.searchStance){
       const {x,y,step,nudge}=this.searchStance;
       const [nx,ny]=this.rig.touch.nose;
@@ -182,11 +201,19 @@ export class DogScene{
       style.left=(x-w*.1)+'px';style.top=(y-h*.1)+'px';
       style.width=w*1.2+'px';style.height=h*1.3+'px';
     }
-    const handWidth=clamp(this.width*.235,68,220);
+    const handWidth=clamp(this.width*.235,68,220)*(1+.43*(zoom-1));
     this.handSize={width:handWidth,height:handWidth*1.5};
     this.hand.style.width=`${handWidth}px`;
     this.hand.style.height=`${this.handSize.height}px`;
     if(this.ballWaiting&&!this.stage.dataset.play&&!this.playTarget)this.renderProp(propDuration.ball,'ball');
+  }
+  setCloseView(value,animate=true){
+    this.closeView=value;
+    if(this.viewButton){
+      this.viewButton.textContent=value?'看全身':'凑近摸';
+      this.viewButton.setAttribute('aria-pressed',String(value));
+    }
+    if(!animate||this.reduce.matches){this.viewProgress=Number(value);this.layout();}
   }
   setProportions(size,width){this.size=.72+Number(size)*.056;this.thickness=.8+Number(width)*.04;this.layout();}
   async load(url){
@@ -288,7 +315,8 @@ export class DogScene{
   }
   resetInteraction(){
     this.motion=new DogMotion();
-    this.coatTrail=new CoatTrail();
+    this.coatTrail=new CoatTrail({rgba:this.alpha,rig:this.rig,head:this.face.head,
+      aspect:this.image?this.image.height/this.image.width:.5,photo:Boolean(this.photoShape)});
     this.padFrames=[0,1].map(()=>palmPads.map(()=>({u:0,v:0,radius:.03,load:0})));
     this.padSide=0;this.skinX=0;this.skinY=0;
     this.contactTexture=null;
@@ -314,6 +342,7 @@ export class DogScene{
     this.pressAge=0;
     this.nearNose=false;
     this.noseDwell=0;
+    this.offeredHand=null;this.palmShift=0;this.palmRise=0;this.palmSniff=0;this.palmPose=0;
     this.breathPhase=0;
     this.earAngles=[0,0];this.briskTravel=0;this.lookBackAt=-Infinity;
     this.noseLook=0;
@@ -363,6 +392,33 @@ export class DogScene{
   stageCoords(u,v){
     const b=this.bounds;
     return {x:(b.x+b.w*u)/this.width,y:(b.y+b.h*v)/this.height};
+  }
+  nearMuzzle(x,y){
+    if(!this.ready||this.action||this.stage.dataset.play)return false;
+    const nose=this.gesturePoint('nose');
+    return Math.hypot((x-nose.x)*this.width,(y-nose.y)*this.height)<clamp(this.bounds.w*.10,17,46);
+  }
+  approachPalm(dt){
+    const hand=this.offeredHand;
+    if(!hand){
+      const release=Math.exp(-dt*6);
+      this.palmShift*=release;this.palmRise*=release;this.palmSniff*=release;
+      return;
+    }
+    hand.age+=dt;
+    const nose=this.gesturePoint('nose'),dx=(this.target.x-nose.x)*this.width,dy=(this.target.y-nose.y)*this.height;
+    // The eyes get there first. Correct against the projected nose every frame
+    // so head tilt, coat size and the owner's photo calibration are respected.
+    const reach=smooth(.18,.48,hand.age)*-Math.expm1(-dt*8);
+    this.palmShift=clamp(this.palmShift+reach*dx/this.bounds.w,-.061,.061);
+    this.palmRise=clamp(this.palmRise-reach*dy/this.bounds.h,-.095,.095);
+    const touching=Math.hypot(dx,dy)<=clamp(this.bounds.w*.017,4,10);
+    if(touching&&hand.age>=.30&&hand.met===null)hand.met=hand.age;
+    const elapsed=hand.met===null?-1:hand.age-hand.met;
+    const breath=t=>smooth(0,.085,t)*(1-smooth(.10,.24,t));
+    // A tap directly on the nose already has its own sniff in DogMotion.
+    const sniff=touching&&hand.reaching ? .84*breath(elapsed)+breath(elapsed-.32) : 0;
+    this.palmSniff+=(sniff-this.palmSniff)*-Math.expm1(-dt*24);
   }
   hit(u,v){
     if(u<0||u>=1||v<0||v>=1)return false;
@@ -464,6 +520,8 @@ export class DogScene{
     const previousCoat=this.contactTexture;
     const previousZone=this.zone,previousEar=this.earIndex;
     const distance=Math.hypot(x-previous.x,(y-previous.y)*this.height/this.width);
+    const wasOffering=this.offeredHand?.reaching;
+    if(this.offeredHand&&Math.hypot((x-this.offeredHand.x)*this.width,(y-this.offeredHand.y)*this.height)>clamp(this.bounds.w*.024,6,13))this.offeredHand=null;
     this.target={x,y};
     let at=this.contactCoords(x,y);
     const delta=(x-previous.x)*this.width/this.bounds.w;
@@ -498,17 +556,18 @@ export class DogScene{
     }
     this.petTarget=this.target;
     this.contactTexture=at;
+    if(wasOffering&&!this.offeredHand&&wasContact&&this.pressed)this.beginContact(0);
     this.furTouch=at;
     if(zone==='head')this.headTouch=at;
     if(zone==='tail'&&previousZone==='tail'&&!this.tailOverride){
       this.tailTravel=clamp(this.tailTravel+delta/.082,-1,1);
     }
-    if(previousCoat&&coatZones.has(previousZone)&&coatZones.has(zone)&&!this.action&&
+    if(distance>.00001&&previousCoat&&coatZones.has(previousZone)&&coatZones.has(zone)&&!this.action&&
       this.hit((previousCoat.u+u)*.5,(previousCoat.v+v)*.5)){
       this.coatTrail.trace(previousCoat,at,this.pressed ? this.inputPressure??.65 : .38);
     }
     if(!wasContact){
-      if(this.pressed&&!initialPress&&this.motion.time-this.tapAt>.14)this.beginContact(0);
+      if(this.pressed&&!initialPress&&!this.offeredHand?.reaching&&this.motion.time-this.tapAt>.14)this.beginContact(0);
       if(this.handAlpha<.15){
         this.handPosition={...this.petTarget};
       }
@@ -543,10 +602,25 @@ export class DogScene{
     this.rubDirection=direction;this.rubAnchor=at;this.lastRub=now;
   }
   press(x,y,force,tailOverride=0){
+    this.offeredHand=null;
     this.pressed=true;
     this.inputPressure=Number.isFinite(force)?clamp(force):undefined;
     this.point(x,y,force,true);
-    if(this.contact)this.beginContact(tailOverride);
+    if(this.nearMuzzle(x,y)){
+      const nose=this.gesturePoint('nose'),dx=Math.abs(x-nose.x)*this.width,dy=Math.abs(y-nose.y)*this.height;
+      // A profile dog's lower jaw occupies the side of its nose. Keep that
+      // area for chin rubs; its hand greeting starts out in front of the muzzle.
+      const facesPlayer=this.photoShape||this.rig.eyes.length===2;
+      const beside=facesPlayer&&(this.zone==='chin'||this.zone==='head')&&dx<this.bounds.w*.067&&dy<dx*.45;
+      if(this.zone==='nose'||!this.contact||beside){
+        const reaching=this.zone!=='nose'||Math.hypot(dx,dy)>clamp(this.bounds.w*.017,4,10);
+        this.offeredHand={x,y,age:0,met:null,reaching};
+        if(reaching){this.tapPart='idle';this.pendingTap=null;}
+        this.petTarget=this.target;
+        if(this.handAlpha<.10){this.handPosition={...this.target};this.faceHand=1;this.palmPose=1;}
+      }
+    }
+    if(this.contact&&!this.offeredHand?.reaching)this.beginContact(tailOverride);
   }
   beginContact(tailOverride){
     this.stillTime=0;
@@ -573,6 +647,7 @@ export class DogScene{
   get slowStroke(){return this.strokeDistance>.11&&this.strokeExtent>.045&&this.pressAge>.38&&this.strokeGap<.60;}
   leave(released=true){
     const now=this.motion.time;
+    this.offeredHand=null;
     if(!released){this.returnTarget=null;this.returnLookAt=-Infinity;this.breathRelease=-Infinity;}
     const rubbed=this.zone===this.nuzzleZone&&now-this.nuzzleStart<1.65;
     const end=this.contact&&(rubbed||this.slowStroke)?this.contactTexture
@@ -605,6 +680,8 @@ export class DogScene{
   get canPerformCare(){return this.ready&&!this.action;}
   performCare(kind,origin=null){
     if(!this.canPerformCare||!propDuration[kind])return;
+    this.offeredHand=null;
+    if(this.viewProgress||this.closeView)this.setCloseView(false,false);
     this.returnTarget=null;this.returnLookAt=-Infinity;
     this.ballWaiting=false;
     if(this.catchBall)this.catchBall.hidden=true;
@@ -865,6 +942,10 @@ export class DogScene{
   displaceCoat(u,v,pose,dx,dy){
     const {x,y,w,h}=this.bounds,aspect=h/w;
     let shade=0;
+    if(this.coatTrail.active&&!this.reduce.matches){
+      const nap=this.coatTrail.at(u,v);
+      dx+=nap[0]*.0036;dy+=(nap[1]*.0036-nap[2]*.0028)/aspect;
+    }
     if(pose.pads){
       for(const pad of pose.pads){
         const px=(u-pad.u)/pad.radius,py=(v-pad.v)*aspect/pad.radius;
@@ -881,7 +962,7 @@ export class DogScene{
   }
   followTouch(dt,zone,cue,force){
     const approach=(from,to,rise,fall)=>from+(to-from)*-Math.expm1(-dt/(Math.abs(to)>Math.abs(from)?rise:fall));
-    const touching=this.contact&&!this.action;
+    const touching=this.contact&&!this.action&&!this.offeredHand?.reaching;
     const depth=touching?force:0;
     const pace=touching&&this.strokeTime>0?smooth(.10,1.6,this.brushPace):0;
     const ear=this.earIndex&&this.rig.secondEar?this.rig.secondEar:this.rig.ear;
@@ -943,7 +1024,7 @@ export class DogScene{
   expression(dt,cue,nuzzle,lookBack){
     const approach=(from,to,seconds)=>from+(to-from)*-Math.expm1(-dt/seconds);
     const paired=this.rig.eyes.length===2;
-    const hand=this.contactTexture??(this.nearNose?this.textureCoords(this.target.x,this.target.y):null);
+    const hand=this.contactTexture??(this.nearNose||this.offeredHand?this.textureCoords(this.target.x,this.target.y):null);
     if(this.action||this.stage.dataset.play||(this.contact&&this.pressed)){this.returnLookAt=-Infinity;this.returnTarget=null;}
     const releaseAge=this.motion.time-this.returnLookAt;
     const follow=smooth(.10,.42,releaseAge)*(1-smooth(.68,1.48,releaseAge));
@@ -971,7 +1052,8 @@ export class DogScene{
     // The ears orient as the ball starts moving, or just after the nose investigates a hand.
     const ballTime=this.action?.kind==='ball'?this.action.time:Infinity;
     const ball=smooth(.06,.22,ballTime)*(1-smooth(.58,.99,ballTime));
-    this.listen=approach(this.listen,Math.max(ball,cue.sniff*.84,lookBack*.95,this.playTarget ? .60 : 0),.105);
+    const attention=this.offeredHand?.age??0;
+    this.listen=approach(this.listen,Math.max(ball,cue.sniff*.84,lookBack*.95,smooth(.07,.22,attention)*.56,this.playTarget ? .60 : 0),.105);
     this.listenFar=approach(this.listenFar,this.rig.secondEar?this.listen*.72:0,.14);
     if(this.action||(this.contact&&(this.pressed||this.strokeTime>0)))this.breathRelease=-Infinity;
     const age=this.motion.time-this.breathRelease;
@@ -982,6 +1064,10 @@ export class DogScene{
   frame(now){
     if(!this.ready)return;
     const time=now/1000,dt=Math.min((now-this.last)/1000||.016,.05);this.last=now;
+    if(this.viewProgress!==Number(this.closeView)&&!this.pressed){
+      this.viewProgress=this.reduce.matches?Number(this.closeView):clamp(this.viewProgress+(this.closeView?1:-1)*dt*2.25);
+      this.layout();
+    }
     const approach=(a,b,rate)=>a+(b-a)*(1-Math.exp(-dt*rate));
     const traveled=this.travelThisFrame;
     this.travelThisFrame=0;
@@ -1039,7 +1125,8 @@ export class DogScene{
     this.pendingTap=null;
     const zone=tapped?.zone??this.zone;
     const pawIndex=tapped?.paw??this.pawIndex;
-    this.noseDwell=this.nearNose&&!this.action?this.noseDwell+dt:0;
+    this.noseDwell=this.nearNose&&!this.pressed&&!this.action?this.noseDwell+dt:0;
+    this.approachPalm(dt);
     this.headTap=Math.max(0,this.headTap-dt);
     this.tailTap=Math.max(0,this.tailTap-dt);
     const headContact=this.contact&&this.zone==='head';
@@ -1048,7 +1135,7 @@ export class DogScene{
       : .29+.70*smooth(0,1,this.inputPressure);
     const forceTarget=!this.contact?0:this.pressed?heldDepth:this.stage.dataset.input==='mouse'?.46:this.strokeTime>0?.27:0;
     this.contactForce=approach(this.contactForce,forceTarget,19);
-    const cue=this.motion.step(dt,{zone,contact:this.contact,resting,action:this.action,bond:this.bond,
+    const cue=this.motion.step(dt,{zone,contact:this.contact&&!this.offeredHand?.reaching,resting,action:this.action,bond:this.bond,
       comfort:this.comfort,rubbing:this.strokeTime>0,tapped:Boolean(tapped),pawIndex,sniffHand:this.noseDwell>.28,
       pressure:this.contactForce});
     const furTarget=this.action?0:headContact&&forceTarget>0?this.contactForce:.56*smooth(0,.32,this.headTap);
@@ -1083,23 +1170,25 @@ export class DogScene{
     const follow=-Math.expm1(-dt*(32+Math.min(60,gap*1.6)));
     this.handPosition.x+=(this.petTarget.x-this.handPosition.x)*follow;
     this.handPosition.y+=(this.petTarget.y-this.handPosition.y)*follow;
-    this.handLift=approach(this.handLift,this.contact?0:1,this.contact?20:11);
+    const showingHand=this.contact||Boolean(this.offeredHand);
+    this.handLift=approach(this.handLift,this.contact?0:(this.offeredHand ? .12 : 1),showingHand?20:11);
     // Keep the fingers opaque on the coat, and fade only after lifting away.
-    this.handAlpha=this.contact?1:1-smooth(.24,.93,this.handLift);
+    this.handAlpha=showingHand?1:1-smooth(.24,.93,this.handLift);
     const b=this.bounds;
     const motion=this.reduce.matches?0:1;
     const {width:handWidth,height:handHeight}=this.handSize;
     // Lead with the fingertips around the face so the palm leaves the eyes visible.
-    const faceHand=this.contact?Number(faceZones.has(zone)):this.faceHand;
+    const faceHand=this.offeredHand?1:this.contact?Number(faceZones.has(zone)):this.faceHand;
     this.faceHand=approach(this.faceHand,faceHand,9);
+    this.palmPose=approach(this.palmPose,Number(Boolean(this.offeredHand)),12);
     this.wristTurn=approach(this.wristTurn,this.dx*5+this.dy*1.5,11);
-    const anchorX=.24-.045*this.faceHand,anchorY=.17-.085*this.faceHand;
+    const anchorX=.24-.045*this.faceHand-.071*this.palmPose,anchorY=.17-.085*this.faceHand-.051*this.palmPose;
     const handScale=1-.085*this.faceHand+.025*this.handLift*motion;
     const handAngle=this.wristTurn*motion-25*this.faceHand;
     const radians=handAngle*Math.PI/180;
     const handX=this.handPosition.x*this.width-handWidth*anchorX;
     const give=this.contactForce*motion;
-    const contactY=this.handPosition.y*this.height-this.handLift*handHeight*.062*motion;
+    const contactY=this.handPosition.y*this.height-this.handLift*handHeight*.062*motion*(1-this.palmPose);
     const handY=contactY-handHeight*anchorY;
     // Extend only the sleeve so the fingers keep their scale and the arm exits the frame.
     const down=Math.cos(radians);
@@ -1149,7 +1238,7 @@ export class DogScene{
     const careWeight=this.action?smooth(0,.21,this.action.time)*(1-smooth(careEnd-.30,careEnd,this.action.time)):0;
     const nuzzle=this.followTouch(dt,zone,cue,this.contactForce);
     const lids=this.expression(dt,cue,nuzzle,lookBack);
-    this.sniffBreath=Math.max(cue.sniff,this.returnSniff*.70,this.playSniff);
+    this.sniffBreath=Math.max(cue.sniff,this.returnSniff*.70,this.playSniff,this.palmSniff);
     this.breathPhase+=dt*(1.35-this.relax*.22);
     const tailAge=this.motion.time-this.tapAt;
     const tailPerk=!this.action&&this.tapPart==='tail'
@@ -1163,7 +1252,7 @@ export class DogScene{
       pads,skinX:this.skinX,skinY:this.skinY,tailPerk:tailPerk*motion,
       earLocalA:this.earAngles[0]*motion,earLocalB:this.earAngles[1]*motion,
       listen:this.listen*motion,listenFar:this.listenFar*motion,
-      shoulderShift:(this.shoulderShift+this.cupLean*.025)*motion+greeting*(this.searchStance?.toward??0)*.027,shoulderRise:(this.shoulderRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
+      shoulderShift:(this.shoulderShift+this.palmShift+this.cupLean*.025)*motion+greeting*(this.searchStance?.toward??0)*.027,shoulderRise:(this.shoulderRise+this.palmRise-this.exhale*.049)*motion,neckPitch:(this.neckPitch-this.exhale*.021+lookBack*.135)*motion,
       touchX,touchY,pressX,pressY,
       coatDepth:['chest','side','back'].includes(surfaceZone)?pressure*pile*motion:0,
       careWeight:careWeight*motion,ballReach:this.action?.kind==='ball',
@@ -1177,7 +1266,7 @@ export class DogScene{
       earIndex:this.earIndex,
       ear:cue.ear*motion,
       earFold:cue.earFold*motion,
-      sniff:cue.sniff*motion,
+      sniff:Math.max(cue.sniff,this.palmSniff)*motion,
       paw:Math.max(cue.paw*motion,Math.abs(searchStep)*.6),
       pawA:Math.max(cue.pawA*motion,searchStep*.6),
       pawB:Math.max(cue.pawB*motion,-searchStep*.6),
@@ -1204,14 +1293,15 @@ export class DogScene{
       gl.uniform2f(this.uniforms.uDirection,this.dx*motion,this.dy*motion);gl.uniform1f(this.uniforms.uContact,pressure);
       gl.uniform4f(this.uniforms.uExpression,lids[0]*motion,lids[1]*motion,this.gazeX*motion,this.gazeY*motion);
       gl.uniform1f(this.uniforms.uFurPress,this.furPress);
-      gl.uniform1f(this.uniforms.uCoatTrailActive,coatActive?1:0);
-      if(coatActive)gl.uniform4fv(this.uniforms['uCoatTrail[0]'],coat);
+      if(coatActive||this.coatOnGPU){
+        gl.bindBuffer(gl.ARRAY_BUFFER,this.coatBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,coat);
+        this.coatOnGPU=coatActive;
+      }
       gl.drawElements(gl.TRIANGLES,this.indexCount,gl.UNSIGNED_SHORT,0);
     }else{
       const ctx=this.ctx,dpr=this.canvas.width/this.width;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,this.width,this.height);
       const texture=this.canvasEyes?.update(lids.map(lid=>lid*motion),this.gazeX*motion,this.gazeY*motion)??this.image;
-      this.drawCanvasPose(ctx,pose,dpr,texture);
-      if(coatActive)this.drawBrushedCoat(ctx,coat);
+      this.drawCanvasPose(ctx,pose,dpr,coatActive?this.coatTrail.tint(texture):texture);
       if(pads||pressure>.012||this.furPress>.012)this.drawContactShadow(ctx,touchX,touchY,pressure,pressX,pressY);
     }
     this.stage.dataset.contact=String(this.contact);this.stage.dataset.wagging=String(this.wag>.1);
@@ -1225,6 +1315,8 @@ export class DogScene{
     if(this.stage.dataset.touchPaw!==pawFeedback)this.stage.dataset.touchPaw=pawFeedback;
     const localFeedback=feedback==='idle'?'idle':this.strokeTime>0&&coatActive?'brush':contactInk>.10?'touch':'idle';
     const behavior=this.action?cue.behavior
+      :motion&&this.offeredHand?.met!=null&&this.offeredHand.age-this.offeredHand.met<.65?'sniff-palm'
+      :motion&&this.offeredHand?.age>.18&&this.offeredHand.met===null?'offer-hand'
       :motion&&this.returnTarget&&this.returnSniff>.28?'seek-hand'
       :motion&&lookBack>.37&&(feedback==='side'||feedback==='back')?'look-back'
       :motion&&this.exhale>.18&&(feedback==='chest'||feedback==='back')?'exhale'
@@ -1245,7 +1337,7 @@ export class DogScene{
       +Math.abs(pose.headLift)+Math.abs(pose.headTurn)+Math.abs(pose.ear)+pose.earFold+Math.abs(pose.earLocalA)+Math.abs(pose.earLocalB)+pose.listen+pose.listenFar+pose.chin
       +pose.sniff+pose.paw+pose.stretch+pose.side+pose.chest+pose.back+pose.furPress+pose.coatDepth
       +Math.abs(pose.wag)+pose.tailStraight+pose.tailCurl;
-    if(activity<.0005){
+    if(activity<.0005&&!this.coatTrail.active){
       const b=this.bounds,sw=this.image.width/64;
       for(let i=0;i<64;i++){
         const u=i/64,depth=torso(u)*(this.thickness-1)+smooth(.27,.48,u)*(1-smooth(.66,.84,u))*pose.breath;
@@ -1289,22 +1381,5 @@ export class DogScene{
     }
     ctx.restore();
   }
-  drawBrushedCoat(ctx,coat){
-    const radius=this.bounds.w*.070;
-    ctx.save();
-    ctx.globalCompositeOperation='source-atop';
-    for(let i=0;i<coat.length;i+=4){
-      const dx=coat[i+2],dy=coat[i+3],strength=Math.hypot(dx,dy);
-      if(strength<.012)continue;
-      const {x,y}=this.deform(coat[i],coat[i+1],this.pose);
-      const gradient=ctx.createRadialGradient(x,y,0,x,y,radius);
-      const color=dx+dy*.24<0?'255,247,230':'39,30,24';
-      gradient.addColorStop(0,`rgba(${color},${.057*strength})`);
-      gradient.addColorStop(1,`rgba(${color},0)`);
-      ctx.fillStyle=gradient;
-      ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
-    }
-    ctx.restore();
-  }
-  destroy(){this.drawFingers?.dispose?.();this.observer.disconnect();if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
+  destroy(){this.drawFingers?.dispose?.();this.observer.disconnect();if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.coatBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
 }

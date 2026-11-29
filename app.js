@@ -1,7 +1,7 @@
-import {DogScene} from './scene.js?v=companion-26';
+import {DogScene} from './scene.js?v=close-coat-27';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=photo-pet-22';
 import {DogSound} from './sound.js?v=hand-play-18';
-import {bindCare} from './care-ui.js?v=companion-26';
+import {bindCare} from './care-ui.js?v=close-coat-27';
 import {bindHaptics} from './haptics.js?v=hand-play-18';
 
 const $=s=>document.querySelector(s);
@@ -90,7 +90,7 @@ try{palmMode=localStorage.getItem('pet-the-dog.touch-mode')!=='direct';}catch{}
 function showTouchMode(){
   stage.dataset.touchMode=palmMode?'palm':'direct';
   $('#touch-mode').setAttribute('aria-checked',String(palmMode));
-  $('#palm-help').textContent=palmMode?'按住狗狗，慢慢顺毛。':'用指尖沿着狗毛滑动。';
+  $('#palm-help').textContent=palmMode?'顺顺背毛，或把手停在鼻尖旁。':'用指尖顺毛，或停在鼻尖旁。';
 }
 showTouchMode();
 $('#touch-mode').addEventListener('click',()=>{
@@ -105,6 +105,7 @@ function pointerPosition(event,begin=false){
     // A fingertip on fur always touches that exact spot. From just below the
     // silhouette the illustrated hand can still reach up onto the nearest fur.
     if(scene.ready){
+      if(scene.nearMuzzle(x,y))return {x,y};
       const reach=Math.min(42,rect.height*.14);
       for(const fraction of [0,.25,.50,.75,1]){
         const at=scene.contactCoords(x,y-reach*fraction/rect.height);
@@ -123,6 +124,10 @@ function pointerPressure(event){
   return undefined;
 }
 function clearKeys(){heldKeys.clear();key=null;}
+$('#close-view').addEventListener('click',()=>{
+  if(!scene?.ready||scene.action||care?.playing)return;
+  clearInput();scene.setCloseView(!scene.closeView);
+});
 function clearInput(){
   clearKeys();
   const captured=pointerId;pointerId=null;

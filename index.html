@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=companion-26">
+  <link rel="stylesheet" href="./share.css?v=close-coat-27">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -50,6 +50,7 @@
           <img class="hand-palm" src="./assets/petting-hand.webp" alt="" draggable="false">
         </div>
         <div id="moonlight" aria-hidden="true"></div>
+        <button type="button" id="close-view" aria-pressed="false">凑近摸</button>
         <span id="loading">狗狗正在趴好…</span>
         <button id="retry" hidden>重新加载</button>
       </div>
@@ -102,10 +103,10 @@
           </div>
         </details>
       </div>
-      <div class="hint" id="gesture"><div class="desktop-hint">按住顺毛。<details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span></details></div><span class="touch-hint"><span id="palm-help">按住狗狗，慢慢顺毛。</span></span></div>
+      <div class="hint" id="gesture"><div class="desktop-hint">顺顺背毛，或把手停在鼻尖旁。<details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span></details></div><span class="touch-hint"><span id="palm-help">顺顺背毛，或把手停在鼻尖旁。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=companion-26"></script>
+  <script type="module" src="./app.js?v=close-coat-27"></script>
 </body>
 </html>

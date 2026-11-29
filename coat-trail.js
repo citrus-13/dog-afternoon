@@ -1,79 +1,126 @@
-const SLOTS=6,SPACING=.030,LIFETIME=1.85;
-const clamp=n=>Math.max(0,Math.min(1,n));
-const valid=p=>p&&Number.isFinite(p.u)&&Number.isFinite(p.v)&&p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1;
-// Lengths use image-width units: the transparent cutouts have a 2:1 aspect.
-const distance=(du,dv)=>Math.hypot(du,dv*.5);
+// The field lives on the dog's photograph, so a brushed patch follows its body.
+export const coatColumns=64,coatRows=32;
+const stride=coatColumns+1,count=stride*(coatRows+1);
+const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
+const luma=(rgba,i)=>(rgba[i]*.30+rgba[i+1]*.59+rgba[i+2]*.11)/255;
 
 export class CoatTrail{
-  constructor(){
-    this.active=false;
-    this._values=new Float32Array(SLOTS*4);
-    this._marks=Array.from({length:SLOTS},()=>({u:0,v:0,du:0,dv:0,power:0,age:LIFETIME}));
-    this._cursor=0;this._remaining=SPACING/3;
-    this._lastU=0;this._lastV=0;this._gap=Infinity;
+  constructor({rgba,rig,head,aspect=.5,photo=false}={}){
+    this.aspect=aspect;this.pile=rig?.pile??1;
+    this.values=new Float32Array(count*4);
+    this.sample=new Float32Array(3);
+    this.grain=new Float32Array(count*2);
+    this.age=new Float32Array(count);
+    this.live=new Set();this.active=false;
+    if(!rgba||!rig)return;
+    const [hx,hy]=head,[cx,cy]=rig.touch.chest;
+    const bodyX=photo?cx-hx:1,bodyY=photo?(cy-hy)*aspect:.22;
+    const bodyLength=Math.hypot(bodyX,bodyY)||1;
+    const protect=[rig.touch.nose,...rig.eyes.map(([u,v,rx,ry])=>[u,v,rx*1.35,ry/aspect*1.15])];
+    for(let row=0;row<=coatRows;row++)for(let col=0;col<=coatColumns;col++){
+      const u=col/coatColumns,v=row/coatRows,x=clamp(Math.round(u*199),3,196),y=clamp(Math.round(v*99),3,96);
+      if(rgba[(y*200+x)*4+3]<130||protect.some(([a,b,w,h])=>((u-a)/w)**2+((v-b)/h)**2<1))continue;
+      const nearFace=clamp(1-Math.hypot(u-hx,(v-hy)*aspect)/.23);
+      let gx=bodyX/bodyLength*(1-nearFace)+(u-hx)*5*nearFace;
+      let gy=bodyY/bodyLength*(1-nearFace)+nearFace;
+      const n=Math.hypot(gx,gy)||1;gx/=n;gy/=n;
+      // Estimate the unoriented strand axis from local photo contrast. Use the
+      // anatomical direction to resolve root versus tip and in low-detail fur.
+      let xx=0,xy=0,yy=0;
+      for(let j=-2;j<=2;j+=2)for(let i=-2;i<=2;i+=2){
+        const k=((y+j)*200+x+i)*4;
+        if(Math.min(rgba[k-4+3],rgba[k+4+3],rgba[k-800+3],rgba[k+800+3])<225)continue;
+        const dx=luma(rgba,k+4)-luma(rgba,k-4),dy=luma(rgba,k+800)-luma(rgba,k-800);
+        xx+=dx*dx;xy+=dx*dy;yy+=dy*dy;
+      }
+      const angle=.5*Math.atan2(2*xy,xx-yy)+Math.PI*.5;
+      let tx=Math.cos(angle),ty=Math.sin(angle);
+      if(tx*gx+ty*gy<0){tx=-tx;ty=-ty;}
+      const trust=.58*Math.hypot(xx-yy,2*xy)/(xx+yy+.028);
+      gx+=(tx-gx)*trust;gy+=(ty-gy)*trust;
+      const length=Math.hypot(gx,gy)||1,k=(row*stride+col)*2;
+      this.grain[k]=gx/length;this.grain[k+1]=gy/length;
+    }
   }
   trace(from,to,pressure=.5){
-    pressure=Number.isFinite(pressure)?clamp(pressure):.5;
-    if(!valid(from)||!valid(to)||pressure<=0){this._gap=Infinity;return;}
-    const du=to.u-from.u,dv=to.v-from.v,length=distance(du,dv);
-    // A re-entry or pointer teleport must not brush across unvisited fur.
-    if(length>.18){this._gap=Infinity;return;}
-    if(length<.000001)return;
-    const continuous=this._gap<.22&&distance(from.u-this._lastU,from.v-this._lastV)<.006;
-    if(!continuous)this._remaining=SPACING/3;
-    const magnitude=Math.hypot(du,dv),dx=du/magnitude,dy=dv/magnitude;
-    let next=this._remaining;
-    while(next<=length){
-      const fraction=next/length,mark=this._marks[this._cursor];
-      mark.u=from.u+du*fraction;mark.v=from.v+dv*fraction;
-      mark.du=dx;mark.dv=dy;mark.power=.78*Math.sqrt(pressure);mark.age=0;
-      this._cursor=(this._cursor+1)%SLOTS;
-      this.active=true;next+=SPACING;
+    if(!from||!to||!Number.isFinite(pressure)||pressure<=0)return;
+    const dx=to.u-from.u,dy=(to.v-from.v)*this.aspect,len=Math.hypot(dx,dy);
+    if(!(len>.00002&&len<=.18))return;
+    const ax=dx/len,ay=dy/len,force=Math.sqrt(clamp(pressure));
+    const radius=(.030+.023*force)*this.pile,ry=radius/this.aspect;
+    const x0=Math.max(0,Math.floor((Math.min(from.u,to.u)-radius)*coatColumns));
+    const x1=Math.min(coatColumns,Math.ceil((Math.max(from.u,to.u)+radius)*coatColumns));
+    const y0=Math.max(0,Math.floor((Math.min(from.v,to.v)-ry)*coatRows));
+    const y1=Math.min(coatRows,Math.ceil((Math.max(from.v,to.v)+ry)*coatRows));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const i=y*stride+x,gx=this.grain[i*2],gy=this.grain[i*2+1];
+      if(!gx&&!gy)continue;
+      const px=x/coatColumns-from.u,py=(y/coatRows-from.v)*this.aspect;
+      const along=clamp(px*ax+py*ay,0,len);
+      const edge=1-((px-along*ax)**2+(py-along*ay)**2)/(radius*radius);
+      if(edge<=0)continue;
+      // Integrating travel keeps coalesced stylus samples and sparse touch
+      // events comparable. Longer segments only load the part under the palm.
+      const mix=-Math.expm1(-Math.min(len,radius*1.6)*49*force*edge*edge);
+      const k=i*4,against=Math.max(0,-ax*gx-ay*gy);
+      this.values[k]+=(ax*force-this.values[k])*mix;
+      this.values[k+1]+=(ay*force-this.values[k+1])*mix;
+      this.values[k+2]+=(against*force-this.values[k+2])*mix*(against>.1?.85:1.18);
+      this.age[i]=0;this.live.add(i);
     }
-    this._remaining=next-length;
-    this._lastU=to.u;this._lastV=to.v;this._gap=0;
+    this.active=this.live.size>0;
   }
   update(dt){
-    dt=Number.isFinite(dt)?Math.max(0,dt):0;
-    this._gap+=dt;this.active=false;
-    for(let i=0;i<SLOTS;i++){
-      const mark=this._marks[i],offset=i*4;
-      mark.age=Math.min(LIFETIME,mark.age+dt);
-      if(mark.age>=LIFETIME){this._values.fill(0,offset,offset+4);continue;}
-      const t=mark.age/LIFETIME;
-      const strength=mark.power*(1-t*t*(3-2*t));
-      this._values[offset]=mark.u;this._values[offset+1]=mark.v;
-      this._values[offset+2]=mark.du*strength;this._values[offset+3]=mark.dv*strength;
-      this.active=true;
+    const v=this.values,pile=this.pile,lay=Math.exp(-dt*2.25/pile),lift=Math.exp(-dt*1.65/pile);
+    for(const i of this.live){
+      const k=i*4;this.age[i]+=dt;
+      if(this.age[i]>2.55*pile){
+        v.fill(0,k,k+4);this.live.delete(i);continue;
+      }
+      if(this.age[i]>.26){v[k]*=lay;v[k+1]*=lay;v[k+2]*=lift;}
     }
-    return this._values;
+    for(const i of this.live){
+      const k=i*4,withGrain=v[k]*this.grain[i*2]+v[k+1]*this.grain[i*2+1];
+      const left=i%stride?v[k-2]:0,right=i%stride<coatColumns?v[k+6]:0;
+      const up=i>=stride?v[k-stride*4+2]:0,down=i<count-stride?v[k+stride*4+2]:0;
+      v[k+3]=clamp(-withGrain*.085+v[k+2]*.052+(right-left+down-up)*.115,-.16,.19);
+    }
+    this.active=this.live.size>0;return v;
+  }
+  at(u,v){
+    const x=clamp(u)*coatColumns,y=clamp(v)*coatRows;
+    const col=Math.min(coatColumns-1,Math.floor(x)),row=Math.min(coatRows-1,Math.floor(y));
+    const fx=x-col,fy=y-row,k=(row*stride+col)*4,below=k+stride*4,vv=this.values;
+    for(let j=0;j<3;j++){
+      const a=vv[k+j]+(vv[k+4+j]-vv[k+j])*fx;
+      const b=vv[below+j]+(vv[below+4+j]-vv[below+j])*fx;
+      this.sample[j]=a+(b-a)*fy;
+    }
+    return this.sample;
+  }
+  // For Canvas 2D, tint the source before the existing posed mesh draws it.
+  // The original alpha, eye animation and gaps between legs are preserved.
+  tint(texture){
+    if(!this.active)return texture;
+    if(!this.tintLayer){
+      const small=document.createElement('canvas');small.width=stride;small.height=coatRows+1;
+      const ctx=small.getContext('2d');
+      if(!ctx?.createImageData)return texture;
+      const combined=document.createElement('canvas');combined.width=texture.width;combined.height=texture.height;
+      this.tintLayer={small,ctx,ink:ctx.createImageData(small.width,small.height),combined,paint:combined.getContext('2d')};
+    }
+    const {small,ctx,ink,combined,paint}=this.tintLayer,bytes=ink.data;
+    bytes.fill(0);
+    for(const i of this.live){
+      const k=i*4,shade=this.values[k+3],light=shade>0;
+      bytes[k]=light?242:35;bytes[k+1]=light?232:27;bytes[k+2]=light?213:21;
+      bytes[k+3]=Math.round(255*Math.abs(shade));
+    }
+    ctx.putImageData(ink,0,0);
+    const w=combined.width,h=combined.height;
+    paint.globalCompositeOperation='copy';paint.drawImage(texture,0,0,w,h);
+    paint.globalCompositeOperation='source-atop';
+    paint.drawImage(small,-w/(2*coatColumns),-h/(2*coatRows),w*stride/coatColumns,h*(coatRows+1)/coatRows);
+    return combined;
   }
 }
-
-// Seven fragment uniform vectors including the idle switch. Combined with the
-// scene's nine existing declarations this fits WebGL 1's minimum budget of 16.
-// zw stores signed UV direction multiplied by pressure and the lifetime fade.
-export const coatTrailGLSL=`
-uniform vec4 uCoatTrail[6];
-uniform float uCoatTrailActive;
-
-vec3 coatTrail(vec2 uv){
-  if(uCoatTrailActive<.5)return vec3(0.);
-  vec2 direction=vec2(0.);
-  float intensity=0.;
-  for(int i=0;i<6;i++){
-    vec4 mark=uCoatTrail[i];
-    float strength=length(mark.zw);
-    if(strength>.0001){
-      vec2 axis=normalize(mark.zw*vec2(1.,.5));
-      vec2 delta=(uv-mark.xy)*vec2(1.,.5);
-      vec2 local=vec2(dot(delta,axis)/.052,dot(delta,vec2(-axis.y,axis.x))/.022);
-      float footprint=1.-smoothstep(0.,1.,length(local));
-      direction+=mark.zw*footprint;
-      intensity+=strength*footprint;
-    }
-  }
-  direction/=max(1.,length(direction));
-  return vec3(direction,clamp(intensity,0.,1.));
-}
-`;

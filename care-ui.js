@@ -1,7 +1,7 @@
 import {DogCare} from './care.js?v=rana-bichon-5';
 
-import {bindHandPlay} from './hand-play.js?v=companion-26';
-import {bindCupGame} from './cup-game.js?v=dog-play-23';
+import {bindHandPlay} from './hand-play.js?v=close-coat-27';
+import {bindCupGame} from './cup-game.js?v=close-coat-27';
 
 const saveHint='本机自动存档';
 const saveUnavailable='当前浏览器暂时无法存档。';
