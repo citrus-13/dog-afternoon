@@ -1,5 +1,5 @@
-import {DogScene} from './scene.js?v=face-touch-28';
-import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=face-touch-28';
+import {DogScene} from './scene.js?v=portrait-detail-29';
+import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=portrait-detail-29';
 import {DogSound} from './sound.js?v=face-touch-28';
 import {bindCare} from './care-ui.js?v=close-coat-27';
 import {bindHaptics} from './haptics.js?v=face-touch-28';
@@ -31,35 +31,40 @@ function updateAmbient(){
 updateAmbient();
 const photoPets=new Map();
 function registerPhoto(pet){
-  if(photoPets.has(pet.id))return;
-  const url=URL.createObjectURL(pet.blob);
-  photoPets.set(pet.id,{url,pet,shape:null});
+  const previous=photoPets.get(pet.id);
+  if(previous?.pet.detailVersion&&!pet.detailVersion)return;
+  const url=URL.createObjectURL(pet.detailBlob??pet.blob);
   names[pet.id]=pet.name;
-  const button=document.createElement('button'),icon=document.createElement('img'),label=document.createElement('span');
+  const icon=previous?.icon??document.createElement('img');
+  icon.src=url;
+  photoPets.set(pet.id,{url,pet,icon,shape:null});
+  if(previous){images.delete(pet.id);URL.revokeObjectURL(previous.url);return;}
+  const button=document.createElement('button'),label=document.createElement('span');
   button.type='button';button.className='dog-choice';button.dataset.dog=pet.id;button.setAttribute('aria-pressed','false');
-  icon.src=url;icon.alt='';label.textContent=pet.name;button.append(icon,label);
+  icon.alt='';icon.decoding='async';label.textContent=pet.name;button.append(icon,label);
   button.onclick=()=>chooseFromShelf(pet.id);buttons.push(button);
   $('#photo-library').hidden=false;$('#photo-library').append(button);
 }
-async function choose(id){
+async function choose(id,refresh=false){
   if(!scene||!Object.hasOwn(names,id))return;
-  if(scene.ready&&stage.dataset.selected===id&&wanted===id&&!stage.dataset.loadError)return;
+  if(!refresh&&scene.ready&&stage.dataset.selected===id&&wanted===id&&!stage.dataset.loadError)return;
   care?.stopPlay();clearInput();delete stage.dataset.loadError;
   wanted=id;const current=++ticket;stage.setAttribute('aria-busy','true');$('#retry').hidden=true;
   try{
     let img=images.get(id);
     if(!img){
       const artwork=id==='sheepdog'?'rana':id;
-      img=await scene.load(photoPets.get(id)?.url??`./assets/${artwork}.webp`);
-      images.set(id,img);
+      img=await scene.load(photoPets.get(id)?.url??`./assets/${artwork}.webp?v=portrait-detail-29`);
     }
     if(current!==ticket)return;
+    images.set(id,img);
     care?.flushPet();
     const photo=photoPets.get(id);
     if(photo&&!photo.shape)photo.shape=photoSkeleton(photo.pet,img);
     scene.setImage(img,id,photo?.shape);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
     $('#companion-name').textContent=names[id];
     const isPhoto=photoPets.has(id);
+    $('#upgrade-photo').hidden=!isPhoto||Boolean(photo.pet.detailVersion);
     $('#breed-keys').hidden=isPhoto;$('#photo-keys').hidden=!isPhoto;
     $('#cheek-keys').hidden=!scene.cheeks.length;
     showTouchMode();
@@ -207,7 +212,10 @@ if(scene){
   const requested=new URLSearchParams(location.search).get('dog');
   let saved;
   try{saved=localStorage.getItem('pet-the-dog.selected');}catch{}
-  const libraryReady=bindPhotoPets({register:registerPhoto,choose});
+  const libraryReady=bindPhotoPets({register:registerPhoto,choose,selectedPhoto:()=>{
+    const id=stage.dataset.selected,photo=photoPets.get(id);
+    return photo&&images.has(id)?{pet:photo.pet,image:images.get(id)}:null;
+  }});
   if(saved?.startsWith('pet-')&&!Object.hasOwn(names,requested)){
     libraryReady.then(()=>{if(ticket===0)choose(photoPets.has(saved)?saved:'sheepdog');});
   }else choose(Object.hasOwn(names,requested)?requested:Object.hasOwn(names,saved)?saved:'sheepdog');

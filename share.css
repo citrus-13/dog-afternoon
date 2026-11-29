@@ -44,7 +44,7 @@ main { width: min(100%, 1060px); margin: auto; padding: clamp(16px, 3vw, 36px); 
 }
 #stage[data-contact=true] { cursor: none; }
 #room, #scene, #moonlight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#room { object-fit: cover; transform-origin: 0 0; }
+#room { object-fit: cover; }
 #close-view { position:absolute; z-index:5; right:8px; top:8px; min-height:44px; padding:0 12px; border:0; border-radius:22px; background:var(--panel); color:var(--ink); font-size:13px; }
 #stage:not([data-ready=true]) #close-view, #stage[data-play] #close-view, #stage:is([data-reaction=meal],[data-reaction=treat],[data-reaction=ball]) #close-view { display:none; }
 #floor-shadow { position: absolute; z-index: 1; pointer-events: none; }
@@ -59,6 +59,7 @@ main { width: min(100%, 1060px); margin: auto; padding: clamp(16px, 3vw, 36px); 
 #stage:is([data-selected=samoyed], [data-selected=bichon]) { --coat-chroma: .88; --coat-contrast: 1.03; --coat-exposure: .99; }
 #stage:is([data-selected=bernese], [data-selected=shiba]) { --coat-chroma: 1.06; --coat-exposure: 1.065; }
 #stage:is([data-selected=golden], [data-selected=cockapoo]) { --coat-chroma: 1.07; --coat-contrast: 1.025; }
+#stage[data-selected^="pet-"] #scene { filter: none; }
 #toy {
   display: none;
   position: absolute;
@@ -145,13 +146,13 @@ button:focus-visible, summary:focus-visible, #stage:focus-visible { outline: 2px
 .dog-choice:hover, .tool:hover { background: var(--active); }
 .dog-choice[aria-pressed=true] { color: var(--accent); background: var(--active); border-color: var(--line); font-weight: 700; }
 .coat { flex: 0 0 35px; height: 35px; background-color: #cad9c7; background-repeat: no-repeat; background-size: 460% 240%; background-position: 28% 54%; border-radius: 8px; }
-.coat-sheepdog { background-image: url('./assets/rana.webp'); }
-.coat-cockapoo { background-image: url('./assets/cockapoo.webp'); }
-.coat-golden { background-image: url('./assets/golden.webp'); background-position: 21% 58%; }
-.coat-shiba { background-image: url('./assets/shiba.webp'); background-position: 23% 56%; }
-.coat-samoyed { background-image: url('./assets/samoyed.webp'); background-position: 23% 61%; }
-.coat-bichon { background-image: url('./assets/bichon.webp'); background-position: 18% 54%; }
-.coat-bernese { background-image: url('./assets/bernese.webp'); background-position: 18% 29%; }
+.coat-sheepdog { background-image: url('./assets/rana.webp?v=portrait-detail-29'); }
+.coat-cockapoo { background-image: url('./assets/cockapoo.webp?v=portrait-detail-29'); }
+.coat-golden { background-image: url('./assets/golden.webp?v=portrait-detail-29'); background-position: 21% 58%; }
+.coat-shiba { background-image: url('./assets/shiba.webp?v=portrait-detail-29'); background-position: 23% 56%; }
+.coat-samoyed { background-image: url('./assets/samoyed.webp?v=portrait-detail-29'); background-position: 23% 61%; }
+.coat-bichon { background-image: url('./assets/bichon.webp?v=portrait-detail-29'); background-position: 18% 54%; }
+.coat-bernese { background-image: url('./assets/bernese.webp?v=portrait-detail-29'); background-position: 18% 29%; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .ambient { display: flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .ambient time { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -254,7 +255,7 @@ body.expanded { overflow: hidden; }
 .file-label input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 .file-label:focus-within { outline:3px solid var(--accent); }
 #photo-note { color:var(--muted); font-size:14px; margin:12px 0; }
-#pet-preview { position:relative; display:block; width:100%; border:none; padding:0; overflow:hidden; border-radius:12px; cursor:crosshair; background:#c7b698 url('./assets/window-rug.webp') center/cover; }
+#pet-preview { position:relative; display:block; width:100%; border:none; padding:0; overflow:hidden; border-radius:12px; cursor:crosshair; background:#c7b698 url('./assets/window-rug.webp?v=portrait-detail-29') center/cover; }
 #pet-sample { display:block; width:100%; height:auto; }
 #nose-pin { position:absolute; width:17px; height:17px; border:2px solid white; border-radius:50%; box-shadow:0 0 0 2px #366d54; transform:translate(-50%,-50%); pointer-events:none; }
 .pet-name-label { display:flex; align-items:center; gap:10px; font-size:14px; margin:14px 0; }

@@ -35,6 +35,7 @@ export class CanvasEyeTexture{
       const changed=this.ctx.createImageData(width,height);
       changed.data.set(original.data);
       const samples=[];
+      let left=width,right=0,top=height,bottom=0;
       const cos=Math.cos(angle),sin=Math.sin(angle);
       for(let row=1;row<height-1;row++)for(let col=1;col<width-1;col++){
         const dx=(x+col+.5-cx)/w,dy=(y+row+.5-cy)/w;
@@ -43,16 +44,18 @@ export class CanvasEyeTexture{
         const fold=w*ry*1.20*(1-smooth(.48,1,Math.abs(across)/(rx*1.70)))*
           (1-frac)*frac/(.105+frac)*Math.sign(vertical);
         const iris=1-smooth(.12,1,(across/(rx*.93))**2+(vertical/(ry*.52))**2);
-        if(fold||iris)samples.push({col,row,i:(row*width+col)*4,
-          lx:-sin*fold,ly:cos*fold,gx:rx*w*.28*iris,gy:ry*h*.18*iris});
+        if(fold||iris){
+          samples.push({col,row,i:(row*width+col)*4,
+            lx:-sin*fold,ly:cos*fold,gx:rx*w*.28*iris,gy:ry*h*.18*iris});
+          left=Math.min(left,col);right=Math.max(right,col);top=Math.min(top,row);bottom=Math.max(bottom,row);
+        }
       }
-      const left=Math.min(...samples.map(s=>s.col)),right=Math.max(...samples.map(s=>s.col));
-      const top=Math.min(...samples.map(s=>s.row)),bottom=Math.max(...samples.map(s=>s.row));
       return {x,y,width,height,original,changed,samples,dirty:[left,top,right-left+1,bottom-top+1],key:'0:0:0'};
     });
   }
   update(lids,gazeX,gazeY){
     for(const [index,p] of this.patches.entries()){
+      if(!p.samples.length)continue;
       const lid=Math.round(lids[index]*48)/48,gx=Math.round(gazeX*32)/32,gy=Math.round(gazeY*32)/32;
       const key=[lid,gx,gy].join(':');
       if(p.key===key)continue;

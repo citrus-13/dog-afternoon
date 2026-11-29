@@ -96,7 +96,7 @@ export function handSurface(hand){
     if(!uploaded){
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo);uploaded=true;
     }
-    const w=Math.round(width*Math.min(devicePixelRatio||1,2)),h=Math.round(w*1.5*cuff);
+    const w=Math.min(photo.naturalWidth,Math.round(width*(devicePixelRatio||1))),h=Math.round(w*1.5*cuff);
     for(let i=0;i<5;i++)loads[i]=pads?.[i].load??0;
     if(canvas.width===w&&canvas.height===h&&loads.every((v,i)=>Math.abs(v-last[i])<.002))return;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}

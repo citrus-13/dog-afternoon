@@ -7,7 +7,7 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=close-coat-27">
+  <link rel="stylesheet" href="./share.css?v=portrait-detail-29">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -29,7 +29,7 @@
     </header>
     <section id="viewer" aria-label="狗狗午后">
       <div id="stage" tabindex="0" role="group" aria-label="抚摸Rana · 古牧" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
-        <img id="room" src="./assets/window-rug.webp" alt="" draggable="false">
+        <img id="room" src="./assets/window-rug.webp?v=portrait-detail-29" alt="" draggable="false">
         <canvas id="floor-shadow" width="480" height="260" aria-hidden="true"></canvas>
         <canvas id="scene" aria-hidden="true"></canvas>
         <span id="toy" data-kind="ball" aria-hidden="true"></span>
@@ -45,9 +45,9 @@
             <button id="cup-action" type="button" hidden>去找！</button>
         </div>
         <div id="hand" aria-hidden="true">
-          <img class="hand-sleeve" src="./assets/petting-hand.webp" alt="" draggable="false">
+          <img class="hand-sleeve" src="./assets/petting-hand.webp?v=portrait-detail-29" alt="" draggable="false">
           <canvas class="hand-fingers"></canvas>
-          <img class="hand-palm" src="./assets/petting-hand.webp" alt="" draggable="false">
+          <img class="hand-palm" src="./assets/petting-hand.webp?v=portrait-detail-29" alt="" draggable="false">
         </div>
         <div id="moonlight" aria-hidden="true"></div>
         <button type="button" id="close-view" aria-pressed="false">凑近摸</button>
@@ -95,6 +95,7 @@
         </details>
         <details class="settings">
           <summary>互动设置</summary>
+          <button type="button" id="upgrade-photo" class="pet-add" hidden>补回高清原图</button>
           <div class="tools">
             <button id="touch-mode" class="tool" type="button" role="switch" aria-checked="true">显示手掌</button>
             <button id="sound" class="tool" type="button" role="switch" aria-label="呼吸和抚摸声音" aria-checked="false" title="开启 / 关闭呼吸和抚摸声音"><svg viewBox="0 0 24 24"><use href="#speaker"/><use class="muted" href="#muted"/><use class="waves" href="#waves"/></svg><span>声音</span></button>
@@ -107,6 +108,6 @@
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=face-touch-28"></script>
+  <script type="module" src="./app.js?v=portrait-detail-29"></script>
 </body>
 </html>

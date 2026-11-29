@@ -1,5 +1,5 @@
-import {handSurface,bendPad} from './hand-surface.js?v=soft-palm-24';
-import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=face-touch-28';
+import {handSurface,bendPad} from './hand-surface.js?v=portrait-detail-29';
+import {eyeShader,CanvasEyeTexture} from './face-expression.js?v=portrait-detail-29';
 import {DogMotion} from './motion.js?v=bernese-13';
 import {dogRig} from './motion-rig.js?v=companion-16';
 import {CoatTrail,coatColumns,coatRows} from './coat-trail.js?v=close-coat-27.1';
@@ -51,8 +51,15 @@ const palmPads=[
   [.048,.073,.14,.095],[.124,.034,.19,.105],[.228,.047,.18,.099],
   [.377,.088,.10,.088],[.075,.264,.065,.106],[.312,.283,.325,.245]
 ];
+const textureCoordinates=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+varying highp vec2 vUV;
+#else
+varying mediump vec2 vUV;
+#endif`;
 const vertexShader=`attribute vec3 aPosition;attribute vec2 aUV;attribute vec4 aCoat;
-varying mediump vec2 vUV;varying mediump float vPadLight;varying mediump vec4 vCoat;
+${textureCoordinates}
+varying mediump float vPadLight;varying mediump vec4 vCoat;
 void main(){vUV=aUV;vPadLight=aPosition.z;vCoat=aCoat;gl_Position=vec4(aPosition.xy,0.,1.);}`;
 const fragmentShader=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -69,7 +76,7 @@ uniform vec4 uEyeA;
 uniform vec4 uEyeB;
 uniform vec4 uEyeAxes;
 ${eyeShader}
-varying mediump vec2 vUV;
+${textureCoordinates}
 varying mediump float vPadLight;
 varying mediump vec4 vCoat;
 
@@ -116,10 +123,17 @@ export class DogScene{
     }catch{this.useCanvas();}
     if(!this.gl&&!this.ctx)this.useCanvas();
     this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(stage);
-    this.resize();
+    this.watchDensity=()=>{
+      this.densityQuery?.removeEventListener?.('change',this.watchDensity);
+      this.densityQuery=matchMedia(`(resolution: ${devicePixelRatio||1}dppx)`);
+      this.densityQuery.addEventListener?.('change',this.watchDensity);
+      this.resize();
+    };
+    this.watchDensity();
   }
   initGL(){
     const gl=this.gl;
+    this.textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const compile=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
     const program=gl.createProgram(),vs=compile(gl.VERTEX_SHADER,vertexShader),fs=compile(gl.FRAGMENT_SHADER,fragmentShader);
     gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
@@ -162,13 +176,20 @@ export class DogScene{
     }
     this.ctx=this.canvas.getContext('2d');
     if(!this.ctx)throw Error('Canvas unavailable');
+    this.ctx.imageSmoothingQuality='high';
     if(this.image)this.canvasEyes=new CanvasEyeTexture(this.image,this.rig.eyes);
   }
   resize(){
     const {width,height}=this.stage.getBoundingClientRect();if(!width||!height)return;
     this.width=width;this.height=height;
-    const dpr=Math.min(devicePixelRatio||1,2,2400/width);this.canvas.width=Math.round(width*dpr);this.canvas.height=Math.round(height*dpr);
+    // Use the native pixel grid on phones. Bound full-screen allocations by
+    // their area, so a small three-times screen does not get a two-times image.
+    const dpr=Math.min(devicePixelRatio||1,4096/Math.max(width,height),Math.sqrt(6000000/(width*height)));
+    const pixelsWide=Math.max(1,Math.round(width*dpr)),pixelsHigh=Math.max(1,Math.round(height*dpr));
+    if(this.canvas.width!==pixelsWide)this.canvas.width=pixelsWide;
+    if(this.canvas.height!==pixelsHigh)this.canvas.height=pixelsHigh;
     if(this.gl)this.gl.viewport(0,0,this.canvas.width,this.canvas.height);
+    else if(this.ctx)this.ctx.imageSmoothingQuality='high';
     this.layout();
   }
   layout(){
@@ -182,14 +203,22 @@ export class DogScene{
       const centerX=this.bounds.x+w*(hx*.4+nx*.6+(this.photoShape?0:.065));
       const centerY=this.bounds.y+h*(hy*.43+ny*.57);
       const portrait=this.height>this.width*.65;
-      const close=this.photoShape?clamp(.87*this.width/(w*this.photoShape.box[2]),1.62,2.42):portrait?1.84:1.65;
+      const framing=this.photoShape?clamp(.87*this.width/(w*this.photoShape.box[2]),1.62,2.42):portrait?1.84:1.65;
+      const density=Math.min(1.5,this.canvas.width/this.width);
+      const close=Math.min(framing,Math.max(1.2,this.textureWidth/(w*density)));
       const t=smooth(0,1,this.viewProgress);
       zoom=1+(close-1)*t;
       panX=clamp(this.width*.46-centerX*close,this.width*(1-close),0)*t;
       panY=clamp(this.height*.51-centerY*close,this.height*(1-close),0)*t;
       this.bounds={x:this.bounds.x*zoom+panX,y:this.bounds.y*zoom+panY,w:w*zoom,h:h*zoom};
     }
-    if(this.room)this.room.style.transform=zoom===1?'':`translate3d(${panX}px,${panY}px,0) scale(${zoom})`;
+    if(this.room){
+      // Lay out the photograph at its final size; scaling an already painted
+      // compositor layer also magnifies its first, smaller rasterization.
+      const style=this.room.style;
+      style.width=this.width*zoom+'px';style.height=this.height*zoom+'px';
+      style.left=panX+'px';style.top=panY+'px';
+    }
     if(this.searchStance){
       const {x,y,step,nudge}=this.searchStance;
       const [nx,ny]=this.rig.touch.nose;
@@ -255,6 +284,16 @@ export class DogScene{
       this.rig=photoShape.rig;this.tail={x:2,y:2};
     }else if(id){this.tail=tailRoot[id]??tailRoot.sheepdog;this.face=face[id]??face.sheepdog;this.rig=dogRig[id]??dogRig.sheepdog;}
     this.canvasEyes=!this.gl&&this.ctx?.createImageData?new CanvasEyeTexture(img,this.rig.eyes):null;
+    let textureImage=img;
+    if(this.gl&&Math.max(img.width,img.height)>this.textureLimit){
+      const factor=this.textureLimit/Math.max(img.width,img.height);
+      textureImage=document.createElement('canvas');
+      textureImage.width=Math.max(1,Math.round(img.width*factor));
+      textureImage.height=Math.max(1,Math.round(img.height*factor));
+      const ctx=textureImage.getContext('2d');ctx.imageSmoothingQuality='high';
+      ctx.drawImage(img,0,0,textureImage.width,textureImage.height);
+    }
+    this.textureWidth=textureImage.width;
     const [noseX,noseY,noseWidth,noseHeight]=this.rig.touch.nose;
     const [leftEye,rightEye]=this.rig.eyes,aspect=img.height/img.width;
     this.cheeks=[];this.eyeSpan=0;
@@ -301,7 +340,7 @@ export class DogScene{
       const gl=this.gl;
       gl.useProgram(this.program);
       gl.bindTexture(gl.TEXTURE_2D,this.texture);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,textureImage);
       const empty=[0,0,0,0,0];
       const [first=empty,second=empty]=this.rig.eyes;
       gl.uniform1f(this.uniforms.uEyeAspect,aspect);
@@ -1389,11 +1428,15 @@ export class DogScene{
       +pose.sniff+pose.paw+pose.stretch+pose.side+pose.chest+pose.back+pose.furPress+pose.coatDepth
       +Math.abs(pose.wag)+pose.tailStraight+pose.tailCurl+Math.abs(pose.cheekLean);
     if(activity<.0005&&!this.coatTrail.active){
-      const b=this.bounds,sw=this.image.width/64;
+      const b=this.bounds,sw=this.image.width/64,dw=b.w/64;
+      if(!pose.breath&&this.thickness===1){
+        ctx.drawImage(texture,b.x,b.y,b.w,b.h);return;
+      }
       for(let i=0;i<64;i++){
         const u=i/64,depth=torso(u)*(this.thickness-1)+smooth(.27,.48,u)*(1-smooth(.66,.84,u))*pose.breath;
-        ctx.drawImage(texture,i*sw,0,Math.min(sw+1,this.image.width-i*sw),this.image.height,
-          b.x+b.w*u,b.y-b.h*.47*depth,b.w/64+1,b.h*(1+depth));
+        const bleed=i<63?Math.min(1/dpr,dw*.12):0;
+        ctx.drawImage(texture,i*sw,0,sw+bleed*sw/dw,this.image.height,
+          b.x+b.w*u,b.y-b.h*.47*depth,dw+bleed,b.h*(1+depth));
       }
       return;
     }
@@ -1432,5 +1475,5 @@ export class DogScene{
     }
     ctx.restore();
   }
-  destroy(){this.drawFingers?.dispose?.();this.observer.disconnect();if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.coatBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
+  destroy(){this.drawFingers?.dispose?.();this.observer.disconnect();this.densityQuery?.removeEventListener?.('change',this.watchDensity);if(this.gl){const gl=this.gl;gl.deleteTexture(this.texture);gl.deleteProgram(this.program);for(const b of [this.positionBuffer,this.uvBuffer,this.coatBuffer,this.indexBuffer])gl.deleteBuffer(b);}}
 }
