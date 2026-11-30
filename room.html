@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#262c22">
-  <title>客厅 · 狗狗午后</title>
-  <meta name="description" content="在客厅抚摸狗狗，逗它碰球，给它添粮。">
-  <meta property="og:title" content="客厅 · 狗狗午后">
-  <meta property="og:description" content="在客厅陪狗狗玩一会儿。">
-  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/room-cover.jpg?v=living-room-1">
-  <link rel="icon" href="./assets/favicon.svg">
-  <link rel="stylesheet" href="./yard.css?v=living-room-1">
+  <title>哈娜的客厅 · 狗狗午后</title>
+  <meta name="description" content="在客厅陪哈娜，摸摸她的长毛，递个绳球或添一份粮。">
+  <meta property="og:title" content="哈娜的客厅 · 狗狗午后">
+  <meta property="og:description" content="来客厅陪哈娜玩一会儿。">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-1">
+  <link rel="icon" href="./assets/room/hana-icon.png">
+  <link rel="stylesheet" href="./yard.css?v=hana-1">
   <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
 </head>
 <body>
   <main id="yard" aria-label="客厅">
-    <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/room/room-cover-mobile.jpg?v=living-room-1"><img src="./assets/room/room-cover.jpg?v=living-room-1" alt="" fetchpriority="high"></picture>
-    <canvas id="view" tabindex="0" aria-label="家里的狗狗。轻划狗狗顺毛，拖动地板环顾，双指缩放。键盘方向键转动，玩绳球时方向键移动玩具。"></canvas>
+    <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/room/hana-cover-mobile.jpg?v=hana-1"><img src="./assets/room/hana-cover.jpg?v=hana-1" alt="" fetchpriority="high"></picture>
+    <canvas id="view" tabindex="0" aria-label="趴在地板上的哈娜。轻划顺毛，拖动地板调整视角，双指缩放。键盘方向键转动，玩绳球时方向键移动玩具。"></canvas>
     <header class="yard-header">
       <button id="journal" class="glass back" type="button" aria-label="喂食手账">手账</button>
       <h1>客厅</h1>
@@ -24,11 +24,11 @@
     </header>
     <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="load-message">正在打开客厅…</span><button id="reload" type="button" hidden>重新打开</button><a id="flat-fallback" href="./?view=pets" hidden>使用照片模式</a></div>
     <section class="tools" aria-label="与狗狗互动">
-      <div class="dog-title"><h2 id="dog-name">家里的小狗</h2><span id="hint" role="status" aria-live="polite">轻划狗狗，拖动地板环顾</span></div>
+      <div class="dog-title"><h2 id="dog-name">哈娜</h2><span id="hint" role="status" aria-live="polite">轻划顺毛 · 双指缩放</span></div>
       <div class="actions">
-        <button id="pet" type="button" disabled>摸摸它</button>
+        <button id="pet" type="button" disabled>摸摸她</button>
         <button id="meal" class="main-action" type="button" disabled>添狗粮</button>
-        <button id="play" type="button" aria-pressed="false" disabled>逗它玩</button>
+        <button id="play" type="button" aria-pressed="false" disabled>逗她玩</button>
       </div>
     </section>
   </main>
@@ -46,12 +46,12 @@
     <div class="sheet-head"><h2 id="record-heading">喂食手账</h2><button class="close" type="button" aria-label="关闭">×</button></div>
     <p class="sheet-note" id="record-date"></p>
     <dl class="numbers"><div><dt>今天已添</dt><dd id="served">—</dd></div><div><dt>今天吃下</dt><dd id="eaten">—</dd></div><div><dt>碗里还有</dt><dd id="left">—</dd></div></dl>
-    <p class="sheet-note"><a href="./?view=pets">查看我的狗狗与照护档案</a></p>
+    <p class="sheet-note"><a href="./?view=pets">查看哈娜的照护档案</a></p>
     <button id="haptic-setting" type="button" class="haptic-setting" role="switch" aria-checked="true" hidden>触摸时轻振</button>
     <p id="save-note" class="sheet-note"></p>
-    <details class="credit"><summary>场景素材</summary><p>狗狗模型来自 <a href="https://grab3d.com/models/animals/dog/">Grab3D</a>，已为客厅制作抚摸和进食动作。<a href="./assets/yard/DOG-LICENSE.md">模型说明</a> · <a href="./assets/room/LICENSE.md">客厅素材</a></p></details>
+    <details class="credit"><summary>场景素材</summary><p>哈娜的灰白长毛和尾巴取自她已有的互动肖像。<a href="./assets/room/LICENSE.md">客厅素材</a></p></details>
   </dialog>
   <noscript>请启用 JavaScript 进入客厅。</noscript>
-  <script type="module" src="./yard.js?v=living-room-1"></script>
+  <script type="module" src="./yard.js?v=hana-1"></script>
 </body>
 </html>

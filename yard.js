@@ -1,5 +1,5 @@
-import { bindHaptics } from './haptics.js?v=living-room-1';
-import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js';
+import { bindHaptics } from './haptics.js?v=hana-1';
+import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js?v=hana-1';
 
 const el = id => document.getElementById(id);
 const haptics = bindHaptics(el('haptic-setting'));
@@ -9,11 +9,11 @@ let state = ledger.state();
 let scene = null;
 let busy = false;
 let playing = false;
-const toyHint = '拖动绳球，让它用鼻尖碰一碰';
+const toyHint = '拖动绳球，让她用鼻尖碰一碰';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '轻划狗狗，拖动地板环顾';
+const gestureHint = '轻划顺毛 · 双指缩放';
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
@@ -28,12 +28,12 @@ function sync() {
   el('left').textContent = measure(state.inBowl);
   el('record-date').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date());
   el('save-note').textContent = state.persisted ? '客厅的模拟记录已保存在此浏览器。' : '本次模拟记录仅在当前页保留。';
-  el('meal').textContent = eating ? '正在吃…' : state.inBowl ? '叫它吃饭' : '添狗粮';
+  el('meal').textContent = eating ? '正在吃…' : state.inBowl ? '叫她吃饭' : '添狗粮';
   el('meal').disabled = !scene || busy || Boolean(eating) || performance.now() < pourUntil;
   el('pet').disabled = !scene || Boolean(eating);
   el('look').disabled = !scene;
   el('play').disabled = !scene || busy || Boolean(eating);
-  el('play').textContent = playing ? '收起绳球' : '逗它玩';
+  el('play').textContent = playing ? '收起绳球' : '逗她玩';
   el('play').setAttribute('aria-pressed',String(playing));
   el('serve').disabled = !scene || busy || state.inBowl > 0;
   if (!eating) scene?.setGrams(state.inBowl);
@@ -80,7 +80,7 @@ function setPlaying(value) {
   sync();
 }
 function onNudge() {
-  if (playing) tell('它用鼻尖顶了绳球',1500);
+  if (playing) tell('她用鼻尖顶了绳球',1500);
 }
 el('play').addEventListener('click', () => { if (!eating && !busy) setPlaying(!playing); });
 function pet(zone='chest', input=null) {
@@ -90,7 +90,7 @@ function pet(zone='chest', input=null) {
 }
 el('pet').addEventListener('click', () => { setPlaying(false); pet('chest'); });
 function onViewChange(close) {
-  el('look').textContent = close ? '全景' : '近看';
+  el('look').textContent = close ? '看全身' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
   el('look').setAttribute('aria-label', close ? '回到全景镜头' : '切换近景镜头');
 }
@@ -159,7 +159,7 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=living-room-1');
+  const { openYard } = await import('./yard-scene.js?v=hana-1');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;

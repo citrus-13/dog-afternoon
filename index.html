@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4efe6">
-  <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
-  <title>客厅 · 狗狗午后</title>
-  <meta property="og:title" content="客厅 · 狗狗午后">
-  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/room-cover.jpg?v=living-room-1">
+  <meta name="description" content="陪灰白古牧哈娜玩耍、吃饭，给她顺顺毛。">
+  <title>照顾哈娜 · 狗狗午后</title>
+  <meta property="og:title" content="照顾哈娜 · 狗狗午后">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-1">
   <script>
     const petEntry = new URL(location.href);
     const params = petEntry.searchParams;
-    if (!params.has('dog') && params.get('home') !== 'feeder' && params.get('view') !== 'pets' && petEntry.hash !== '#nutrition-journal') {
+    if (params.get('home') !== 'feeder' && params.get('view') !== 'pets' && petEntry.hash !== '#nutrition-journal') {
       const room = new URL('./room.html', petEntry);
       room.search = petEntry.search;
+      room.searchParams.delete('dog');
       room.hash = petEntry.hash;
       location.replace(room.href);
     }
   </script>
-  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=living-room-1">
+  <link rel="icon" href="./assets/room/hana-icon.png" type="image/png">
+  <link rel="stylesheet" href="./share.css?v=hana-only-1">
   <link rel="stylesheet" href="./nutrition.css?v=household-1">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
@@ -38,11 +39,10 @@
       <div id="ambient" class="ambient" role="group" aria-label="设备本地时间" title="跟随设备本地时间">
         <span id="ambient-phase">本地</span><time id="ambient-time">--:--</time>
       </div>
-      <a class="yard-door" href="./room.html">陪短毛狗玩 <span aria-hidden="true">↗</span></a>
-      <button type="button" id="add-pet" class="pet-add">＋ 我的宠物</button>
+      <a class="yard-door" href="./room.html">回客厅陪哈娜 <span aria-hidden="true">↗</span></a>
     </header>
-    <section id="viewer" aria-label="客厅里的狗狗">
-      <div id="stage" tabindex="0" role="group" aria-label="抚摸Rana · 古牧" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
+    <section id="viewer" aria-label="哈娜的照顾与互动">
+      <div id="stage" tabindex="0" role="group" aria-label="抚摸哈娜" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
         <img id="room" src="./assets/room/room-backdrop.jpg" alt="" draggable="false">
         <canvas id="floor-shadow" width="480" height="260" aria-hidden="true"></canvas>
         <canvas id="scene" aria-hidden="true"></canvas>
@@ -66,28 +66,9 @@
         </div>
         <div id="moonlight" aria-hidden="true"></div>
         <button type="button" id="close-view" aria-pressed="false">凑近摸</button>
-        <span id="loading">狗狗正在趴好…</span>
+        <span id="loading">哈娜正在趴好…</span>
         <button id="retry" hidden>重新加载</button>
       </div>
-      <dialog id="photo-editor" aria-labelledby="photo-title">
-        <div class="photo-title"><h2 id="photo-title">我的宠物</h2><button type="button" id="cancel-photo" aria-label="关闭">×</button></div>
-        <label class="file-label">选择宠物照片<input type="file" id="pet-file" accept="image/*"></label>
-        <p id="photo-note" role="status">选一张只有它的清晰照片。照片只留在本机。</p>
-        <button type="button" id="pet-preview" hidden aria-label="点选鼻尖，可用方向键微调">
-          <canvas id="pet-sample" width="960" height="560"></canvas><span id="nose-pin" hidden></span>
-        </button>
-        <label class="pet-name-label">名字<input id="pet-name" maxlength="20" placeholder="我的宠物" autocomplete="off"></label>
-        <button type="button" id="adopt-pet" disabled>接回家</button>
-      </dialog>
-      <dialog id="mouth-editor" aria-labelledby="mouth-title">
-        <div class="photo-title"><h2 id="mouth-title">闭嘴照</h2><button type="button" id="cancel-mouth" aria-label="取消闭嘴照">×</button></div>
-        <label class="file-label">选择它的闭嘴照片<input type="file" id="mouth-file" accept="image/*"></label>
-        <p id="mouth-note" role="status">选一张同一只宠物的正面闭嘴照，照片只留在本机。</p>
-        <button type="button" id="mouth-mark" hidden aria-label="标记照片左眼、右眼和鼻尖，方向键微调，Enter 确认"><canvas id="mouth-donor"></canvas></button>
-        <canvas id="mouth-result" width="960" height="720" hidden aria-label="当前宠物的闭嘴效果预览"></canvas>
-        <div id="mouth-review" hidden><label><input type="checkbox" id="mouth-compare"> 看原照片</label><button type="button" id="mouth-retry">重新标记</button></div>
-        <button type="button" id="save-mouth" disabled>保存闭嘴照</button>
-      </dialog>
       <div class="care-actions" role="group" aria-label="照料与玩耍">
         <button id="feed-treat" type="button">递零食</button>
         <button id="feed-meal" type="button">放饭</button>
@@ -96,7 +77,7 @@
       </div>
       <p id="care-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <div id="household-meal" hidden>
-        <button id="request-home-meal" type="button" class="tool">喂家里的狗</button>
+        <button id="request-home-meal" type="button" class="tool">给家里的哈娜放饭</button>
         <p id="household-message" role="status" aria-live="polite"></p>
       </div>
       <details id="nutrition-journal">
@@ -104,19 +85,10 @@
         <div id="nutrition-content"></div>
       </details>
       <div class="shelves">
-        <details class="companions">
-          <summary>
-            <span class="dog-portrait" id="current-dog-portrait" aria-hidden="true"><img src="./assets/portraits/sheepdog.webp" width="192" height="192" alt=""></span>
-            <strong id="companion-name">Rana · 古牧</strong><span class="switch-label">换狗狗</span>
-          </summary>
-          <div id="dog-choices" class="choices" role="group" aria-label="选择狗狗"></div>
-          <template id="dog-choice-template">
-            <button type="button" class="dog-choice" aria-pressed="false">
-              <span class="dog-portrait" aria-hidden="true"><img width="192" height="192" decoding="async" loading="lazy" alt=""></span>
-              <span class="dog-name"></span>
-            </button>
-          </template>
-        </details>
+        <div class="companion-identity">
+          <span class="dog-portrait" id="current-dog-portrait" aria-hidden="true"><img src="./assets/portraits/sheepdog.webp" width="192" height="192" alt=""></span>
+          <strong id="companion-name">哈娜</strong>
+        </div>
         <details class="journal">
           <summary>照顾记录</summary>
           <div class="care-meters">
@@ -133,18 +105,13 @@
             <button id="haptics" class="tool" type="button" role="switch" aria-label="触感反馈" aria-checked="true" title="开启 / 关闭触感反馈" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg><span>触感</span></button>
             <button id="expand" class="tool" type="button" aria-label="全屏显示" aria-pressed="false" title="全屏"><svg viewBox="0 0 24 24"><use href="#full"/></svg><span>全屏</span></button>
           </div>
-          <div id="photo-tools" class="tools" hidden>
-            <button type="button" id="mouth-photo" class="tool">闭嘴照</button>
-            <button type="button" id="upgrade-photo" class="tool" hidden>补回高清原图</button>
-          </div>
           <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
-          <p id="pet-binding" hidden>家庭面板绑定编号　<code></code></p>
         </details>
       </div>
-      <div class="hint" id="gesture"><div class="desktop-hint"><span id="desktop-help">顺顺背毛，或把手停在鼻尖旁。</span><details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span><span id="cheek-keys" hidden> · K / Shift+K 揉两边脸颊</span></details></div><span class="touch-hint"><span id="palm-help">顺顺背毛，或把手停在鼻尖旁。</span></span></div>
+      <div class="hint" id="gesture"><div class="desktop-hint"><span id="desktop-help">顺顺背毛，或把手停在鼻尖旁。</span><details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="cheek-keys" hidden> · K / Shift+K 揉两边脸颊</span></details></div><span class="touch-hint"><span id="palm-help">顺顺背毛，或把手停在鼻尖旁。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=household-1"></script>
+  <script type="module" src="./app.js?v=hana-only-1"></script>
 </body>
 </html>

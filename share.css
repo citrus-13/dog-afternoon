@@ -319,3 +319,6 @@ body.expanded { overflow: hidden; }
   .pet-header .heading { font-size: 24px; }
   .yard-door, .pet-header .pet-add { font-size: 13px; padding-inline: 6px; }
 }
+
+.companion-identity { display:flex; align-items:center; gap:8px; min-height:50px; border-top:1px solid var(--line); }
+.companion-identity strong { color:var(--ink); font-size:16px; font-weight:600; }

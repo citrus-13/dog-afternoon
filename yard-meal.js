@@ -1,7 +1,7 @@
 // A browser-only toy ledger. This namespace never reads real-pet or device data.
-export const YARD_DOG_ID = 'demo-golden-01';
+export const YARD_DOG_ID = 'sheepdog';
 export const YARD_PORTIONS = Object.freeze([10, 20, 30]);
-export const YARD_STORAGE_PREFIX = 'dog-afternoon.yard-demo.v1.';
+export const YARD_STORAGE_PREFIX = 'dog-afternoon.room.hana.v1.';
 const localDay = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day + 'T12:00:00'));
 const fail = code => { const error = new Error(code); error.code = code; throw error; };

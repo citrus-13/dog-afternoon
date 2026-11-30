@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>客厅 · 狗狗午后</title>
+  <title>哈娜的客厅 · 狗狗午后</title>
   <link rel="canonical" href="https://citrus-13.github.io/dog-afternoon/room.html">
   <script>
     const room = new URL('./room.html', location.href);
     room.search = location.search;
+    room.searchParams.delete('dog');
     room.hash = location.hash;
     location.replace(room.href);
   </script>

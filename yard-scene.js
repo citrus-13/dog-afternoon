@@ -1,34 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createYardDog } from './yard-dog.js?v=living-room-1';
+import { createRoomHana } from './room-hana.js?v=hana-1';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
 import { createYardBowl } from './yard-bowl.js?v=living-room-1';
-import { createYardEnvironment } from './yard-environment.js?v=living-room-1';
-
-// The pick surface references vertices of the visible coat, including their
-// current bone weights. This avoids skinning 112,000 triangles for each stroke.
-async function loadTouchSurface(dog) {
-  const coat=dog.object.getObjectByName('CompanionCoat');
-  if (!coat?.isSkinnedMesh) return null;
-  try {
-    const response=await fetch(new URL('./assets/yard/coat-touch.bin',import.meta.url));
-    if (!response.ok) return null;
-    const ids=new Uint32Array(await response.arrayBuffer());
-    if (ids[0]!==0x54414350 || ids[1]!==coat.geometry.attributes.position.count ||
-        (ids.length-2)%3!==0) return null;
-    const geometry=new THREE.BufferGeometry();
-    for (const key of ['position','skinIndex','skinWeight']) geometry.setAttribute(key,coat.geometry.getAttribute(key));
-    geometry.setIndex(new THREE.BufferAttribute(ids.subarray(2),1));
-    const surface=new THREE.SkinnedMesh(geometry,coat.material);
-    surface.bind(coat.skeleton,coat.bindMatrix);
-    const restBounds=coat.geometry.boundingBox;
-    surface.boundingSphere=restBounds.getBoundingSphere(new THREE.Sphere());
-    surface.boundingSphere.radius+=.35;
-    return {surface,coat};
-  } catch {
-    return null; // The full-resolution mesh is always available for touch.
-  }
-}
+import { createYardEnvironment } from './yard-environment.js?v=hana-1';
 
 export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNudge, haptics }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -45,13 +20,16 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   controls.dampingFactor = .12;
   controls.rotateSpeed = .57;
   controls.zoomSpeed = .75;
-  controls.minPolarAngle = .85;
+  // Stay within the photographed side of Hana while allowing gentle parallax.
+  controls.minAzimuthAngle = -.19;
+  controls.maxAzimuthAngle = .19;
+  controls.minPolarAngle = 1.29;
   controls.maxPolarAngle = Math.PI * .49;
-  controls.minDistance = .98;
-  controls.maxDistance = 3.15;
+  controls.minDistance = .56;
+  controls.maxDistance = 3.75;
   controls.target.set(0, .43, .045);
 
-  const resources = await Promise.allSettled([createYardEnvironment(world, renderer), createYardDog()]);
+  const resources = await Promise.allSettled([createYardEnvironment(world, renderer), createRoomHana()]);
   if (resources.some(item => item.status === 'rejected')) {
     for (const item of resources) if (item.status === 'fulfilled') item.value.dispose?.();
     renderer.dispose();
@@ -59,7 +37,6 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     throw resources.find(item => item.status === 'rejected').reason;
   }
   const [environment, dog] = resources.map(item => item.value);
-  const picker = await loadTouchSurface(dog);
   const play = createRoomPlay(dog,onNudge);
   const bowl = createYardBowl();
   bowl.setFoodHeight(dog.bowlPosition.y);
@@ -77,26 +54,51 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   let action = 'idle', actionLeft = 0, grams = 0, running = false, close = false, transitioning = false;
   let raf = 0, last = 0, time = 0, contact = null;
 
+  const width = bounds.max.x-bounds.min.x;
+  const height = bounds.max.y-bounds.min.y;
+  function composeView() {
+    const portrait=camera.aspect<1;
+    const verticalTan=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5);
+    const horizontalTan=verticalTan*camera.aspect;
+    let span=width*(portrait ? 1.10 : 1.45);
+    tweenTarget.copy(center);
+    if (close || play.active) {
+      tweenTarget.copy(face);
+      if (play.active) tweenTarget.lerp(play.getWorldPosition(),.25);
+      else tweenTarget.lerp(center,.10);
+      span=width*(close ? .52 : .67);
+    }
+    const distance=Math.max(span/(2*horizontalTan), height*(close ? .94 : 1.36)/(2*verticalTan));
+    const depthAllowance=Math.max(0,bounds.max.z-tweenTarget.z);
+    const radius=THREE.MathUtils.clamp(distance+depthAllowance,controls.minDistance,controls.maxDistance);
+    direction.set(.025,close ? .15 : .22,1).normalize();
+    tweenPosition.copy(tweenTarget).addScaledVector(direction,radius);
+  }
   function homeView() {
-    const portrait = canvas.clientWidth < canvas.clientHeight;
-    controls.target.copy(center);
-    direction.set(.86, .21, .64).normalize();
-    const distance = portrait ? 2.22 : 2.18;
-    camera.position.copy(center).addScaledVector(direction,distance);
     close=false;
     onViewChange(false);
+    composeView();
+    controls.target.copy(tweenTarget);
+    camera.position.copy(tweenPosition);
     controls.update();
   }
+  let layoutWidth=0,layoutHeight=0;
   function resize() {
-    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+    if (layoutWidth===w && layoutHeight===h) return;
+    layoutWidth=w; layoutHeight=h;
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2300000 / (w*h)));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
-    // Keep the dog, tail and raised dish inside a narrow phone frame.
-    const minHorizontal = THREE.MathUtils.degToRad(25.5);
+    // Frame the full lying silhouette, from the front paws to the tip of the tail.
+    const minHorizontal = THREE.MathUtils.degToRad(30);
     camera.fov = Math.max(36, THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(minHorizontal/2)/camera.aspect)));
     camera.updateProjectionMatrix();
+    composeView();
+    controls.target.copy(tweenTarget);
+    camera.position.copy(tweenPosition);
+    controls.update();
   }
   resize();
   homeView();
@@ -114,8 +116,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   function hitDog(event) {
     pointerRay(event);
-    if (picker) picker.surface.matrixWorld.copy(picker.coat.matrixWorld);
-    const hit = ray.intersectObject(picker?.surface || dog.object,!picker)[0];
+    const hit = ray.intersectObject(dog.object,true)[0];
     if (!hit) return null;
     if (bowl.object.visible) {
       // A closer food dish or stand blocks the hand from touching the dog behind it.
@@ -254,7 +255,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     } else {
       dog.update(dt,time,action,contact);
     }
-    const atFood = action==='eat' && dog.getMuzzlePosition().distanceTo(dog.bowlPosition) <= .075;
+    const atFood = action==='eat' && dog.getMuzzlePosition().distanceTo(dog.bowlPosition) <= .028;
     frame(dt,atFood);
     bowl.update(dt,time,grams);
     environment.update?.(dt,time);
@@ -272,7 +273,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     cancelAnimationFrame(raf);
     if (!e.persisted) {
       running=false;
-      observer.disconnect();controls.dispose();picker?.surface.geometry.dispose();play.dispose();bowl.dispose();environment.dispose();dog.dispose();renderer.dispose();
+      observer.disconnect();controls.dispose();play.dispose();bowl.dispose();environment.dispose();dog.dispose();renderer.dispose();
     }
   });
   canvas.addEventListener('webglcontextlost', e => {
@@ -284,38 +285,15 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     setGrams(value) { grams=value; if(value>0) bowl.object.visible=true; },
     setPlaying(active) {
       haptics.cancel(); endStroke(); action='idle';contact=null;
-      if (active) {
-        play.start();
-        // Keep the near-side toy, nose and shoulders together, even on a narrow phone.
-        tweenTarget.copy(center).lerp(face,.48);
-        direction.set(.50,.21,.87).normalize();
-        tweenPosition.copy(tweenTarget).addScaledVector(direction,2.18);
-        close=false; onViewChange(false);
-        transitioning=true;
-      } else {
-        play.stop();
-        tweenTarget.copy(center);
-        direction.set(.86,.21,.64).normalize();
-        tweenPosition.copy(center).addScaledVector(direction,canvas.clientWidth<canvas.clientHeight?2.22:2.18);
-        close=false; onViewChange(false);
-        transitioning=true;
-      }
+      if (active) play.start(); else play.stop();
+      close=false; onViewChange(false);
+      composeView();
+      transitioning=true;
     },
     react(kind, input=null) { action=kind; contact=input; actionLeft=1.5; },
     toggleClose() {
       close=!close;
-      if (close) {
-        const portrait = canvas.clientWidth<canvas.clientHeight;
-        tweenTarget.copy(face);
-        if (play.active) tweenTarget.lerp(play.getWorldPosition(),.38);
-        direction.set(camera.position.x < 0 ? -.38 : .38,.12,.92).normalize();
-        tweenPosition.copy(tweenTarget).addScaledVector(direction,portrait?1.24:1.10);
-      } else {
-        tweenTarget.copy(center);
-        if (play.active) tweenTarget.lerp(face,.48);
-        direction.copy(camera.position).sub(controls.target).normalize();
-        tweenPosition.copy(tweenTarget).addScaledVector(direction,canvas.clientWidth<canvas.clientHeight?2.22:2.18);
-      }
+      composeView();
       transitioning=true;
       onViewChange(close);
     }

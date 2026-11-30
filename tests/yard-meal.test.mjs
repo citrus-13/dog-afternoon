@@ -120,3 +120,16 @@ test('delayed eating cannot consume a replacement portion from another tab', asy
   assert.equal(a.state().inBowl,10);
   assert.equal((await a.eatExclusive(replacement)).inBowl,0);
 });
+
+test('Hana starts with her own virtual bowl and keeps the previous demo save intact', () => {
+  const storage=new Storage();
+  const oldKey='dog-afternoon.yard-demo.v1.event.old';
+  const oldMeal=JSON.stringify({id:'old',order:1,day:'2026-11-30',kind:'serve',grams:30});
+  storage.setItem(oldKey,oldMeal);
+  const meals=new YardMeals({storage,clock:noon});
+  assert.equal(meals.state().dogId,'sheepdog');
+  assert.equal(meals.state().inBowl,0);
+  meals.serve(10);
+  assert.equal(new YardMeals({storage,clock:noon}).state().inBowl,10);
+  assert.equal(storage.getItem(oldKey),oldMeal);
+});

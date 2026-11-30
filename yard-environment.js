@@ -3,7 +3,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const asset = name => new URL(`./assets/room/${name}?v=warm-lounge-1`, import.meta.url).href;
 const CAPTURE_HEIGHT = 1.48;
-const ROOM_YAW = -.38;
+// Hana faces the camera along +Z; keep the sofa behind her.
+const ROOM_YAW = -1.285;
 const CEILING_HEIGHT = 3.05;
 
 // A real CC0 photograph of a furnished timber lounge. The low-poly enclosure
@@ -101,7 +102,7 @@ export async function createYardEnvironment(scene, renderer) {
   }));
   // PCFSoftShadowMap ignores LightShadow.radius. Give only the floor receiver a
   // small 5×5 binomial filter (about 6 cm across) for broad indoor window light.
-  // The dog's own anchored foot-contact shading is retained by yard-dog.js.
+  // Hana's contact shadow stays beneath the resting body.
   contactMaterial.onBeforeCompile = shader => {
     const weights = [1, 4, 6, 4, 1];
     const taps = [];
