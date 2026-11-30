@@ -1,0 +1,52 @@
+#nutrition-journal { border-top: 1px solid var(--line); }
+#nutrition-journal > summary { min-height: 48px; padding: 14px 0; cursor: pointer; }
+.nutrition { padding: 0 0 18px; line-height: 1.6; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+.nutrition h3, .nutrition h4, .nutrition p { margin: 0; }
+.nutrition h3 { font-size: 17px; }
+.nutrition h4 { font-size: 15px; }
+.nutrition-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
+.nutrition-badge { border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; color: var(--muted); font-size: 12px; }
+.nutrition .nutrition-note { color: var(--muted); font-size: 12px; margin: 8px 0; }
+.nutrition .nutrition-status { color: var(--accent); margin: 10px 0; }
+.nutrition .nutrition-status:empty { display: none; }
+.nutrition .nutrition-status[data-error=true] { color: var(--ink); border-left: 3px solid var(--accent); padding-left: 10px; }
+.nutrition-today { margin: 18px 0; }
+.nutrition-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.nutrition-card { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.nutrition-card > span { font-size: 12px; color: var(--muted); }
+.nutrition-card strong { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.nutrition-card small { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.nutrition details { border-top: 1px solid var(--line); margin-top: 14px; }
+.nutrition details > summary { min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 600; }
+.nutrition-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 12px 0; }
+.nutrition label { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; color: var(--muted); }
+.nutrition input, .nutrition select { width: 100%; min-width: 0; height: 46px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 8px; font: inherit; font-size: 16px; }
+.nutrition button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--panel); font: inherit; cursor: pointer; }
+.nutrition button[type=submit] { background: var(--active); font-weight: 600; }
+.nutrition :is(button,input,select,summary,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.nutrition-log-form { margin-top: 20px; }
+.nutrition fieldset { min-width: 0; padding: 14px 0 0; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.nutrition legend { padding: 0 8px 0 0; font-weight: 600; }
+.nutrition-entry-fields { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; align-items: end; }
+.nutrition-entry-fields button { grid-column: 1 / -1; }
+.nutrition-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 24px; }
+.nutrition-history { list-style: none; padding: 0; margin: 0 0 10px; }
+.nutrition-history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nutrition-history li > span { min-width: 0; }
+.nutrition-history time { display: block; font-size: 11px; color: var(--muted); }
+.nutrition-history button { flex: 0 0 auto; font-size: 12px; }
+.nutrition-history .nutrition-empty { color: var(--muted); font-size: 12px; padding: 16px 0; }
+.nutrition-guidance p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+.nutrition a { color: var(--accent); text-underline-offset: 3px; }
+.nutrition [hidden] { display: none !important; }
+@media (min-width: 640px) {
+  .nutrition-cards { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .nutrition-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .nutrition-entry-fields { grid-template-columns: 1.3fr 1fr auto; }
+  .nutrition-entry-fields button { grid-column: auto; }
+}
+@media (max-width: 350px) {
+  .nutrition-cards,.nutrition-fields { grid-template-columns: 1fr; }
+}
+.nutrition .nutrition-profile-empty { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--panel); }
+.nutrition .nutrition-profile-empty > summary { color: var(--accent); }

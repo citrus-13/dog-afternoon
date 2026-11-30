@@ -1,0 +1,9 @@
+{
+  "domain": "dog_afternoon_c1",
+  "name": "Dog Afternoon C1 telemetry qualifier",
+  "version": "0.1.0",
+  "documentation": "https://github.com/citrus-13/dog-afternoon/blob/main/home-assistant/aqara-c1.md",
+  "dependencies": ["mqtt"],
+  "codeowners": [],
+  "iot_class": "local_push"
+}

@@ -1,7 +1,9 @@
 import {DogScene} from './scene.js?v=gentle-touch-33';
 import {bindPhotoPets,photoSkeleton} from './photo-pet.js?v=meal-expression-31';
 import {DogSound} from './sound.js?v=face-touch-28';
-import {bindCare} from './care-ui.js?v=meal-expression-31';
+import {bindCare} from './care-ui.js?v=household-1';
+import {bindNutrition} from './nutrition-ui.js?v=household-1';
+import {bindHouseholdMeals} from './household-meals.js?v=household-1';
 import {bindHaptics} from './haptics.js?v=face-touch-28';
 
 const $=s=>document.querySelector(s);
@@ -16,18 +18,18 @@ const heldKeys=new Map();
 let scene,wanted='sheepdog',ticket=0,pointerId=null,key=null,loop=null,ambientTimer=null,active=true,expandedFallback=false;
 try{scene=new DogScene($('#scene'),stage,$('#hand'));}catch(error){$('#loading').textContent='画面暂时无法启动';$('#retry').hidden=false;console.error(error);}
 const announce=text=>{notice.textContent=text;};
-const care=scene?bindCare({scene,feedback:(beat,input)=>{haptics.play(beat,input);sound.playBeat(beat);},isSelecting:()=>stage.hasAttribute('aria-busy')}):null;
-// Embedded household dashboards can send a one-way sound cue. Ordinary
-// visitors and game actions have no route to the household or the feeder.
-if(window.parent!==window&&new URLSearchParams(location.search).get('home')==='feeder'&&document.referrer){
-  const dashboardOrigin=new URL(document.referrer).origin;
-  window.addEventListener('message',event=>{
-    if(event.source===window.parent&&event.origin===dashboardOrigin&&
-       event.data?.type==='dog-afternoon:bowl-sound'&&!document.hidden&&!care?.playing){
-      scene?.hearBowl();
-    }
-  });
+const nutrition=bindNutrition({host:$('#nutrition-content')});
+function openLinkedJournal(){
+  if(location.hash==='#nutrition-journal')$('#nutrition-journal').open=true;
 }
+openLinkedJournal();
+window.addEventListener('hashchange',openLinkedJournal);
+const household=bindHouseholdMeals({
+  panel:$('#household-meal'),button:$('#request-home-meal'),status:$('#household-message'),
+  onBowl:()=>{if(!document.hidden&&!care?.playing)scene?.hearBowl();}
+});
+const care=scene?bindCare({scene,feedback:(beat,input)=>{haptics.play(beat,input);sound.playBeat(beat);},
+  isSelecting:()=>stage.hasAttribute('aria-busy'),onMealTaken:id=>household.request(id)}):null;
 function localDaypart(hour){return hour<6||hour>=20?'night':hour<8?'dawn':hour<17?'day':'dusk';}
 function updateAmbient(){
   const now=new Date(),hour=now.getHours(),phase=localDaypart(hour);
@@ -92,10 +94,23 @@ function registerPhoto(pet){
   photoPets.set(pet.id,{url,pet,shape:null,patchLoad:null});
   if(previous){images.delete(pet.id);URL.revokeObjectURL(previous.url);}
 }
+function showIdentity(id){
+  stage.dataset.selected=id;
+  $('#companion-name').textContent=names[id];
+  nutrition.selectDog(id,names[id]);
+  household.selectDog(id);
+  const portrait=buttons.get(id).querySelector('img').cloneNode(false);
+  portrait.loading='eager';
+  $('#current-dog-portrait').replaceChildren(portrait);
+  const binding=$('#pet-binding');
+  binding.hidden=!photoPets.has(id);binding.querySelector('code').textContent=id;
+  for(const [dog,button] of buttons)button.setAttribute('aria-pressed',String(dog===id));
+}
 async function choose(id,refresh=false){
-  if(!scene||!Object.hasOwn(names,id))return;
+  if(!Object.hasOwn(names,id))return;
+  if(!scene){wanted=id;showIdentity(id);return;}
   if(!refresh&&scene.ready&&stage.dataset.selected===id&&wanted===id&&!stage.dataset.loadError)return;
-  care?.stopPlay();clearInput();delete stage.dataset.loadError;
+  care?.stopPlay();household.selectDog(null);clearInput();delete stage.dataset.loadError;
   wanted=id;const current=++ticket;stage.setAttribute('aria-busy','true');$('#retry').hidden=true;
   try{
     const photo=photoPets.get(id);
@@ -110,11 +125,8 @@ async function choose(id,refresh=false){
     images.set(id,img);
     care?.flushPet();
     if(photo&&!photo.shape)photo.shape=photoSkeleton(photo.pet,img);
-    scene.setImage(img,id,photo?.shape,mouthPatch);care?.selectDog(id);stage.dataset.ready='true';stage.dataset.selected=id;stage.setAttribute('aria-label',`抚摸${names[id]}`);
-    $('#companion-name').textContent=names[id];
-    const portrait=buttons.get(id).querySelector('img').cloneNode(false);
-    portrait.loading='eager';
-    $('#current-dog-portrait').replaceChildren(portrait);
+    scene.setImage(img,id,photo?.shape,mouthPatch);care?.selectDog(id);stage.dataset.ready='true';stage.setAttribute('aria-label',`抚摸${names[id]}`);
+    showIdentity(id);
     const isPhoto=photoPets.has(id);
     $('#upgrade-photo').hidden=!isPhoto||Boolean(photo.pet.detailVersion);
     $('#photo-tools').hidden=!isPhoto;
@@ -122,7 +134,6 @@ async function choose(id,refresh=false){
     $('#cheek-keys').hidden=!scene.cheeks.length;
     showTouchMode();
     stage.setAttribute('aria-keyshortcuts',(isPhoto?'Space Enter H J N C':'Space Enter H E Shift+E J N P Shift+P C S T Shift+T')+(scene.cheeks.length?' K Shift+K':''));
-    for(const [dog,button] of buttons)button.setAttribute('aria-pressed',String(dog===id));
     try{localStorage.setItem('pet-the-dog.selected',id);}catch{}
     const url=new URL(location.href);
     if(url.searchParams.get('dog')!==id){
@@ -281,4 +292,7 @@ if(scene){
     libraryReady.then(()=>{if(ticket===0)choose(photoPets.has(saved)?saved:'sheepdog');});
   }else choose(Object.hasOwn(names,requested)?requested:Object.hasOwn(names,saved)?saved:'sheepdog');
   loop=requestAnimationFrame(frame);
+}else{
+  const requested=new URLSearchParams(location.search).get('dog');
+  choose(Object.hasOwn(names,requested)?requested:'sheepdog');
 }

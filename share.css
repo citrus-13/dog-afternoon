@@ -276,6 +276,10 @@ body.expanded { overflow: hidden; }
   background:rgb(255 248 219 / 13%); box-shadow:0 1px 3px #4334276b;
 }
 .feeder-setup { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-size:14px; }
+#household-meal { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:12px; }
+#household-meal .tool { flex:0 0 auto; color:var(--accent); }
+#household-message { color:var(--muted); margin:0; font-size:13px; }
+#pet-binding { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
 
 #bowl-rest {
   --dish-width:clamp(44px,8.6vw,77px);

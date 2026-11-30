@@ -1,0 +1,31 @@
+request_meal:
+  name: Request one configured meal
+  description: Reserves the server-configured portion before a single fixed feeder command. Never retries.
+  fields:
+    dog_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+reconcile:
+  name: Reconcile an uncertain meal (administrator)
+  description: After checking the physical feeder and its history, unlock this exact request without dispensing. Reserved grams and request history are retained. Requires fresh telemetry.
+  fields:
+    dog_id:
+      required: true
+      selector:
+        text:
+    request_id:
+      required: true
+      selector:
+        text:
+    note:
+      required: true
+      selector:
+        text:
+accept_configuration:
+  name: Accept changed limits (administrator)
+  description: Acknowledge current YAML limits after restart. Keeps daily charges and request history; rejects identity changes or unresolved meals. Does not actuate.

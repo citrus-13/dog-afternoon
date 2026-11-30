@@ -6,7 +6,7 @@ import {bindCupGame} from './cup-game.js?v=close-coat-27';
 const saveHint='本机自动存档';
 const saveUnavailable='当前浏览器暂时无法存档。';
 
-export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
+export function bindCare({scene,isSelecting=()=>false,feedback=()=>{},onMealTaken=()=>{}}){
   const model=new DogCare();
   const status=document.querySelector('#care-status');
   const saveStatus=document.querySelector('#save-status');
@@ -34,6 +34,7 @@ export function bindCare({scene,isSelecting=()=>false,feedback=()=>{}}){
     if(model.feed(dog,action.kind)){
       render();showStatus(action.kind==='meal'?'吃到了，慢慢吃。':'吃到了');
       feedback('bite',input);
+      if(action.kind==='meal')onMealTaken(dog);
     }else{
       scene.cancelFood();render();showStatus('它已经吃饱了。');
     }

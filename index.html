@@ -7,7 +7,8 @@
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
   <title>狗狗午后</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=dog-picker-32">
+  <link rel="stylesheet" href="./share.css?v=household-1">
+  <link rel="stylesheet" href="./nutrition.css?v=household-1">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
@@ -81,6 +82,14 @@
         <button id="find-ball" type="button">藏球</button>
       </div>
       <p id="care-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div id="household-meal" hidden>
+        <button id="request-home-meal" type="button" class="tool">喂家里的狗</button>
+        <p id="household-message" role="status" aria-live="polite"></p>
+      </div>
+      <details id="nutrition-journal">
+        <summary>饮食手账</summary>
+        <div id="nutrition-content"></div>
+      </details>
       <div class="shelves">
         <details class="companions">
           <summary>
@@ -116,12 +125,13 @@
             <button type="button" id="upgrade-photo" class="tool" hidden>补回高清原图</button>
           </div>
           <a class="feeder-setup" href="https://github.com/citrus-13/dog-afternoon/tree/main/home-assistant" target="_blank" rel="noopener noreferrer">接入家里的喂食器</a>
+          <p id="pet-binding" hidden>家庭面板绑定编号　<code></code></p>
         </details>
       </div>
       <div class="hint" id="gesture"><div class="desktop-hint"><span id="desktop-help">顺顺背毛，或把手停在鼻尖旁。</span><details class="keyboard-hint"><summary>键盘操作</summary><span id="breed-keys">H 额头 · E 耳朵 · J 下巴 · N 鼻尖 · P 前爪 · Shift+E / Shift+P 换另一侧 · C 胸口 · S 身侧 · 空格/Enter 顺背 · T 舒尾 · Shift+T 蜷尾</span><span id="photo-keys" hidden>H 额头 · J 下巴 · N 鼻尖 · C 胸口 · 空格/Enter 顺毛</span><span id="cheek-keys" hidden> · K / Shift+K 揉两边脸颊</span></details></div><span class="touch-hint"><span id="palm-help">顺顺背毛，或把手停在鼻尖旁。</span></span></div>
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=gentle-touch-33"></script>
+  <script type="module" src="./app.js?v=household-1"></script>
 </body>
 </html>

@@ -1,0 +1,73 @@
+# Reference interface, NOT a qualified plug-and-play Aqara C1 integration.
+# Read ../mqtt-reference.md before installing. Does not publish on startup.
+mqtt:
+  button:
+    - name: "Sheepdog fixed feeder portion"
+      unique_id: dog_afternoon_sheepdog_fixed_portion
+      default_entity_id: button.dog_afternoon_sheepdog_fixed_portion
+      command_topic: zigbee2mqtt/sheepdog_feeder/set
+      payload_press: '{"feed":"START"}'
+      qos: 0
+      retain: false
+      availability_mode: all
+      availability:
+        - topic: zigbee2mqtt/bridge/state
+          value_template: "{{ value_json.state }}"
+        - topic: zigbee2mqtt/sheepdog_feeder/availability
+          value_template: "{{ value_json.state }}"
+  sensor:
+    - name: "Sheepdog reported daily grams"
+      unique_id: dog_afternoon_sheepdog_daily_grams
+      default_entity_id: sensor.dog_afternoon_sheepdog_daily_grams
+      state_topic: household/sheepdog_feeder/qualified_report
+      value_template: "{{ value_json.daily_grams if value_json.get('report_kind') == 'device_report' else 'unknown' }}"
+      unit_of_measurement: g
+      expire_after: 28800
+      force_update: true
+      json_attributes_topic: household/sheepdog_feeder/qualified_report
+      json_attributes_template: >-
+        {{ {'reported_at': value_json.get('reported_at'),
+            'local_date': value_json.get('local_date'),
+            'measurement_basis': value_json.get('measurement_basis', 'unknown')} | tojson }}
+    - name: "Sheepdog last reported dispense"
+      unique_id: dog_afternoon_sheepdog_last_dispensed
+      default_entity_id: sensor.dog_afternoon_sheepdog_last_dispensed
+      state_topic: household/sheepdog_feeder/qualified_report
+      value_template: "{{ value_json.last_dispensed if value_json.get('report_kind') == 'device_report' else 'unknown' }}"
+      device_class: timestamp
+      json_attributes_topic: household/sheepdog_feeder/qualified_report
+      json_attributes_template: >-
+        {{ {'timestamp_basis': value_json.get('timestamp_basis', 'report_received')} | tojson }}
+      expire_after: 28800
+  binary_sensor:
+    - name: "Sheepdog qualified feeder online"
+      unique_id: dog_afternoon_sheepdog_online
+      default_entity_id: binary_sensor.dog_afternoon_sheepdog_online
+      state_topic: household/sheepdog_feeder/qualified_report
+      value_template: >-
+        {{ 'ON' if value_json.get('report_kind') == 'device_report'
+            and value_json.feeder_online == true
+            and value_json.configuration_verified == true
+            and value_json.error == false
+            and value_json.serving_size == 2
+            and value_json.portion_weight == 10 else 'OFF' }}
+      expire_after: 28800
+      availability_mode: all
+      availability:
+        - topic: zigbee2mqtt/bridge/state
+          value_template: "{{ value_json.state }}"
+        - topic: zigbee2mqtt/sheepdog_feeder/availability
+          value_template: "{{ value_json.state }}"
+
+dog_afternoon:
+  dogs:
+    - dog_id: sheepdog
+      feeder_button: button.dog_afternoon_sheepdog_fixed_portion
+      last_dispensed: sensor.dog_afternoon_sheepdog_last_dispensed
+      daily_grams: sensor.dog_afternoon_sheepdog_daily_grams
+      online: binary_sensor.dog_afternoon_sheepdog_online
+      portion_grams: 20
+      daily_limit_grams: 100
+      cooldown_seconds: 3600
+      max_report_age_seconds: 28800
+      report_timeout_seconds: 120
