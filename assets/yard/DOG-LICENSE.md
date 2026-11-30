@@ -1,30 +1,37 @@
-# Golden Retriever model
+# Standing companion dog — Grab3D (CC0)
 
-**Golden Retriever** by **vinish.dev**, licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**.
+The current `dog-companion.glb` derives from **Dog** by **Grab3D**, under the **CC0 1.0 Universal Public Domain Dedication**.
 
-- Author's official model and license page: https://vinish.dev/free-3d-models/dogs
-- Original file linked by that page: https://vinish-models.pages.dev/dogs/golden-retriever.glb
-- License deed: https://creativecommons.org/licenses/by/4.0/
-- Full legal terms: https://creativecommons.org/licenses/by/4.0/legalcode
-- Download and official page verified on 2026-11-30.
+- Official model and download page: https://grab3d.com/models/animals/dog/
+- Original full-resolution GLB: https://grab3d.com/dl/dog/dog.glb
+- Source license: https://grab3d.com/dl/dog/LICENSE.txt
+- Source manifest: https://grab3d.com/dl/dog/manifest.json
+- CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+- Source page, license, manifest and actual GLB checked 2026-11-30.
 
-The official model page expressly permits personal and commercial use, modification and sharing with attribution. The downloaded glTF `asset.copyright` also credits vinish.dev under CC BY 4.0; `asset.extras` includes the author, license URL, source and credit.
+## Provenance
 
-## Distributed asset
+Grab3D's license and manifest expressly disclose that the base mesh and textures were generated with Meshy and then cleaned up, scaled, textured and checked in Blender. This is an **AI-assisted generic mixed-breed dog asset**, not a photographic scan, a reconstruction of the user's pet, a specific documented dog or a breed-accurate model. Its naturalistic coat texture should not be described as measured photographic evidence.
 
-`dog-golden-retriever.glb` is derived from the original GLB, renamed for this project, with compact `_FUR` vertex coordinates added to identify 2,066 existing mane/tail fur ribbons. Original geometry positions, skin weights, textures and clips are preserved. It includes the skeleton, six source animation clips, textures and materials. No decoder or remote asset service is required at runtime.
+The source CC0 dedication covers the model and textures and permits modification and redistribution. Attribution is not required by CC0, but the application retains this source credit:
 
-- Bytes: 4,887,072 (4.66 MiB)
-- SHA-256: `d0ba138808a655cc13d290255281716814f29b990b765b53da447a98a710cdad`
-- Source animations: Idle, Walk, Trot, Run, Sit, Bark.
-- Coordinate system: +Y up, nose toward +Z.
+> Dog by Grab3D — CC0. AI-assisted source; mesh optimization and interaction rig modified for this project.
 
-## Project changes and attribution
+Neither Grab3D nor Creative Commons endorses this project.
 
-`yard-dog.js` scales the displayed dog to approximately 0.82 m tall. It filters Idle to the neck/head/ears/tail/jaw so the paws remain grounded, adds breathing and petting responses, and adds a neck/head/jaw eating pose for a raised bowl. The runtime material adds fine tapered strand cutouts to identified fur ribbons, applies the same cutouts in shadow rendering, and reduces the original coarse color/normal texture contrast. The GLB adds the corresponding `_FUR` attribute; original downloaded data is preserved in project evidence.
+## Distributed asset and changes
 
-Display this attribution in the app's credits with linked source and license:
+- Source: 15,998,932 bytes, 329,190 triangles, 4K base-color/normal/metallic-roughness textures, static mesh.
+- Source SHA-256: `d3b6e308c4fb5272c07111b5c63a72ea2c74aa4ab88edcc6fb7be07eba42d82b`.
+- Distributed mesh: 111,924 triangles, 69,263 vertices. glTF-Transform simplification with ratio 0.34 and error limit 0.001 preserves the silhouette and UVs.
+- Distributed textures: original 4K base color, normal resized to 2K, metallic-roughness resized to 1K. Embedded JPEGs, no external decoder or asset host needed at runtime.
+- Distributed SHA-256: `1b1f0603c026c798cb777666ab76b352ae50d88372a3c82c365801c27420fea7`.
+- Geometry is +Y up, broadly +Z forward; the neck and head are offset toward +X in this asymmetric standing pose. Nose-front centroid measured from 976 dark texture samples: source coordinates `(0.1403523, 0.6193317, 0.4654194)`.
 
-> Golden Retriever by vinish.dev — CC BY 4.0. Modified fur rendering and animations.
+`yard-dog.js` scales the model to 0.82 m and places the lowest paw vertices at local Y=0. It constructs a four-bone skin at runtime for a restrained neck bow, rib-cage breathing and tail motion. Neck weighting keeps the entire muzzle rigid; the neck transition distributes the bend. Feeding uses a 31.5-degree bow to a raised food surface derived from the transformed nose marker, not a generic bowl coordinate. No source animation or original skeletal rig is claimed.
 
-The model is a generic reusable dog asset, not a reconstruction of the user's pet. Neither the author nor Creative Commons endorses this project. All rights not covered by the license remain with their respective holders; the CC license supplies the model without warranties.
+Responses distinguish head strokes, ear scratches, chest scratches and back strokes. Idle includes occasional glances with rest periods. All paw vertices below source Y=0.20 m have zero animation weight; a geometry check measured zero paw displacement during the full feeding pose. These are authored virtual responses, not a simulation of animal physiology.
+
+## Retained prior asset
+
+The repository also retains `dog-golden-retriever.glb` from the previous release, which is not loaded by the current `yard-dog.js`. That asset is **Golden Retriever** by **vinish.dev**, **CC BY 4.0** (https://vinish.dev/free-3d-models/dogs, https://creativecommons.org/licenses/by/4.0/). It was modified with `_FUR` ribbon coordinates and runtime strand rendering in the prior release. Its distributed SHA-256 is `d0ba138808a655cc13d290255281716814f29b990b765b53da447a98a710cdad`. This attribution is retained while that file remains distributed.

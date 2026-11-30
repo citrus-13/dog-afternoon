@@ -1,180 +1,144 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// The original mane is made of opaque curved ribbons. _FUR identifies only those
-// ribbons; the closed body remains opaque. Each ribbon becomes tapered strands,
-// with MSAA coverage rather than costly transparent layers/sorting.
-function refineFur(material, softenTexture = false) {
-  material.alphaTest = .45;
-  material.alphaToCoverage = true;
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 _fur;\nvarying vec3 vYardFur;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvYardFur = _fur;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vYardFur;')
-      .replace('#include <alphatest_fragment>', `
-        if (vYardFur.z > .5) {
-          float along = clamp(vYardFur.y, 0., 1.);
-          float across = vYardFur.x * 9. + .12 * sin(along * 7.);
-          float strand = floor(across);
-          float tip = .70 + .29 * fract(sin(strand * 13.17 + 2.6) * 43758.54);
-          float width = mix(.44, .035, smoothstep(.12, tip, along));
-          float edge = abs(fract(across) - .5);
-          float aa = max(fwidth(across) * .65, .015);
-          float coverage = 1. - smoothstep(width - aa, width + aa, edge);
-          coverage *= 1. - smoothstep(tip - .08, tip, along);
-          coverage *= smoothstep(0., .07, vYardFur.x) * (1. - smoothstep(.93, 1., vYardFur.x));
-          diffuseColor.a *= mix(1., coverage, smoothstep(0., .16, along));
-        }
-        #include <alphatest_fragment>
-      `);
-    if (softenTexture) {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-        #ifdef USE_MAP
-          vec4 sampledDiffuseColor = texture2D(map, vMapUv);
-          // Layer short fine coat detail over the subdued broad undercoat.
-          vec3 shortHair = texture2D(map, fract(vMapUv * vec2(6.2, 3.7))).rgb;
-          vec3 coat = mix(vec3(.71), sampledDiffuseColor.rgb, .25) * mix(vec3(1.), shortHair, .32);
-          diffuseColor *= vec4(coat, sampledDiffuseColor.a);
-        #endif
-      `);
-    }
-  };
-  material.customProgramCacheKey = () => `yard-fur-strands-v1-${softenTexture}`;
+const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+// Local occlusion where the four stationary pads meet the photographed ground.
+function makeGroundShade() {
+  const size = 256, span = 1.24;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  function shade(x, z, width, length, opacity) {
+    context.save();
+    context.translate(size * (.5 + x / span), size * (.5 + z / span));
+    context.scale(width * size / span, length * size / span);
+    const falloff = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+    falloff.addColorStop(0, `rgba(20,18,12,${opacity})`);
+    falloff.addColorStop(.45, `rgba(20,18,12,${opacity * .67})`);
+    falloff.addColorStop(1, 'rgba(20,18,12,0)');
+    context.fillStyle = falloff;
+    context.fillRect(-1, -1, 2, 2);
+    context.restore();
+  }
+  shade(.02, -.07, .19, .45, .16);
+  for (const [x, z] of [[.045,.237],[.223,.187],[.013,-.370],[-.210,-.301]]) {
+    shade(x, z, .068, .083, .66);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const shadeMesh = new THREE.Mesh(new THREE.PlaneGeometry(span, span),
+    new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, toneMapped:false }));
+  shadeMesh.rotation.x = -Math.PI / 2;
+  shadeMesh.position.y = .002;
+  shadeMesh.renderOrder = 1;
+  return shadeMesh;
 }
 
-// The source skeleton is Y-up, +Z forward. No network dependency beyond our GLB.
+// Grab3D's CC0 standing mixed dog; source is AI-assisted, not a scan of a pet.
+// A narrow hand-weighted neck rig keeps the skull rigid and all paws anchored.
 export async function createYardDog() {
-  const gltf = await new GLTFLoader().loadAsync(new URL('./assets/yard/dog-golden-retriever.glb', import.meta.url).href);
-  const object = new THREE.Group();
-  object.name = 'YardGoldenRetriever';
-  const model = gltf.scene;
-  object.add(model);
-  const bones = {};
-  const rest = new Map();
-  model.traverse(node => {
-    if (node.isBone) {
-      bones[node.name] = node;
-      rest.set(node, { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
-    }
-    if (node.isMesh) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-      // Animated fur extends outside the bind-pose sphere.
-      node.frustumCulled = false;
-      if (node.material?.name === 'Fur' && node.geometry.hasAttribute('_fur')) {
-        node.material.normalScale.set(.10, .10);
-        node.material.roughness = .91;
-        refineFur(node.material, true);
-        node.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-        refineFur(node.customDepthMaterial);
-        node.customDepthMaterial.alphaToCoverage = false;
-      }
-    }
-  });
-  model.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(model, true);
+  const gltf = await new GLTFLoader().loadAsync(new URL('./assets/yard/dog-companion.glb', import.meta.url).href);
+  let original;
+  gltf.scene.traverse(node => { if (node.isMesh) original = node; });
+  if (!original) throw new Error('Companion dog geometry is missing');
+  const geometry = original.geometry;
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
   const scale = .82 / (bounds.max.y - bounds.min.y);
-  model.scale.setScalar(scale);
-  model.position.y = -bounds.min.y * scale;
-  object.updateMatrixWorld(true);
-
-  // Keep only the source's upper-body motion: its stock root/leg bob is unsuitable
-  // for the small stationary interaction area. All four paws remain in bind pose.
-  const idleSource = gltf.animations.find(clip => clip.name === 'Idle');
-  const idleClip = new THREE.AnimationClip('GroundedIdle', idleSource.duration,
-    idleSource.tracks.filter(track => /^(Neck[12]|Head|Jaw|Tail[1-5]|Ear_[LR])\./.test(track.name)).map(track => track.clone()));
-  const mixer = new THREE.AnimationMixer(model);
-  mixer.clipAction(idleClip).play();
-  let petWeight = 0, eatWeight = 0;
-  const xAxis = new THREE.Vector3(1, 0, 0);
-  const zAxis = new THREE.Vector3(0, 0, 1);
-  const rotate = new THREE.Quaternion();
-  const target = new THREE.Quaternion();
-
-  // The nose mesh has its own material. Derive its location from the downloaded
-  // geometry rather than guessing a generic dog mouth coordinate.
-  const nose = new THREE.Vector3();
-  let noseMesh;
-  model.traverse(node => { if (node.isMesh && node.material?.name === 'Nose') noseMesh = node; });
-  if (!noseMesh || !bones.Head) throw new Error('Golden retriever is missing its expected head rig');
-  const noseBounds = new THREE.Box3().setFromObject(noseMesh, true);
-  noseBounds.getCenter(nose);
-  bones.Head.worldToLocal(nose);
-  const muzzleMarker = new THREE.Object3D();
-  muzzleMarker.name = 'MuzzleContact';
-  muzzleMarker.position.copy(nose);
-  bones.Head.add(muzzleMarker);
-
-  function restore() {
-    for (const [bone, pose] of rest) {
-      bone.position.copy(pose.p); bone.quaternion.copy(pose.q); bone.scale.copy(pose.s);
-    }
+  const floor = bounds.min.y;
+  geometry.translate(0, -floor, 0); geometry.scale(scale, scale, scale);
+  const point = (x, y, z) => new THREE.Vector3(x * scale, (y - floor) * scale, z * scale);
+  const object = new THREE.Group(); object.name = 'YardCompanionDog';
+  const root = new THREE.Bone(); root.name = 'GroundedRoot';
+  const neck = new THREE.Bone(); neck.name = 'Neck'; neck.position.copy(point(.135, .47, .12));
+  const chest = new THREE.Bone(); chest.name = 'Breath'; chest.position.copy(point(0, .40, -.05));
+  const tail = new THREE.Bone(); tail.name = 'Tail'; tail.position.copy(point(-.13, .43, -.32));
+  root.add(neck, chest, tail);
+  const positions = geometry.attributes.position;
+  const indices = new Uint16Array(positions.count * 4), weights = new Float32Array(positions.count * 4);
+  for (let i = 0; i < positions.count; i++) {
+    const y = positions.getY(i) / scale + floor, z = positions.getZ(i) / scale;
+    // Entire head is rigid above .60m; deformation is restricted to the neck.
+    const head = Math.max(smooth(.32, .60, y) * smooth(-.08, .23, z), smooth(.49, .55, y) * smooth(.28, .36, z));
+    const wag = smooth(.35, .43, -z) * smooth(.22, .31, y) * (1 - head);
+    const breath = smooth(.28, .40, y) * (1 - smooth(.50, .58, y)) *
+      smooth(-.34, -.22, z) * (1 - smooth(.05, .16, z)) * (1 - head - wag);
+    indices.set([0, 1, 2, 3], i * 4);
+    weights.set([1 - head - breath - wag, head, breath, wag], i * 4);
   }
-  function bend(name, angle, weight) {
-    const bone = bones[name];
-    target.copy(rest.get(bone).q).multiply(rotate.setFromAxisAngle(xAxis, angle));
-    bone.quaternion.slerp(target, weight);
-  }
-  function eatingPose(weight, chew = 0) {
-    bend('Neck1', 1.60, weight);
-    bend('Neck2', .10, weight);
-    bend('Head', -.25 + chew * .012, weight);
-    bend('Jaw', .04 + chew * .04, weight);
-  }
-  restore(); eatingPose(1);
-  object.updateMatrixWorld(true);
-  const bowlPosition = muzzleMarker.getWorldPosition(new THREE.Vector3());
-  // This is the FOOD SURFACE, not a ground origin. A raised holder lets the dog
-  // reach its meal with a plausible neck bend, without folding or moving paws.
-  bowlPosition.y -= .025;
-  restore(); object.updateMatrixWorld(true);
-
-  function update(dt, elapsed, action = 'idle') {
-    const seconds = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), .08);
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  const material = original.material;
+  material.metalness = 0;
+  material.roughness = .92;
+  material.normalScale.set(.65, .65);
+  for (const texture of [material.map, material.normalMap, material.roughnessMap]) if (texture) texture.anisotropy = 4;
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.name = 'CompanionCoat'; mesh.add(root); object.add(mesh);
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  const skeleton = new THREE.Skeleton([root, neck, chest, tail]);
+  object.updateMatrixWorld(true); mesh.bind(skeleton);
+  const muzzle = new THREE.Object3D(); muzzle.name = 'MuzzleContact';
+  muzzle.position.copy(point(.1403523, .6193317, .4654194)).sub(neck.position); neck.add(muzzle);
+  const face = new THREE.Object3D(); face.position.copy(point(.140, .680, .350)).sub(neck.position); neck.add(face);
+  const dip = .55; // 31.5 degrees: moderate bow, with a raised food surface.
+  neck.rotation.x = dip; object.updateMatrixWorld(true);
+  const bowlPosition = muzzle.getWorldPosition(new THREE.Vector3()); bowlPosition.y -= .025;
+  neck.rotation.set(0, 0, 0);
+  const response = { pet: 0, ear: 0, chest: 0, back: 0, eat: 0 };
+  let touchSide = 1, leanSide = 1, previousAction = 'idle', wagAge = 0, mealAge = 0;
+  function update(dt, elapsed, action = 'idle', contact = null) {
+    const seconds = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, .08);
     const time = Number.isFinite(elapsed) ? elapsed : 0;
-    const blend = 1 - Math.exp(-seconds * 5.5);
-    petWeight += ((action === 'pet' ? 1 : 0) - petWeight) * blend;
-    eatWeight += ((action === 'eat' ? 1 : 0) - eatWeight) * blend;
-    restore();
-    mixer.update(seconds);
-    // Rib-cage expansion with inverse scale on the chest: leg roots and paws
-    // stay fixed while the torso's weighted vertices gently breathe.
-    const breath = 1 + Math.sin(time * 2.05) * .007;
-    bones.Spine.scale.x = breath;
-    bones.Chest.scale.x = 1 / breath;
-    bones.Head.quaternion.multiply(rotate.setFromAxisAngle(zAxis, Math.sin(time * 1.8) * .085 * petWeight));
-    bones.Neck1.quaternion.multiply(rotate.setFromAxisAngle(zAxis, .025 * petWeight));
-    for (let i = 1; i <= 5; i++) {
-      const tail = bones[`Tail${i}`];
-      tail.rotation.y += Math.sin(time * 7.5 - i * .45) * (.20 + i * .025) * petWeight;
-    }
-    eatingPose(eatWeight, (1 + Math.sin(time * 8)) * .5);
+    const amount = contact?.strength == null ? 1 : THREE.MathUtils.clamp(contact.strength, 0, 1);
+    const blend = 1 - Math.exp(-seconds * 4.8);
+    for (const key of Object.keys(response)) response[key] += ((action === key ? amount : 0) - response[key]) * blend;
+    if (contact?.point && Math.abs(contact.point.x - .149) > .015) touchSide = Math.sign(contact.point.x - .149);
+    leanSide += (touchSide - leanSide) * blend;
+    const stroking = action !== 'idle' && action !== 'eat';
+    if (stroking && (previousAction === 'idle' || previousAction === 'eat')) wagAge = 0;
+    wagAge += seconds;
+    mealAge = action === 'eat' ? mealAge + seconds : 0;
+    previousAction = action;
+    // A glance every 11 seconds, with a quiet hold and a slow return. The head
+    // spends most of idle resting instead of continuously rocking like a toy.
+    const phase = ((time % 11) + 11) % 11;
+    const glance = smooth(6.7, 7.6, phase) * (1 - smooth(8.7, 10.1, phase));
+    const side = Math.floor(time / 11) % 2 ? -1 : 1;
+    const touch = response.pet + response.ear + response.chest + response.back;
+    const quiet = 1 - response.eat;
+    neck.rotation.set(
+      (dip - .025 * smooth(.65, 1, mealAge) * (.5 + .5 * Math.cos(mealAge * 5.3))) * response.eat
+        + .040 * response.pet - .105 * response.chest,
+      (.065 * glance * side * (1 - Math.min(touch, 1)) + leanSide * (.10 * response.ear + .15 * response.back)) * quiet,
+      (.075 * leanSide * response.pet + .145 * leanSide * response.ear + .025 * response.back) * quiet,
+    );
+    // Breathing only expands the rib cage; leg and paw vertices have zero weight.
+    chest.scale.set(1 + Math.sin(time * 1.65) * .004, 1, 1);
+    const burst = wagAge % 3.2;
+    const wagEnvelope = Math.min(touch, 1) * quiet * smooth(0, .18, burst) * (1 - smooth(1.7, 2.45, burst));
+    tail.rotation.set(0, Math.sin(wagAge * 7.1) * (.18 + .18 * response.back) * wagEnvelope,
+      Math.sin(wagAge * 7.1 + .4) * .025 * wagEnvelope);
     object.updateMatrixWorld(true);
   }
   update(0, 0);
+  const groundShade = makeGroundShade();
   return {
-    object, bowlPosition, update,
-    displayName: '金毛',
-    supportedActions: ['idle', 'pet', 'eat'],
-    getMuzzlePosition: () => muzzleMarker.getWorldPosition(new THREE.Vector3()),
+    object, groundShade, bowlPosition, update,
+    displayName: '小狗',
+    supportedActions: ['idle', 'pet', 'ear', 'chest', 'back', 'eat'],
+    getMuzzlePosition: () => muzzle.getWorldPosition(new THREE.Vector3()),
+    getFacePosition: () => face.getWorldPosition(new THREE.Vector3()),
+    classifyTouch(p) {
+      if (p.y > .60 && p.z > .20) return Math.abs(p.x - .149) > .085 && p.z < .46 ? 'ear' : 'pet';
+      return p.z > .16 && p.y < .61 ? 'chest' : 'back';
+    },
     dispose() {
-      mixer.stopAllAction(); mixer.uncacheRoot(model);
-      const geometries = new Set(), materials = new Set(), textures = new Set();
-      model.traverse(node => {
-        if (!node.isMesh) return;
-        geometries.add(node.geometry);
-        if (node.customDepthMaterial) materials.add(node.customDepthMaterial);
-        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-          materials.add(material);
-          for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
-        }
-        node.skeleton?.dispose();
-      });
-      geometries.forEach(value => value.dispose());
-      materials.forEach(value => value.dispose());
-      textures.forEach(value => value.dispose());
+      groundShade.geometry.dispose(); groundShade.material.map.dispose(); groundShade.material.dispose();
+      skeleton.dispose(); geometry.dispose();
+      const textures = new Set();
+      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+      textures.forEach(texture => texture.dispose()); material.dispose();
     },
   };
 }

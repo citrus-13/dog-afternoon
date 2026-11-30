@@ -9,11 +9,12 @@ let busy = false;
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
+const gestureHint = '顺着毛摸 · 拖动空地环顾';
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
   el('hint').textContent = message;
-  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = '拖动环顾 · 双指缩放'; }, duration);
+  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = gestureHint; }, duration);
 }
 
 function sync() {
@@ -42,7 +43,7 @@ async function finishEating(meal) {
   meal.committing = true;
   try {
     await ledger.eatExclusive(meal.id);
-    tell('碗空了，它抬起了头。');
+    tell('吃完了，这一份已记入小院手账。');
   } catch {
     tell('碗里的粮已经变了。');
   } finally {
@@ -50,21 +51,26 @@ async function finishEating(meal) {
   }
 }
 
-function frame(dt) {
+function frame(dt, atFood) {
   if (!eating || eating.committing) return;
   eating.time += dt;
-  // Let the muzzle reach the raised bowl before food begins to disappear.
-  if (eating.time >= 1.05) scene.setGrams(0);
-  if (eating.time >= 4.0) void finishEating(eating);
+  if (atFood) {
+    eating.contact += dt;
+    if (eating.contact >= .24) scene.setGrams(0);
+    if (eating.contact >= 3.2) void finishEating(eating);
+  } else if (eating.time > 8) {
+    idleAfterMeal();
+    tell('这份粮还留在碗里。');
+  }
 }
 
-function pet() {
+const touches = {pet:'轻抚额头',ear:'轻挠耳根',chest:'摸摸胸口',back:'顺顺背毛'};
+function pet(zone='pet', input=null) {
   if (!scene || eating) return;
-  scene.react('pet');
-  tell('它歪了歪头，摇起尾巴。');
+  scene.react(zone,input);
+  if (el('hint').textContent !== touches[zone]) tell(touches[zone] || touches.pet,2200);
 }
-
-el('pet').addEventListener('click', pet);
+el('pet').addEventListener('click', () => pet());
 function onViewChange(close) {
   el('look').textContent = close ? '全景' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
@@ -76,9 +82,9 @@ el('meal').addEventListener('click', () => {
   if (busy || eating || !scene) return;
   sync();
   if (state.inBowl) {
-    eating = { time: 0, id: state.servingId, grams: state.inBowl, committing: false };
+    eating = { time: 0, contact: 0, id: state.servingId, committing: false };
     scene.react('eat');
-    tell('它低下头，凑近食碗。', 0);
+    tell('开饭了', 0);
     sync();
     return;
   }
@@ -94,7 +100,7 @@ el('serve').addEventListener('click', async () => {
     await ledger.serveExclusive(grams);
     pourUntil = performance.now() + 1750;
     setTimeout(sync, 1780);
-    tell('粮落进碗里了，叫它来吃吧。');
+    tell(measure(grams)+'已入碗');
   } catch {
     tell('碗里还有粮。');
   } finally {
@@ -132,9 +138,10 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=1');
+  const { openYard } = await import('./yard-scene.js?v=studio-garden-2');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange });
   scene.setGrams(state.inBowl);
+  el('dog-name').textContent = scene.displayName;
   scene.start();
   el('loading').hidden = true;
   el('yard').dataset.ready = 'true';

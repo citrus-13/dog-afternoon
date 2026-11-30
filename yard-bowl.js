@@ -1,20 +1,33 @@
 import * as THREE from 'three';
 
-// All geometry is local: a glazed ceramic dish and individual kibble pieces.
+// A 27 cm domestic steel bowl. Distances are metres, matching the dog rig.
 export function createYardBowl() {
   const object = new THREE.Group();
   object.name = 'demo-dog-dish';
   const dish = new THREE.Group();
+  dish.name = 'steel-bowl';
   object.add(dish);
   const geometries = new Set(), materials = new Set();
   const geometry = g => (geometries.add(g), g);
   const material = m => (materials.add(m), m);
-  const glaze = material(new THREE.MeshPhysicalMaterial({ color: 0xc2d3bf, roughness: .25,
-    metalness: 0, clearcoat: .8, clearcoatRoughness: .15 }));
-  const rimGlaze = material(new THREE.MeshPhysicalMaterial({ color: 0x658d7c, roughness: .23,
-    clearcoat: .9, clearcoatRoughness: .14 }));
-  const unglazed = material(new THREE.MeshStandardMaterial({ color: 0xbbb1a0, roughness: .95 }));
-  const wood = material(new THREE.MeshStandardMaterial({ color: 0x927052, roughness: .78 }));
+  // Restrained concentric brushing breaks up the reflected sky without making
+  // the steel look chrome-plated. A data texture also works without a canvas.
+  const brushing = new Uint8Array(128 * 128 * 4);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const v = Math.round(219 + 15 * Math.sin(y * 2.71) + 4 * Math.sin(x * .23 + y));
+    const i = (y * 128 + x) * 4;
+    brushing[i] = brushing[i+1] = brushing[i+2] = v;
+    brushing[i+3] = 255;
+  }
+  const brushMap = new THREE.DataTexture(brushing,128,128);
+  brushMap.wrapS = brushMap.wrapT = THREE.RepeatWrapping;
+  brushMap.needsUpdate = true;
+  const steel = material(new THREE.MeshStandardMaterial({ color:0xb8bcbb,
+    roughness:.49, roughnessMap:brushMap, metalness:.9, envMapIntensity:.8 }));
+  const rimSteel = material(new THREE.MeshStandardMaterial({ color:0xc2c5c3,
+    roughness:.34, metalness:.92, envMapIntensity:.8 }));
+  const rubber = material(new THREE.MeshStandardMaterial({ color:0x292a27, roughness:.94 }));
+  const frameSteel = material(new THREE.MeshStandardMaterial({ color:0x303431, roughness:.76, metalness:.45 }));
   function mesh(g, m, parent = dish) {
     const result = new THREE.Mesh(geometry(g), m);
     result.castShadow = true;
@@ -23,64 +36,85 @@ export function createYardBowl() {
     return result;
   }
   const profile = [
-    [0,.008],[.111,.008],[.126,.012],[.143,.023],[.163,.046],
-    [.183,.074],[.19,.087],[.189,.094],[.183,.098],[.176,.094],
-    [.17,.081],[.153,.058],[.131,.035],[.109,.027],[0,.027]
+    [0,.006],[.081,.006],[.090,.010],[.103,.026],[.119,.049],
+    [.130,.061],[.132,.064],[.128,.065],[.123,.059],
+    [.114,.047],[.098,.025],[.085,.016],[0,.016]
   ].map(([x,y]) => new THREE.Vector2(x,y));
-  mesh(new THREE.LatheGeometry(profile, 96), glaze);
-  const lip = mesh(new THREE.TorusGeometry(.182,.004,10,96), rimGlaze);
+  mesh(new THREE.LatheGeometry(profile,80),steel);
+  const lip = mesh(new THREE.TorusGeometry(.130,.0035,10,80),rimSteel);
   lip.rotation.x = Math.PI / 2;
-  lip.position.y = .094;
-  const foot = mesh(new THREE.TorusGeometry(.109,.006,10,80), unglazed);
+  lip.position.y = .064;
+  const foot = mesh(new THREE.TorusGeometry(.083,.003,8,64),rubber);
   foot.rotation.x = Math.PI / 2;
-  foot.position.y = .006;
-  // Fine concentric moulding beneath the lip makes the dish read as ceramic.
-  const mould = mesh(new THREE.TorusGeometry(.175,.0017,6,80), glaze);
-  mould.rotation.x = Math.PI / 2;
-  mould.position.y = .066;
+  foot.position.y = .003;
 
-  const stand = new THREE.Group();
-  object.add(stand);
-  const support = mesh(new THREE.TorusGeometry(.113,.014,10,64), wood, stand);
-  support.rotation.x = Math.PI / 2;
-  const legGeometry = geometry(new THREE.CylinderGeometry(.012,.016,1,10));
-  const legs = Array.from({length:3}, (_, i) => {
-    const leg = new THREE.Mesh(legGeometry, wood);
-    const angle = i * Math.PI * 2 / 3;
-    leg.position.set(Math.cos(angle)*.104,0,Math.sin(angle)*.104);
-    leg.castShadow = leg.receiveShadow = true;
-    stand.add(leg);
-    return leg;
-  });
-  function setFoodHeight(y = .075) {
-    const lift = Math.max(0, Number.isFinite(y) ? y - .075 : 0);
+  // Two slender bent steel side frames hold a snug ring beneath the rubber
+  // foot. Open space stays visible below the bowl; splayed feet touch ground.
+  // Merge the three local primitives to keep the holder to one draw call.
+  const stand = mesh(new THREE.BufferGeometry(),frameSteel,object);
+  stand.name = 'steel-bowl-holder';
+  let lastLift = -1;
+  const foodSurface = .052;
+  function setFoodHeight(y = foodSurface) {
+    const lift = Math.max(0,Number.isFinite(y) ? y - foodSurface : 0);
     dish.position.y = lift;
-    stand.visible = lift > .015;
-    support.position.y = Math.max(0,lift - .006);
-    for (const leg of legs) {
-      leg.scale.y = Math.max(.001,lift - .008);
-      leg.position.y = leg.scale.y / 2;
+    stand.visible = lift > .018;
+    if (!stand.visible || Math.abs(lift-lastLift) < .0001) return;
+    lastLift = lift;
+    const rod=.004, top=lift-rod, bend=Math.min(.019,lift*.2);
+    const ring = new THREE.TorusGeometry(.083,rod,8,64);
+    ring.rotateX(Math.PI/2);
+    ring.translate(0,top,0);
+    const parts=[ring];
+    for (const x of [-.083,.083]) {
+      const p = (height,z) => new THREE.Vector3(x,height,z);
+      const path = new THREE.CurvePath();
+      path.add(new THREE.LineCurve3(p(rod,-.14),p(rod,-.12)));
+      path.add(new THREE.LineCurve3(p(rod,-.12),p(top-bend,-.073)));
+      path.add(new THREE.QuadraticBezierCurve3(p(top-bend,-.073),p(top,-.073),p(top,-.073+bend)));
+      path.add(new THREE.LineCurve3(p(top,-.073+bend),p(top,.073-bend)));
+      path.add(new THREE.QuadraticBezierCurve3(p(top,.073-bend),p(top,.073),p(top-bend,.073)));
+      path.add(new THREE.LineCurve3(p(top-bend,.073),p(rod,.12)));
+      path.add(new THREE.LineCurve3(p(rod,.12),p(rod,.14)));
+      parts.push(new THREE.TubeGeometry(path,64,rod,8,false));
     }
+    const next = new THREE.BufferGeometry();
+    // Non-indexed attributes can be concatenated without another dependency.
+    const flat = parts.map(part => { const result=part.toNonIndexed(); part.dispose(); return result; });
+    for (const name of ['position','normal','uv']) {
+      const length=flat.reduce((n,part)=>n+part.attributes[name].array.length,0);
+      const values=new Float32Array(length);
+      let offset=0;
+      for (const part of flat) { values.set(part.attributes[name].array,offset); offset+=part.attributes[name].array.length; }
+      next.setAttribute(name,new THREE.BufferAttribute(values,flat[0].attributes[name].itemSize));
+    }
+    for (const part of flat) part.dispose();
+    next.computeBoundingSphere();
+    geometries.delete(stand.geometry);
+    stand.geometry.dispose();
+    stand.geometry = geometry(next);
   }
   setFoodHeight();
 
   let seed = 39281;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const slots = [];
-  // Packed shallow layers remain within the sloping inner wall of the dish.
-  for (let layer=0;layer<4;layer++) {
-    const radius = .103 + layer * .011;
+  // Offset, rotated layers pack the sloping bowl from its actual inner floor.
+  // The top layer narrows into an uneven mound; pellets are about 10-14 mm.
+  for (let layer=0;layer<5;layer++) {
+    const radius = [.072,.080,.088,.101,.092][layer];
     const row = [];
     const angle = layer * 2.399;
     const c = Math.cos(angle), s = Math.sin(angle);
-    for (let z=-6;z<=6;z++) for (let x=-6;x<=6;x++) {
-      const px = (x + (z & 1)*.5)*.025;
-      const pz = z*.0217;
+    for (let z=-10;z<=10;z++) for (let x=-10;x<=10;x++) {
+      const px = (x + (z & 1)*.5)*.014;
+      const pz = z*.0123;
       if (Math.hypot(px,pz) > radius) continue;
-      const jitterX = px + (random()-.5)*.010, jitterZ = pz + (random()-.5)*.010;
-      row.push({ x:jitterX*c-jitterZ*s, y:.037+layer*.014+(random()-.5)*.006,
-        z:jitterX*s+jitterZ*c, rotation:[random()*.5,random()*Math.PI*2,random()*.5],
-        scale:[.010+random()*.003,.007+random()*.002,.0075+random()*.002], rank:random() });
+      const jitterX = px + (random()-.5)*.004, jitterZ = pz + (random()-.5)*.004;
+      const crown = layer === 4 ? .004*(1-Math.hypot(px,pz)/radius) : 0;
+      row.push({ x:jitterX*c-jitterZ*s, y:.023+layer*.0085+crown+(random()-.5)*.003,
+        z:jitterX*s+jitterZ*c, rotation:[(random()-.5)*.7,random()*Math.PI*2,(random()-.5)*.7],
+        scale:[.0058+random()*.0012,.0038+random()*.0007,.0048+random()*.001], rank:random() });
     }
     row.sort((a,b) => a.rank-b.rank);
     slots.push(...row);
@@ -147,6 +181,7 @@ export function createYardBowl() {
   initialized = false; // Parent's first update establishes the persisted state.
   return { object, update, setFoodHeight, dispose() {
     kibble.dispose();
+    brushMap.dispose();
     for(const g of geometries) g.dispose();
     for(const m of materials) m.dispose();
     object.removeFromParent();
