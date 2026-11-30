@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#262c22">
+  <title>3D 小院 · 狗狗午后</title>
+  <meta name="description" content="绕着金毛看看它的表情，摸摸头，给它添一碗狗粮。">
+  <meta property="og:title" content="3D 小院 · 狗狗午后">
+  <meta property="og:description" content="来小院摸摸金毛，陪它吃顿饭。">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/yard/yard-cover.jpg">
+  <link rel="icon" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./yard.css?v=1">
+  <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
+</head>
+<body>
+  <main id="yard" aria-label="3D 小院">
+    <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/yard/yard-cover-mobile.jpg"><img src="./assets/yard/yard-cover.jpg" alt="" fetchpriority="high"></picture>
+    <canvas id="view" tabindex="0" aria-label="小院里的金毛。拖动转动镜头，双指缩放，轻点狗狗抚摸。键盘方向键转动，加减键缩放。"></canvas>
+    <header class="yard-header">
+      <a class="glass back" href="./" aria-label="回到狗狗午后"><span aria-hidden="true">‹</span> 回屋</a>
+      <h1>小院</h1>
+      <button id="look" class="glass" type="button" aria-label="切换近景镜头" aria-pressed="false" disabled>近看</button>
+    </header>
+    <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="load-message">正在打开小院…</span><button id="reload" type="button" hidden>重新打开</button></div>
+    <section class="tools" aria-label="与金毛互动">
+      <div class="dog-title"><h2>金毛</h2><span id="hint" role="status" aria-live="polite">拖动环顾 · 双指缩放</span></div>
+      <div class="actions">
+        <button id="pet" type="button" disabled>摸摸它</button>
+        <button id="meal" class="main-action" type="button" disabled>添狗粮</button>
+        <button id="journal" type="button">小院手账</button>
+      </div>
+    </section>
+  </main>
+  <dialog id="meal-sheet" aria-labelledby="meal-heading">
+    <div class="sheet-head"><h2 id="meal-heading">添狗粮</h2><button class="close" type="button" aria-label="关闭">×</button></div>
+    <p class="sheet-note">这一份只放进小院的虚拟食碗。</p>
+    <fieldset><legend>这次放多少？</legend><div class="portions">
+      <label><input type="radio" name="portion" value="10"><span>10 克</span></label>
+      <label><input type="radio" name="portion" value="20" checked><span>20 克</span></label>
+      <label><input type="radio" name="portion" value="30"><span>30 克</span></label>
+    </div></fieldset>
+    <button id="serve" class="sheet-action" type="button">倒进碗里</button>
+  </dialog>
+  <dialog id="record-sheet" aria-labelledby="record-heading">
+    <div class="sheet-head"><h2 id="record-heading">小院手账</h2><button class="close" type="button" aria-label="关闭">×</button></div>
+    <p class="sheet-note" id="record-date"></p>
+    <dl class="numbers"><div><dt>今天已添</dt><dd id="served">—</dd></div><div><dt>今天吃下</dt><dd id="eaten">—</dd></div><div><dt>碗里还有</dt><dd id="left">—</dd></div></dl>
+    <p id="save-note" class="sheet-note"></p>
+    <details class="credit"><summary>场景素材</summary><p>金毛模型由 <a href="https://vinish.dev/free-3d-models/dogs">Vinish</a> 提供，按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 使用，已调整毛发和动作。<a href="./assets/yard/DOG-LICENSE.md">模型说明</a> · <a href="./assets/yard/ENV-LICENSE.md">庭院素材</a></p></details>
+  </dialog>
+  <noscript>请启用 JavaScript 进入小院。<a href="./">回到狗狗午后</a></noscript>
+  <script type="module" src="./yard.js?v=1"></script>
+</body>
+</html>
