@@ -30,7 +30,7 @@ Neither Grab3D nor Creative Commons endorses this project.
 
 `yard-dog.js` scales the model to 0.82 m and places the lowest paw vertices at local Y=0. It constructs a four-bone skin at runtime for a restrained neck bow, rib-cage breathing and tail motion. Neck weighting keeps the entire muzzle rigid; the neck transition distributes the bend. Feeding uses a 31.5-degree bow to a raised food surface derived from the transformed nose marker, not a generic bowl coordinate. No source animation or original skeletal rig is claimed.
 
-Responses distinguish head strokes, ear scratches, chest scratches and back strokes. Idle includes occasional glances with rest periods. All paw vertices below source Y=0.20 m have zero animation weight; a geometry check measured zero paw displacement during the full feeding pose. These are authored virtual responses, not a simulation of animal physiology.
+The living-room interaction distinguishes forehead, ears, chest, back, nose, paws and distal tail. A local post-skinning coat effect models up to 2.2 mm of inward compression on soft areas. The suspended toy uses a reachable neck arc and the animated muzzle to test contact. Idle includes occasional glances with rest periods. All paw vertices below source Y=0.20 m have zero animation weight; a geometry check measured zero paw displacement during the full feeding pose. These are authored virtual responses, not a simulation of animal physiology.
 
 ## Retained prior asset
 

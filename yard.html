@@ -2,54 +2,16 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#262c22">
-  <title>3D 小院 · 狗狗午后</title>
-  <meta name="description" content="在院子里摸摸狗狗，或给它添一份粮。">
-  <meta property="og:title" content="3D 小院 · 狗狗午后">
-  <meta property="og:description" content="来小院陪狗狗吃顿饭。">
-  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/yard/yard-cover.jpg?v=studio-garden-2">
-  <link rel="icon" href="./assets/favicon.svg">
-  <link rel="stylesheet" href="./yard.css?v=studio-garden-2">
-  <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>客厅 · 狗狗午后</title>
+  <link rel="canonical" href="https://citrus-13.github.io/dog-afternoon/room.html">
+  <script>
+    const room = new URL('./room.html', location.href);
+    room.search = location.search;
+    room.hash = location.hash;
+    location.replace(room.href);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0;url=./room.html"></noscript>
 </head>
-<body>
-  <main id="yard" aria-label="3D 小院">
-    <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/yard/yard-cover-mobile.jpg?v=studio-garden-2"><img src="./assets/yard/yard-cover.jpg?v=studio-garden-2" alt="" fetchpriority="high"></picture>
-    <canvas id="view" tabindex="0" aria-label="院里的狗狗。轻划狗狗顺毛，拖动空地环顾，双指缩放。键盘方向键转动，加减键缩放。"></canvas>
-    <header class="yard-header">
-      <a class="glass back" href="./" aria-label="回到狗狗午后"><span aria-hidden="true">‹</span> 回屋</a>
-      <h1>小院</h1>
-      <button id="look" class="glass" type="button" aria-label="切换近景镜头" aria-pressed="false" disabled>近看</button>
-    </header>
-    <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="load-message">正在打开小院…</span><button id="reload" type="button" hidden>重新打开</button></div>
-    <section class="tools" aria-label="与狗狗互动">
-      <div class="dog-title"><h2 id="dog-name">院里的小狗</h2><span id="hint" role="status" aria-live="polite">顺着毛摸 · 拖动空地环顾</span></div>
-      <div class="actions">
-        <button id="pet" type="button" disabled>摸摸它</button>
-        <button id="meal" class="main-action" type="button" disabled>添狗粮</button>
-        <button id="journal" type="button">小院手账</button>
-      </div>
-    </section>
-  </main>
-  <dialog id="meal-sheet" aria-labelledby="meal-heading">
-    <div class="sheet-head"><h2 id="meal-heading">添狗粮</h2><button class="close" type="button" aria-label="关闭">×</button></div>
-    <p class="sheet-note">这一份只放进小院的虚拟食碗。</p>
-    <fieldset><legend>这次放多少？</legend><div class="portions">
-      <label><input type="radio" name="portion" value="10"><span>10 克</span></label>
-      <label><input type="radio" name="portion" value="20" checked><span>20 克</span></label>
-      <label><input type="radio" name="portion" value="30"><span>30 克</span></label>
-    </div></fieldset>
-    <button id="serve" class="sheet-action" type="button">倒进碗里</button>
-  </dialog>
-  <dialog id="record-sheet" aria-labelledby="record-heading">
-    <div class="sheet-head"><h2 id="record-heading">小院手账</h2><button class="close" type="button" aria-label="关闭">×</button></div>
-    <p class="sheet-note" id="record-date"></p>
-    <dl class="numbers"><div><dt>今天已添</dt><dd id="served">—</dd></div><div><dt>今天吃下</dt><dd id="eaten">—</dd></div><div><dt>碗里还有</dt><dd id="left">—</dd></div></dl>
-    <p id="save-note" class="sheet-note"></p>
-    <details class="credit"><summary>场景素材</summary><p>狗狗模型来自 <a href="https://grab3d.com/models/animals/dog/">Grab3D</a>，已为小院制作抚摸和进食动作。<a href="./assets/yard/DOG-LICENSE.md">模型说明</a> · <a href="./assets/yard/ENV-LICENSE.md">庭院素材</a></p></details>
-  </dialog>
-  <noscript>请启用 JavaScript 进入小院。<a href="./">回到狗狗午后</a></noscript>
-  <script type="module" src="./yard.js?v=studio-garden-2"></script>
-</body>
+<body><a href="./room.html">进入客厅</a></body>
 </html>

@@ -1,20 +1,24 @@
+import { bindHaptics } from './haptics.js?v=living-room-1';
 import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js';
 
 const el = id => document.getElementById(id);
+const haptics = bindHaptics(el('haptic-setting'));
 const ledger = new YardMeals();
 const measure = grams => grams + ' 克';
 let state = ledger.state();
 let scene = null;
 let busy = false;
+let playing = false;
+const toyHint = '拖动绳球，让它用鼻尖碰一碰';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '顺着毛摸 · 拖动空地环顾';
+const gestureHint = '轻划狗狗，拖动地板环顾';
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
   el('hint').textContent = message;
-  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = gestureHint; }, duration);
+  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = playing ? toyHint : gestureHint; }, duration);
 }
 
 function sync() {
@@ -23,11 +27,14 @@ function sync() {
   el('eaten').textContent = measure(state.eaten);
   el('left').textContent = measure(state.inBowl);
   el('record-date').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date());
-  el('save-note').textContent = state.persisted ? '小院的模拟记录已保存在此浏览器。' : '本次模拟记录仅在当前页保留。';
+  el('save-note').textContent = state.persisted ? '客厅的模拟记录已保存在此浏览器。' : '本次模拟记录仅在当前页保留。';
   el('meal').textContent = eating ? '正在吃…' : state.inBowl ? '叫它吃饭' : '添狗粮';
   el('meal').disabled = !scene || busy || Boolean(eating) || performance.now() < pourUntil;
   el('pet').disabled = !scene || Boolean(eating);
   el('look').disabled = !scene;
+  el('play').disabled = !scene || busy || Boolean(eating);
+  el('play').textContent = playing ? '收起绳球' : '逗它玩';
+  el('play').setAttribute('aria-pressed',String(playing));
   el('serve').disabled = !scene || busy || state.inBowl > 0;
   if (!eating) scene?.setGrams(state.inBowl);
 }
@@ -43,7 +50,7 @@ async function finishEating(meal) {
   meal.committing = true;
   try {
     await ledger.eatExclusive(meal.id);
-    tell('吃完了，这一份已记入小院手账。');
+    tell('吃完了，这一份已记入客厅手账。');
   } catch {
     tell('碗里的粮已经变了。');
   } finally {
@@ -64,13 +71,24 @@ function frame(dt, atFood) {
   }
 }
 
-const touches = {pet:'轻抚额头',ear:'轻挠耳根',chest:'摸摸胸口',back:'顺顺背毛'};
-function pet(zone='pet', input=null) {
+const touches = {pet:'轻抚额头',ear:'轻挠耳根',chest:'摸摸胸口',back:'顺顺背毛',paw:'碰到爪子了',nose:'碰到鼻尖了',tail:'碰到尾巴了'};
+function setPlaying(value) {
+  if (!scene || playing===value) return;
+  playing=value;
+  scene.setPlaying(value);
+  tell(value ? toyHint : gestureHint,0);
+  sync();
+}
+function onNudge() {
+  if (playing) tell('它用鼻尖顶了绳球',1500);
+}
+el('play').addEventListener('click', () => { if (!eating && !busy) setPlaying(!playing); });
+function pet(zone='chest', input=null) {
   if (!scene || eating) return;
   scene.react(zone,input);
   if (el('hint').textContent !== touches[zone]) tell(touches[zone] || touches.pet,2200);
 }
-el('pet').addEventListener('click', () => pet());
+el('pet').addEventListener('click', () => { setPlaying(false); pet('chest'); });
 function onViewChange(close) {
   el('look').textContent = close ? '全景' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
@@ -80,6 +98,7 @@ el('look').addEventListener('click', () => scene.toggleClose());
 el('journal').addEventListener('click', () => { sync(); el('record-sheet').showModal(); });
 el('meal').addEventListener('click', () => {
   if (busy || eating || !scene) return;
+  setPlaying(false);
   sync();
   if (state.inBowl) {
     eating = { time: 0, contact: 0, id: state.servingId, committing: false };
@@ -129,17 +148,19 @@ el('reload').addEventListener('click', () => location.reload());
 function unavailable() {
   scene = null;
   eating = null;
+  playing = false;
   el('yard').dataset.ready = 'false';
-  el('load-message').textContent = '3D 画面暂时无法打开。你可以重试，或点「回屋」继续玩。';
+  el('load-message').textContent = '3D 画面暂时无法打开。可以重试或使用照片模式。';
   document.querySelector('.spinner').hidden = true;
   el('loading').hidden = false;
   el('reload').hidden = false;
+  el('flat-fallback').hidden = false;
   sync();
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=studio-garden-2');
-  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange });
+  const { openYard } = await import('./yard-scene.js?v=living-room-1');
+  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
   scene.start();
@@ -147,6 +168,6 @@ try {
   el('yard').dataset.ready = 'true';
   sync();
 } catch (error) {
-  console.error('小院加载失败', error);
+  console.error('客厅加载失败', error);
   unavailable();
 }

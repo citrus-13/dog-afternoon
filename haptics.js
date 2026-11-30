@@ -18,7 +18,7 @@ export function bindHaptics(button){
     const next=typeof navigator.vibrate==='function'&&Boolean(coarse?.matches);
     if(!next&&available)cancel();
     available=next;button.hidden=!available;
-    toolbar.dataset.haptics=String(available);
+    if(toolbar)toolbar.dataset.haptics=String(available);
     button.setAttribute('aria-checked',String(enabled));
   }
   function trustedTouch(event){

@@ -61,3 +61,14 @@ legend { margin-bottom:8px; font-size:14px; font-weight:600; }
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
 
 #yard:not([data-ready=true]) #view { opacity:0; }
+
+#yard { background:#493d34; }
+.glass,.actions button { background-color:rgb(42 35 31/.82); border-color:rgb(255 246 230/.34); }
+.actions .main-action,#play[aria-pressed=true] { color:#332b24; background:#f7ecdb; border-color:#f7ecdb; }
+.actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#flat-fallback { color:#fff5e0; }
+.sheet-note a { color:#4b5442; }
+
+.haptic-setting { padding:8px 13px; min-height:44px; border:1px solid #c8c0b3; border-radius:12px; background:#fffaf0; color:#413b35; }
+.haptic-setting::after { content:' · 关'; }
+.haptic-setting[aria-checked=true]::after { content:' · 开'; }

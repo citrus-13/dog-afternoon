@@ -5,9 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4efe6">
   <meta name="description" content="一只安静陪着你的狗狗。摸摸头，顺顺毛，看看它开心地摇尾巴。">
-  <title>狗狗午后</title>
+  <title>客厅 · 狗狗午后</title>
+  <meta property="og:title" content="客厅 · 狗狗午后">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/room-cover.jpg?v=living-room-1">
+  <script>
+    const petEntry = new URL(location.href);
+    const params = petEntry.searchParams;
+    if (!params.has('dog') && params.get('home') !== 'feeder' && params.get('view') !== 'pets' && petEntry.hash !== '#nutrition-journal') {
+      const room = new URL('./room.html', petEntry);
+      room.search = petEntry.search;
+      room.hash = petEntry.hash;
+      location.replace(room.href);
+    }
+  </script>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./share.css?v=yard-1">
+  <link rel="stylesheet" href="./share.css?v=living-room-1">
   <link rel="stylesheet" href="./nutrition.css?v=household-1">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
@@ -26,12 +38,12 @@
       <div id="ambient" class="ambient" role="group" aria-label="设备本地时间" title="跟随设备本地时间">
         <span id="ambient-phase">本地</span><time id="ambient-time">--:--</time>
       </div>
-      <a class="yard-door" href="./yard.html">去 3D 小院 <span aria-hidden="true">↗</span></a>
+      <a class="yard-door" href="./room.html">陪短毛狗玩 <span aria-hidden="true">↗</span></a>
       <button type="button" id="add-pet" class="pet-add">＋ 我的宠物</button>
     </header>
-    <section id="viewer" aria-label="狗狗午后">
+    <section id="viewer" aria-label="客厅里的狗狗">
       <div id="stage" tabindex="0" role="group" aria-label="抚摸Rana · 古牧" aria-describedby="gesture" aria-keyshortcuts="Space Enter H E Shift+E J N P Shift+P C S T Shift+T" data-ready="false">
-        <img id="room" src="./assets/window-rug.webp?v=portrait-detail-29" alt="" draggable="false">
+        <img id="room" src="./assets/room/room-backdrop.jpg" alt="" draggable="false">
         <canvas id="floor-shadow" width="480" height="260" aria-hidden="true"></canvas>
         <canvas id="scene" aria-hidden="true"></canvas>
         <span id="bowl-rest" aria-hidden="true" hidden></span>
