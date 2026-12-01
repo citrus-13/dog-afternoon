@@ -16,10 +16,9 @@ const handHint = '在鼻尖旁按住，让她闻闻手';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '慢慢顺毛哄她睡 · 按爪握手';
 const sleepHint = '哈娜打起了盹';
 const drowsyHint = '她眯起了眼，松手试试';
-const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || (asleep ? sleepHint : gestureHint);
+const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || (asleep ? sleepHint : '');
 const callLabel = () => game==='hand' ? '递近' : game==='roll' ? '推球' : asleep ? '唤醒' : '唤她';
 
 function tell(message, duration = 4500) {
