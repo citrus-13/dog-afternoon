@@ -8,17 +8,19 @@ const measure = grams => grams + ' 克';
 let state = ledger.state();
 let scene = null;
 let busy = false;
-let playing = false;
+let game = null, ballInMotion = false;
 const toyHint = '拖动绳球，让她用鼻尖碰一碰';
+const rollHint = '点球或向前划，把球滚给她';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '轻摸哈娜 · 拖地板环视';
+const gestureHint = '按住前爪握手 · 拖地毯环视';
+const hintForMode = () => game === 'roll' ? rollHint : game === 'rope' ? toyHint : gestureHint;
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
   el('hint').textContent = message;
-  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = playing ? toyHint : gestureHint; }, duration);
+  if (duration) hintTimer = setTimeout(() => { el('hint').textContent = hintForMode(); }, duration);
 }
 
 function sync() {
@@ -30,11 +32,17 @@ function sync() {
   el('save-note').textContent = state.persisted ? '客厅的模拟记录已保存在此浏览器。' : '本次模拟记录仅在当前页保留。';
   el('meal').textContent = eating ? '正在吃…' : state.inBowl ? '叫她吃饭' : '添狗粮';
   el('meal').disabled = !scene || busy || Boolean(eating) || performance.now() < pourUntil;
+  el('meal').classList.toggle('main-action', game === null);
   el('pet').disabled = !scene || Boolean(eating);
   el('look').disabled = !scene;
   el('play').disabled = !scene || busy || Boolean(eating);
-  el('play').textContent = playing ? '收起绳球' : '逗她玩';
-  el('play').setAttribute('aria-pressed',String(playing));
+  el('roll').disabled = el('play').disabled;
+  el('play').textContent = game === 'rope' ? '收起绳球' : '玩绳球';
+  el('roll').textContent = game === 'roll' ? '收起滚球' : '滚球';
+  el('play').setAttribute('aria-pressed',String(game === 'rope'));
+  el('roll').setAttribute('aria-pressed',String(game === 'roll'));
+  el('call').disabled = !scene || Boolean(eating) || game === 'rope' || (game === 'roll' && ballInMotion);
+  el('call').textContent = game === 'roll' ? '推球' : '唤她';
   el('serve').disabled = !scene || busy || state.inBowl > 0;
   if (!eating) scene?.setGrams(state.inBowl);
 }
@@ -73,22 +81,31 @@ function frame(dt, atFood) {
 
 const touches = {pet:'轻抚额头',ear:'轻挠耳根',chest:'摸摸胸口',back:'顺顺背毛',paw:'碰到爪子了',nose:'碰到鼻尖了',tail:'碰到尾巴了'};
 function setPlaying(value) {
-  if (!scene || playing===value) return;
-  playing=value;
+  if (!scene || game===value) return;
+  game=value; ballInMotion=false;
   scene.setPlaying(value);
-  tell(value ? toyHint : gestureHint,0);
+  tell(hintForMode(),0);
   sync();
 }
 function onNudge() {
-  if (playing) tell('她用鼻尖顶了绳球',1500);
+  if (game === 'rope') tell('她用鼻尖顶了绳球',1500);
 }
-el('play').addEventListener('click', () => { if (!eating && !busy) setPlaying(!playing); });
+function onCue(cue) {
+  if (cue === 'offered' || cue === 'ready') {
+    ballInMotion = cue === 'offered';
+    el('call').disabled = ballInMotion;
+  }
+  const message = {call:'哈娜抬头看过来',grip:'她把爪子搭上来了',offered:'哈娜看着球',returned:'她把球拨回来了',missed:'球停住了，可以再推一次'};
+  if (message[cue]) tell(message[cue],cue === 'returned' ? 2500 : 2100);
+}
+el('call').addEventListener('click', () => { if (game === 'roll') scene?.sendBall(); else scene?.callDog(); });
+el('play').addEventListener('click', () => { if (!eating && !busy) setPlaying(game === 'rope' ? null : 'rope'); });
+el('roll').addEventListener('click', () => { if (!eating && !busy) setPlaying(game === 'roll' ? null : 'roll'); });
 function pet(zone='chest', input=null) {
   if (!scene || eating) return;
-  scene.react(zone,input);
-  if (el('hint').textContent !== touches[zone]) tell(touches[zone] || touches.pet,2200);
+  if (scene.react(zone,input)) tell(touches[zone] || touches.pet,2200);
 }
-el('pet').addEventListener('click', () => { setPlaying(false); pet('chest'); });
+el('pet').addEventListener('click', () => { setPlaying(null); pet('chest'); });
 function onViewChange(close) {
   el('look').textContent = close ? '看全身' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
@@ -98,7 +115,7 @@ el('look').addEventListener('click', () => scene.toggleClose());
 el('journal').addEventListener('click', () => { sync(); el('record-sheet').showModal(); });
 el('meal').addEventListener('click', () => {
   if (busy || eating || !scene) return;
-  setPlaying(false);
+  setPlaying(null);
   sync();
   if (state.inBowl) {
     eating = { time: 0, contact: 0, id: state.servingId, committing: false };
@@ -148,7 +165,7 @@ el('reload').addEventListener('click', () => location.reload());
 function unavailable() {
   scene = null;
   eating = null;
-  playing = false;
+  game = null; ballInMotion = false;
   el('yard').dataset.ready = 'false';
   el('load-message').textContent = '3D 画面暂时无法打开。可以重试或使用照片模式。';
   document.querySelector('.spinner').hidden = true;
@@ -159,8 +176,8 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=hana-rest-1');
-  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, haptics });
+  const { openYard } = await import('./yard-scene.js?v=hana-companion-1');
+  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, onCue, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
   scene.start();

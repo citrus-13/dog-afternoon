@@ -12,7 +12,8 @@ export async function createYardEnvironment(scene, renderer) {
   const stock = [
     ['wood', textures.loadAsync(url('parquet.webp'))],
     ['woodNormal', textures.loadAsync(url('parquet-normal.webp'))],
-    ['cloth', textures.loadAsync(url('linen.webp'))],
+    ['cloth', textures.loadAsync(url('wool-color.webp'))],
+    ['clothNormal', textures.loadAsync(url('wool-normal.webp'))],
     ['plaster', textures.loadAsync(url('plaster.webp'))],
     ['garden', textures.loadAsync(url('garden-window.webp'))],
     ['art', textures.loadAsync(url('canopy-print.webp'))],
@@ -44,7 +45,8 @@ export async function createYardEnvironment(scene, renderer) {
   function repeat(t,x,y) {
     t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(x,y); t.anisotropy=anisotropy;
   }
-  repeat(assets.wood,4,4); repeat(assets.woodNormal,4,4); repeat(assets.cloth,12,16); repeat(assets.plaster,4,2);
+  repeat(assets.wood,4,4); repeat(assets.woodNormal,4,4);
+  repeat(assets.cloth,4.7,4.4); repeat(assets.clothNormal,4.7,4.4); repeat(assets.plaster,4,2);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const reflection = pmrem.fromEquirectangular(assets.hdr);
   pmrem.dispose(); assets.hdr.dispose();
@@ -79,14 +81,16 @@ export async function createYardEnvironment(scene, renderer) {
   const floorMat=material(0xe4d8c8,{map:assets.wood,normalMap:assets.woodNormal,
     normalScale:new THREE.Vector2(.29,.29),roughness:.63});
   plane('Oak parquet',WALL*2,WALL*2,floorMat,0,FLOOR,0,-Math.PI/2);
-  const rugMat=material(0xc9bdab,{map:assets.cloth,bumpMap:assets.cloth,bumpScale:.0018});
-  // The linen photograph has a narrow luminance range. Bring out the yarn
-  // around its measured midtone and let the existing border frame the rug.
+  const rugMat=material(0xffffff,{map:assets.cloth,normalMap:assets.clothNormal,
+    normalScale:new THREE.Vector2(.36,.36),roughness:.98});
+  // A quiet flax/olive dye keeps the photographed loops and woven checks
+  // readable under the dog without competing with her grey markings.
   rugMat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-      float yarn = texture2D(map, vMapUv).r;
-      float thread = clamp((yarn - .39) * 5., -.19, .14);
-      diffuseColor.rgb *= .93 + thread;
+      vec3 yarn = texture2D(map,vMapUv).rgb;
+      float value = pow(dot(yarn,vec3(.24,.59,.17)),.54);
+      vec3 wool = mix(vec3(.265,.255,.212),vec3(.56,.51,.425),value);
+      diffuseColor.rgb *= wool * (.91 + .18*yarn);
     `);
   };
   const trimMat=material(0x897460), narrowMat=material(0xc6ad8d);
@@ -144,7 +148,7 @@ export async function createYardEnvironment(scene, renderer) {
   cylinder('Lamp neck',.63,tableY+.355,-3.29,.025,.025,.11,brass);
   const shadeMat=material(0xf1dfbc,{emissive:0xffbc76,emissiveIntensity:.22,side:THREE.DoubleSide});
   cylinder('Linen lampshade',.63,tableY+.54,-3.29,.18,.275,.29,shadeMat);
-  const lamp=new THREE.PointLight(0xffbf86,14,4,2);lamp.position.set(.63,1.16,-3.14);room.add(lamp);
+  const lamp=new THREE.PointLight(0xffc18c,8,7,2);lamp.position.set(.63,1.17,-3.14);room.add(lamp);
 
   // Subtle ground occlusion locates the furniture even outside the sun patch.
   const aoCanvas=document.createElement('canvas');aoCanvas.width=aoCanvas.height=128;
@@ -177,21 +181,28 @@ export async function createYardEnvironment(scene, renderer) {
   glass.rotation.y=Math.PI;
   const vaseProfile=[[0,0],[.09,0],[.13,.052],[.145,.135],[.12,.20],[.059,.276],[.056,.30],[.047,.30],[.047,.282]];
   addMesh('Olive ceramic vase',new THREE.LatheGeometry(vaseProfile.map(([x,y])=>new THREE.Vector2(x,y)),40),pottery,1.33,.68+FLOOR,3.38);
-  const fill=new THREE.HemisphereLight(0xffeddb,0xa18b77,1.05);room.add(fill);
-  const key=new THREE.DirectionalLight(0xffe6c6,2.0);key.position.set(-2.39,3.30,1.17);key.target.position.set(.1,.22,-.18);
+  const fill=new THREE.HemisphereLight(0xdbe7f2,0x897568,1);room.add(fill);
+  const key=new THREE.DirectionalLight(0xffecda,2.0);key.target.position.set(.1,.12,-.18);
   key.castShadow=true;key.shadow.mapSize.setScalar(renderer.domElement.clientWidth<700?1024:2048);
   Object.assign(key.shadow.camera,{left:-4.6,right:4.6,top:3.3,bottom:-3.3,near:.1,far:11});
   key.shadow.normalBias=.002;key.shadow.bias=-.00015;room.add(key,key.target);
-  const rim=new THREE.DirectionalLight(0xffddbc,.6);rim.position.set(1.5,2,-2.6);room.add(rim);
+  const rim=new THREE.DirectionalLight(0xffc99c,.6);rim.position.set(.93,1.75,-2.8);room.add(rim);
+  const nightSky=new THREE.Color(0xadc2df), daySky=new THREE.Color(0xe4eff7);
+  const nightWindow=new THREE.Color(0xb8cdef), warmSun=new THREE.Color(0xffcc9d), noonSun=new THREE.Color(0xfff0da);
   scene.add(room);
   let minute=-1;
   function update(){
     const now=new Date(),m=now.getHours()*60+now.getMinutes();if(m===minute)return;minute=m;
     const h=m/60,day=THREE.MathUtils.smoothstep(h,6,9)*(1-THREE.MathUtils.smoothstep(h,17,20));
-    key.intensity=1.1+day*.69;fill.intensity=1.18+day*.2;
-    lamp.intensity=16-day*10;shadeMat.emissiveIntensity=.33-day*.2;
-    outside.color.setRGB(.42+day*.55,.47+day*.5,.53+day*.44);
-    scene.environmentIntensity=.60+day*.15;
+    const noon = Math.max(0,1-Math.abs(h-13)/6);
+    key.color.copy(warmSun).lerp(noonSun,noon).lerp(nightWindow,1-day);
+    key.position.set(-3.65,1.75+day*(.6+noon*.65),.9 + 1.65*Math.sin((h-7)*Math.PI/12));
+    key.intensity=.33+day*2.00; fill.intensity=.62+day*.34;
+    fill.color.copy(nightSky).lerp(daySky,day);
+    rim.intensity=.91-day*.66; lamp.intensity=8.9-day*7.9;
+    shadeMat.emissiveIntensity=.42-day*.34;
+    outside.color.setRGB(.050+day*.92,.082+day*.90,.17+day*.81);
+    scene.environmentIntensity=.31+day*.27;
   }
   update();
   return {update,dispose(){

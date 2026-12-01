@@ -30,9 +30,9 @@ Poly Haven provides the following CC0 assets. Furniture was packed into self-con
 - [Side Table 01](https://polyhaven.com/a/side_table_01)
 - [Modern Wooden Cabinet](https://polyhaven.com/a/modern_wooden_cabinet)
 - [Potted Plant 02](https://polyhaven.com/a/potted_plant_02)
-- [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet), [Rough Linen](https://polyhaven.com/a/rough_linen), [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02). The room uses resized WebP color and surface-detail maps with a subdued oak grade and a linen rug with a woven border.
+- The floor and walls use [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02). The rug uses resized color and OpenGL normal maps from [Wool Boucle](https://polyhaven.com/a/wool_boucle) with a woven border. The earlier rug maps use [Rough Linen](https://polyhaven.com/a/rough_linen).
 - The window view and framed canopy photograph are crops of [Studio Garden](https://polyhaven.com/a/studio_garden), documented in [the garden asset credits](../yard/ENV-LICENSE.md).
 
-Hana is a closed three-dimensional interpretation of the existing grey and white portrait. The additional angles were generated from that portrait as modeling references. Their silhouettes guided the sculpted resting pose. Their coat textures are registered to the face, back, paws and tail of the same closed surface. The source portrait stays in the care journal. The room covers are still frames from the interactive scene.
+Hana is a closed three-dimensional interpretation of the existing grey and white portrait. The additional angles were generated from that portrait as modeling references. Their silhouettes guided the sculpted resting pose. The original portrait supplies the eye, muzzle and flank detail on that surface and the color at the roots of the outer coat. The room covers are still frames from the interactive scene.
 
 Three.js and its bundled loaders and controls are MIT licensed. See [Three.js license](../../vendor/three-r180/LICENSE).

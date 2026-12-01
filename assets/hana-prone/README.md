@@ -10,6 +10,6 @@ The binary is little-endian. Its 12-byte header holds the four ASCII bytes `HANA
 
 ## Appearance and motion
 
-The loader in [hana-prone-body.js](../../hana-prone-body.js) registers the eyes and muzzle across front, profile and oblique views. The coat is sampled from the resting coordinates as the mesh moves. Posing and surface touch handling live in [room-prone-hana.js](../../room-prone-hana.js).
+The loader in [hana-prone-body.js](../../hana-prone-body.js) shares the moving body surface with the guard hairs. [hana-coat.js](../../hana-coat.js) registers the original portrait at the eyes, nose and flank and samples the underlying coat from the resting coordinates. [room-prone-hana.js](../../room-prone-hana.js) handles head turns, individual foreleg articulation, blinks and responses to touch.
 
 Geometry SHA-256 `ddae5d8d2fc5fe42f1e3952f7040b4edcd4d9de5541afd7906b565381fdd57de`.

@@ -99,11 +99,12 @@
   },
   "appearance": {
     "usedViews": 6,
-    "sourceType": "user-approved generated multi-view appearance references; not a measured scan",
-    "registration": "four cardinal views plus two separately calibrated front obliques, anchored in immutable rest coordinates",
+    "sourceType": "existing Rana portrait and derived multi-view modeling references",
+    "registration": "four cardinal views and two front obliques in rest coordinates, with the original high-resolution portrait registered at both irises, nose and flank",
     "noseLeather": "conformal source-nose paint on same mesh with 0.012m forward relief",
     "contactOcclusion": "17 percent maximum on 0 to 16mm downward and grazing underside",
-    "dynamicLightMix": 0.32
+    "dynamicLightMix": { "coat": 0.63, "eyesAndNose": 0.91 },
+    "outerCoat": "directional guard hairs attached to the animated surface with pressure-dependent lay"
   },
   "layout": {
     "header": "HANA ASCII then uint32 vertexCount and uint32 indexCount, little endian",
