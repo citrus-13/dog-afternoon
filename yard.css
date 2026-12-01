@@ -78,13 +78,15 @@ legend { margin-bottom:8px; font-size:14px; font-weight:600; }
 #view[data-touching] { cursor: pointer; }
 
 .dog-title { gap:8px; align-items:center; }
-#call {
-  min-height:44px; min-width:44px; position:relative; isolation:isolate;
+#call,#offer {
+  min-height:44px; min-width:44px; flex:none; position:relative; isolation:isolate;
   border:0; background:transparent; color:#fff9ef; padding:0 10px; font-size:13px;
 }
-#call::before {
+#call::before,#offer::before {
   content:""; position:absolute; z-index:-1; inset:9px 0; border-radius:14px;
   background:rgb(40 34 29 / .76); border:1px solid rgb(255 246 230 / .35);
 }
+#offer[aria-pressed=true] { color:#332b24; }
+#offer[aria-pressed=true]::before { background:#f7ecdb; border-color:#f7ecdb; }
 #hint { line-height:1.35; }
 @media (max-width:370px) { .actions { gap:5px; } .actions button { font-size:14px; } }

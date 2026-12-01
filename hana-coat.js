@@ -73,6 +73,52 @@ const sampling = `
 const leftEye = 'vec3(-.06216, .309, .39838)';
 const rightEye = 'vec3(.03108, .315, .40727)';
 
+// Short stroke segments stay attached to the coat as the dog moves. Each
+// segment relaxes independently, from the oldest part of the stroke first.
+const TRACKS = 6;
+const strokeField = `
+  uniform vec4 trackStart[${TRACKS}];
+  uniform vec3 trackEnd[${TRACKS}];
+  float combAt(vec3 p,out vec3 flow) {
+    float strongest=0.; flow=vec3(0.);
+    for(int i=0;i<${TRACKS};i++){
+      if(trackStart[i].w<.012) continue;
+      vec3 start=trackStart[i].xyz, path=trackEnd[i]-start;
+      float length2=max(.000001,dot(path,path));
+      float along=clamp(dot(p-start,path)/length2,0.,1.);
+      float load=(1.-smoothstep(.007,.036,length(p-start-path*along)))*trackStart[i].w;
+      if(load>strongest){strongest=load; flow=path*inversesqrt(length2);}
+    }
+    return strongest;
+  }`;
+
+function strokeTrail() {
+  const starts=Array.from({length:TRACKS},()=>new THREE.Vector4(0,0,0,0));
+  const ends=Array.from({length:TRACKS},()=>new THREE.Vector3());
+  const last=new THREE.Vector3(), start=new THREE.Vector3(), leg=new THREE.Vector3(), next=new THREE.Vector3();
+  let current=-1, linked=false;
+  return {starts,ends,update(dt,site,moved,load) {
+    const fade=Math.exp(-dt*2.7);
+    for (const mark of starts) mark.w*=fade;
+    if (!site) { linked=false; return; }
+    next.subVectors(site,last);
+    const distance=next.lengthSq();
+    if (linked && moved && distance>.000002 && distance<.009) {
+      let extend=false;
+      if (current>=0 && starts[current].w>.10 && last.distanceToSquared(ends[current])<.000025) {
+        start.copy(starts[current]); leg.subVectors(last,start);
+        extend=start.distanceToSquared(site)<.0008 && leg.dot(next)>0;
+      }
+      if (!extend) {
+        current=(current+1)%TRACKS;
+        starts[current].set(last.x,last.y,last.z,0);
+      }
+      ends[current].copy(site); starts[current].w=Math.max(load,starts[current].w);
+    }
+    last.copy(site); linked=true;
+  }};
+}
+
 // An alpha atlas of tapered, slightly wavy filaments. Adjacent fibres follow
 // the same lock but have different tips. Mipmaps integrate them at phone size.
 function strandAlpha() {
@@ -102,9 +148,11 @@ function strandAlpha() {
 
 export function createCoat(body, atlas, diagonal, portrait) {
   const alpha = strandAlpha();
+  const trail=strokeTrail();
   const uniforms = {
     hanaAtlas:{value:atlas}, hanaDiagonal:{value:diagonal}, hanaPortrait:{value:portrait}, fibreAlpha:{value:alpha},
     touchSite:{value:new THREE.Vector4(0,-10,0,0)}, brush:{value:new THREE.Vector4()},
+    trackStart:{value:trail.starts}, trackEnd:{value:trail.ends},
     lid:{value:0}, viewport:{value:new THREE.Vector2(1,1)}, furExposure:{value:1}
   };
   const material = new THREE.MeshStandardMaterial({ roughness:.96 });
@@ -113,7 +161,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
     shader.vertexShader = 'attribute vec3 restPosition, restNormal; varying vec3 coatRest, coatNormal, coatPosition;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       coatRest=restPosition; coatNormal=restNormal; coatPosition=position;`);
-    shader.fragmentShader = sampling + `
+    shader.fragmentShader = sampling + strokeField + `
       varying vec3 coatRest, coatNormal, coatPosition;
       uniform float lid;
       uniform vec4 touchSite;
@@ -131,11 +179,13 @@ export function createCoat(body, atlas, diagonal, portrait) {
       float eyeGloss = socket*(1.-covered)*(1.-smoothstep(.10,.23,dot(colour,vec3(.25,.55,.20))));
       float wet = max(eyeGloss, leather);
       float contact = touchSite.w * (1.-smoothstep(.008,.047,distance(coatPosition,touchSite.xyz))) * (1.-wet);
-      float napHeight = dot(colour, vec3(.24,.57,.19))*(1.-wet)*(1.-.7*contact);
-      diffuseColor.rgb *= colour * (1.-.10*contact);
+      vec3 comb;
+      float parted=combAt(p,comb)*(1.-wet);
+      float napHeight=dot(colour,vec3(.24,.57,.19))*(1.-wet)*(1.-.7*max(contact,parted));
+      diffuseColor.rgb *= colour*(1.-.10*contact)*(1.+parted*(.065*comb.y-.13));
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(.96, .29, wet);`);
+      roughnessFactor = mix(.96-.12*parted, .29, wet);`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
       vec3 rx = cross(dy,normal), ry = cross(normal,dx);
@@ -148,7 +198,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => 'hana-groom-1';
+  material.customProgramCacheKey = () => 'hana-strokes-2';
 
   const geo = new THREE.BufferGeometry(), roots = [], rest = body.getAttribute('restPosition');
   for (const name of ['position','normal','restPosition','restNormal']) geo.setAttribute(name, body.getAttribute(name));
@@ -163,7 +213,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
   geo.setIndex(roots);
   const fibreMaterial = new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false,
-    vertexShader:sampling + `
+    vertexShader:sampling + strokeField + `
       attribute vec3 restPosition, restNormal;
       uniform vec4 touchSite, brush;
       uniform vec2 viewport;
@@ -184,10 +234,15 @@ export function createCoat(body, atlas, diagonal, portrait) {
         vec3 axis=cross(n0,n);
         tangent+=cross(axis,tangent)+cross(axis,cross(axis,tangent))/max(.05,1.+dot(n,n0));
         tangent=normalize(tangent+vec3(.0001));
-        float press=touchSite.w*(1.-smoothstep(.009,.051,distance(position,touchSite.xyz)));
+        vec3 comb;
+        float parted=combAt(p,comb);
+        comb-=n0*dot(comb,n0);
+        comb+=cross(axis,comb)+cross(axis,cross(axis,comb))/max(.05,1.+dot(n,n0));
+        float contact=touchSite.w*(1.-smoothstep(.009,.051,distance(position,touchSite.xyz)));
+        float press=max(contact,.82*parted);
         float lengthM=mix(.011,.026,c)*mix(.75,1.18,smoothstep(.02,.12,p.y));
         vec3 growth=(tangent*(.82+.14*a)+n*(.54+.18*b)*(1.-.91*press))*lengthM;
-        growth+=.012*brush.xyz*brush.w*press;
+        growth+=.012*brush.xyz*brush.w*contact+.016*comb*parted;
         vec4 root=modelViewMatrix*vec4(position,1.);
         vec4 tip=modelViewMatrix*vec4(position+growth,1.);
         vec4 clip0=projectionMatrix*root, clip1=projectionMatrix*tip;
@@ -233,7 +288,8 @@ export function createCoat(body, atlas, diagonal, portrait) {
   };
   return {
     material, hairs,
-    setPose(lid, site, pressure, direction, travel) {
+    setPose(lid, site, pressure, direction, travel, dt, restContact, moved) {
+      trail.update(dt,restContact,moved,pressure);
       uniforms.lid.value=lid;
       uniforms.touchSite.value.set(site.x,site.y,site.z,pressure);
       uniforms.brush.value.set(direction.x,direction.y,direction.z,travel);

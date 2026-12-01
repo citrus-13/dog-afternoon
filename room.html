@@ -10,13 +10,13 @@
   <meta property="og:description" content="来客厅陪哈娜玩一会儿。">
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-companion-1">
   <link rel="icon" href="./assets/room/hana-icon.png">
-  <link rel="stylesheet" href="./yard.css?v=hana-companion-1">
+  <link rel="stylesheet" href="./yard.css?v=hana-hand-1">
   <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
 </head>
 <body>
   <main id="yard" aria-label="客厅">
     <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/room/hana-cover-mobile.jpg?v=hana-companion-1"><img src="./assets/room/hana-cover.jpg?v=hana-companion-1" alt="" fetchpriority="high"></picture>
-    <canvas id="view" tabindex="0" aria-label="客厅里的哈娜。按住前爪握手，轻点地毯唤她，拖动地板环视，双指缩放。方向键环视或移动玩具，滚球时按回车把球滚给她。"></canvas>
+    <canvas id="view" tabindex="0" aria-label="客厅里的哈娜。顺脸颊或挠下巴，按住前爪握手。点伸手后在鼻尖边按住，左右键或回车也能递手。轻点地毯唤她，拖动环视，双指缩放。滚球时按回车推球。"></canvas>
     <header class="yard-header">
       <button id="journal" class="glass back" type="button" aria-label="喂食手账">手账</button>
       <h1>客厅</h1>
@@ -24,7 +24,7 @@
     </header>
     <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="load-message">正在打开客厅…</span><button id="reload" type="button" hidden>重新打开</button><a id="flat-fallback" href="./?view=pets" hidden>使用照片模式</a></div>
     <section class="tools" aria-label="与狗狗互动">
-      <div class="dog-title"><h2 id="dog-name">哈娜</h2><button id="call" type="button" disabled>唤她</button><span id="hint" role="status" aria-live="polite">按住前爪握手 · 拖地毯环视</span></div>
+      <div class="dog-title"><h2 id="dog-name">哈娜</h2><button id="call" type="button" disabled>唤她</button><button id="offer" type="button" aria-pressed="false" disabled>伸手</button><span id="hint" role="status" aria-live="polite">按住前爪握手 · 拖地毯环视</span></div>
       <div class="actions">
         <button id="pet" type="button" disabled>摸摸她</button>
         <button id="meal" class="main-action" type="button" disabled>添狗粮</button>
@@ -53,6 +53,6 @@
     <details class="credit"><summary>场景素材</summary><p><a href="./assets/room/LICENSE.md">查看素材与许可</a></p></details>
   </dialog>
   <noscript>请启用 JavaScript 进入客厅。</noscript>
-  <script type="module" src="./yard.js?v=hana-companion-1"></script>
+  <script type="module" src="./yard.js?v=hana-hand-1"></script>
 </body>
 </html>

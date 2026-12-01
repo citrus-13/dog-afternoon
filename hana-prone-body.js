@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCoat } from './hana-coat.js?v=hana-companion-1';
+import { createCoat } from './hana-coat.js?v=hana-hand-1';
 
 // Six calibrated views from the generated reference views paint one closed
 // reconstructed volume. Sampling is anchored to immutable REST coordinates so
