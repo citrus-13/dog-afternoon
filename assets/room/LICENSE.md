@@ -17,12 +17,22 @@ The source depicts a furnished timber lounge with sofas, lamps, side tables and 
 - `room-panorama.webp`: source tonemapped panorama resized to 6144×3072 with Lanczos, WebP quality 80; 850,874 bytes.
 - `room-panorama-4k.webp`: same photograph resized to 4096×2048 with Lanczos, WebP quality 77; 361,890 bytes. Used for narrow screens, coarse pointers, save-data and smaller GPU texture limits.
 - `room.hdr`: unmodified 1024×512 source RGBE HDR; 1,631,135 bytes. SHA-256 `f160ef7575e24a634f120f31f67c480923aa46f589ed4987756f9a8f1c5c1433`.
-- `room-backdrop.jpg`: 1600×1000 perspective view produced by ray projection of that same photograph onto the same estimated room enclosure, at the original backdrop capture direction `(0.86, 0.21, 0.64)`, 2.18 m distance, 36-degree vertical field of view, approximate dog center `(0, 0.43, 0.045)`. This empty-room view is used on the care page. The live room and its cover images frame Hana from the front. No additional content was synthesized.
+- `room-backdrop.jpg`: 1600×1000 perspective view produced by ray projection of that same photograph onto the same estimated room enclosure, at the original backdrop capture direction `(0.86, 0.21, 0.64)`, 2.18 m distance, 36-degree vertical field of view, approximate dog center `(0, 0.43, 0.045)`. This empty-room view is used on the care page. The live room and its covers use the modeled interior below. No additional content was synthesized.
 
-## Scene reconstruction
+## Interactive three-dimensional room
 
-The environment uses estimated capture height 1.48 m, ceiling 3.05 m, yaw −1.285 rad, and four upright walls at 4.1, 4.7, 5.1 and 5.5 m from the capture position. Spherical photographic rays intersect the floor, ceiling or nearest wall. This keeps the floor level and walls upright. It is an image-based shallow enclosure, not a fully modeled or surveyed room: furnishings retain photographic detail but have limited depth/parallax accuracy during large camera moves. Furniture-specific depth boxes were rejected after visual inspection because they introduced discontinuities. The floor overlays only the animated dog's shadow at opacity 0.22. A receiver-only 5×5 binomial PCF filter softens its edge over approximately 6 cm, while the dog's separately anchored foot contact shading remains unchanged.
+The playable room has modeled walls, window opening, curtains, door, floor and rug. Furniture is independent geometry and can be seen from all sides. The older photographic lounge panorama and care-page backdrop above belong to the earlier room. The original lighting HDR is used for indoor reflections.
 
-Lighting uses this room's HDR reflections, a subdued window-directed key and warm indoor fill. The viewer's device hour controls a gentle daytime-to-evening grade and fill change; no live weather or precise solar calculation is claimed. Disposal releases panorama, HDR, PMREM, mesh/material and shadow resources and restores prior scene environment state.
+Poly Haven provides the following CC0 assets. Furniture was packed into self-contained glTF binary files, with smaller JPEG texture maps. The cabinet and potted plant were simplified for mobile displays.
 
-Three.js is MIT licensed; see `../../vendor/three-r180/LICENSE`.
+- [Sofa 03](https://polyhaven.com/a/sofa_03)
+- [Mid-Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair)
+- [Side Table 01](https://polyhaven.com/a/side_table_01)
+- [Modern Wooden Cabinet](https://polyhaven.com/a/modern_wooden_cabinet)
+- [Potted Plant 02](https://polyhaven.com/a/potted_plant_02)
+- [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet), [Rough Linen](https://polyhaven.com/a/rough_linen), [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02). The room uses resized WebP color and surface-detail maps with a subdued oak grade and an original woven rug motif.
+- The window view and framed canopy photograph are crops of [Studio Garden](https://polyhaven.com/a/studio_garden), documented in [the garden asset credits](../yard/ENV-LICENSE.md).
+
+Hana is an original articulated three-dimensional interpretation of the existing grey and white portrait. The coat uses sampled white and grey patches of the portrait. The eye, muzzle, ears, legs, body and tail are modeled on all sides. No external model is used for the dog. Cover images are stills of the playable scene.
+
+Three.js and its bundled loaders and controls are MIT licensed. See [Three.js license](../../vendor/three-r180/LICENSE).

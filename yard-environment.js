@@ -1,152 +1,207 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
-const asset = name => new URL(`./assets/room/${name}?v=warm-lounge-1`, import.meta.url).href;
-const CAPTURE_HEIGHT = 1.48;
-// Hana faces the camera along +Z; keep the sofa behind her.
-const ROOM_YAW = -1.285;
-const CEILING_HEIGHT = 3.05;
-
-// A real CC0 photograph of a furnished timber lounge. The low-poly enclosure
-// keeps the floor flat and walls upright, with gentle parallax around the dog.
-// These dimensions are photographic estimates, not a surveyed room model.
-const BOUNDARIES = [
-  { u: 0, distance: 4.1 }, { u: .25, distance: 4.7 },
-  { u: .5, distance: 5.1 }, { u: .75, distance: 5.5 },
-].map(({ u, distance }) => ({
-  x: Math.cos((u - .5) * Math.PI * 2),
-  z: Math.sin((u - .5) * Math.PI * 2), distance,
-}));
-function roomGeometry(compact) {
-  const geometry = new THREE.SphereGeometry(20, compact ? 256 : 384, compact ? 128 : 192);
-  geometry.scale(1, 1, -1);
-  const positions = geometry.attributes.position;
-  const ray = new THREE.Vector3();
-  for (let i = 0; i < positions.count; i++) {
-    ray.fromBufferAttribute(positions, i).normalize();
-    let distance = 20;
-    if (ray.y < 0) distance = Math.min(distance, -CAPTURE_HEIGHT / ray.y);
-    if (ray.y > 0) distance = Math.min(distance, (CEILING_HEIGHT - CAPTURE_HEIGHT) / ray.y);
-    for (const boundary of BOUNDARIES) {
-      const facing = ray.x * boundary.x + ray.z * boundary.z;
-      if (facing > 0) distance = Math.min(distance, boundary.distance / facing);
-    }
-    positions.setXYZ(i, ray.x * distance, ray.y * distance + CAPTURE_HEIGHT, ray.z * distance);
-  }
-  positions.needsUpdate = true;
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-function daylightAt(date) {
-  const hour = date.getHours() + date.getMinutes() / 60;
-  // Gentle seasonal-neutral local-time adaptation: the photographed lamps stay
-  // on, while window fill eases down after dusk. We do not invent weather data.
-  return THREE.MathUtils.smoothstep(hour, 6, 9) * (1 - THREE.MathUtils.smoothstep(hour, 17, 20));
-}
+const url = name => new URL('./assets/room/' + name, import.meta.url).href;
+const FLOOR = -.018, WALL = 3.95, HEIGHT = 3.05;
 
 export async function createYardEnvironment(scene, renderer) {
-  const root = new THREE.Group();
-  root.name = 'living-room-environment';
-  const resources = new Set();
-  const keep = resource => { resources.add(resource); return resource; };
-  const compact = renderer.domElement.clientWidth < 700 || matchMedia('(pointer: coarse)').matches ||
-    navigator.connection?.saveData || renderer.capabilities.maxTextureSize < 6144;
-  const loaded = await Promise.allSettled([
-    new THREE.TextureLoader().loadAsync(asset(compact ? 'room-panorama-4k.webp' : 'room-panorama.webp')),
-    new HDRLoader().loadAsync(asset('room.hdr')),
-  ]);
-  if (loaded.some(result => result.status === 'rejected')) {
-    for (const result of loaded) if (result.status === 'fulfilled') result.value.dispose();
-    throw loaded.find(result => result.status === 'rejected').reason;
+  const room = new THREE.Group();
+  room.name = 'FurnishedLivingRoom';
+  const textures = new THREE.TextureLoader(), models = new GLTFLoader();
+  const stock = [
+    ['wood', textures.loadAsync(url('parquet.webp'))],
+    ['woodNormal', textures.loadAsync(url('parquet-normal.webp'))],
+    ['cloth', textures.loadAsync(url('linen.webp'))],
+    ['plaster', textures.loadAsync(url('plaster.webp'))],
+    ['garden', textures.loadAsync(url('garden-window.webp'))],
+    ['art', textures.loadAsync(url('canopy-print.webp'))],
+    ['hdr', new HDRLoader().loadAsync(url('room.hdr'))],
+    ...['sofa_03','mid_century_lounge_chair','side_table_01','modern_wooden_cabinet','potted_plant_02']
+      .map(name => [name, models.loadAsync(url(name + '.glb'))]),
+  ];
+  const loaded = await Promise.allSettled(stock.map(([, request]) => request));
+  function free(root) {
+    const disposable = new Set();
+    root.traverse(node => {
+      if (node.geometry) disposable.add(node.geometry);
+      for (const mat of [].concat(node.material || [])) {
+        disposable.add(mat);
+        for (const v of Object.values(mat)) if (v?.isTexture) disposable.add(v);
+      }
+    });
+    disposable.forEach(v => v.dispose());
   }
-  const [panorama, hdr] = loaded.map(result => keep(result.value));
-  panorama.colorSpace = THREE.SRGBColorSpace;
-  panorama.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const roomMaterial = keep(new THREE.MeshBasicMaterial({ map: panorama, toneMapped: false }));
-  const room = new THREE.Mesh(keep(roomGeometry(compact)), roomMaterial);
-  room.name = 'photographic-furnished-living-room';
-  room.rotation.y = ROOM_YAW;
-  root.add(room);
-  scene.add(root);
-  const previous = {
-    background: scene.background, environment: scene.environment,
-    intensity: scene.environmentIntensity, rotation: scene.environmentRotation.clone(),
-  };
-  scene.background = new THREE.Color(0x514331);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environment = keep(pmrem.fromEquirectangular(hdr));
-  pmrem.dispose();
-  scene.environment = environment.texture;
-  scene.environmentRotation.y = ROOM_YAW;
-
-  // Broad window on the left of the sofa. Unlike outdoor sun, this is a subdued
-  // indoor key; the actual photographed HDR provides the warm room reflections.
-  const windowAzimuth = (.265 - .5) * Math.PI * 2;
-  const sunDirection = new THREE.Vector3(Math.cos(windowAzimuth), .58, Math.sin(windowAzimuth))
-    .normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), ROOM_YAW);
-  const windowLight = new THREE.DirectionalLight(0xffedda, 1.3);
-  windowLight.target.position.set(0, .28, 0);
-  windowLight.position.copy(sunDirection).multiplyScalar(5).add(windowLight.target.position);
-  windowLight.castShadow = true;
-  windowLight.shadow.mapSize.setScalar(compact ? 1024 : 2048);
-  Object.assign(windowLight.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: .5, far: 9 });
-  windowLight.shadow.normalBias = .006;
-  windowLight.shadow.bias = -.00012;
-  windowLight.shadow.radius = 3;
-  root.add(windowLight, windowLight.target);
-  const lampFill = new THREE.HemisphereLight(0xffdfb1, 0x715036, .28);
-  root.add(lampFill);
-  const contactMaterial = keep(new THREE.ShadowMaterial({
-    color: 0x251a11, opacity: .22, depthWrite: false,
-  }));
-  // PCFSoftShadowMap ignores LightShadow.radius. Give only the floor receiver a
-  // small 5×5 binomial filter (about 6 cm across) for broad indoor window light.
-  // Hana's contact shadow stays beneath the resting body.
-  contactMaterial.onBeforeCompile = shader => {
-    const weights = [1, 4, 6, 4, 1];
-    const taps = [];
-    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-      taps.push(`${weights[x + 2] * weights[y + 2]}.0 * texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${x}.0, ${y}.0 ) * 0.005, shadowCoord.z )`);
+  if (loaded.some(res => res.status === 'rejected')) {
+    for (const res of loaded) if (res.status === 'fulfilled') {
+      if (res.value.scene) free(res.value.scene); else res.value.dispose();
     }
-    const chunks = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
-      /#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?(?=#elif defined\( SHADOWMAP_TYPE_VSM \))/,
-      `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\nshadow = ( ${taps.join(' + ')} ) / 256.0;\n`,
-    );
-    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', chunks);
-  };
-  contactMaterial.customProgramCacheKey = () => 'indoor-floor-pcf-5x5-v1';
-  const contact = new THREE.Mesh(keep(new THREE.PlaneGeometry(5, 5)), contactMaterial);
-  contact.name = 'living-room-contact-shadow-receiver';
-  contact.rotation.x = -Math.PI / 2;
-  contact.position.y = .002;
-  contact.receiveShadow = true;
-  root.add(contact);
+    throw loaded.find(res => res.status === 'rejected').reason;
+  }
+  const assets = Object.fromEntries(stock.map(([key],i) => [key,loaded[i].value]));
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  for (const t of ['wood','cloth','plaster','garden','art']) assets[t].colorSpace=THREE.SRGBColorSpace;
+  function repeat(t,x,y) {
+    t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(x,y); t.anisotropy=anisotropy;
+  }
+  repeat(assets.wood,4,4); repeat(assets.woodNormal,4,4); repeat(assets.cloth,12,16); repeat(assets.plaster,4,2);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const reflection = pmrem.fromEquirectangular(assets.hdr);
+  pmrem.dispose(); assets.hdr.dispose();
+  const previous = {background:scene.background,environment:scene.environment,intensity:scene.environmentIntensity};
+  scene.environment=reflection.texture; scene.background=new THREE.Color(0xd0c1a8);
 
-  let lastMinute = -1;
-  function update() {
-    const now = new Date(), minute = now.getHours() * 60 + now.getMinutes();
-    if (minute === lastMinute) return;
-    lastMinute = minute;
-    const daylight = daylightAt(now);
-    roomMaterial.color.setRGB(.79 + daylight * .21, .74 + daylight * .26, .67 + daylight * .33);
-    scene.environmentIntensity = .48 + daylight * .14;
-    windowLight.intensity = .7 + daylight * .65;
-    lampFill.intensity = .34 - daylight * .10;
+  const material = (color, options={}) => new THREE.MeshStandardMaterial({color,roughness:.8,...options});
+  const walnut=material(0x66412a), oak=material(0xa9825b), ivory=material(0xe4d7bf), black=material(0x38362f);
+  const brass=material(0x967445,{metalness:.55,roughness:.44}), pottery=material(0x928a6f,{roughness:.49});
+  const plaster=material(0xe4d9c4,{bumpMap:assets.plaster,bumpScale:.007});
+  const wallTint=material(0xaaa590,{bumpMap:assets.plaster,bumpScale:.006});
+  const cube=new THREE.BoxGeometry(1,1,1);
+  function addMesh(name,geo,mat,x,y,z,parent=room) {
+    const m=new THREE.Mesh(geo,mat);m.name=name;m.position.set(x,y,z);
+    m.receiveShadow=true;m.castShadow=true;parent.add(m);return m;
+  }
+  function box(name,x,y,z,w,h,d,mat,parent=room) {
+    const m=addMesh(name,cube,mat,x,y,z,parent);m.scale.set(w,h,d);return m;
+  }
+  function plane(name,w,h,mat,x,y,z,rx=0,ry=0) {
+    const m=addMesh(name,new THREE.PlaneGeometry(w,h),mat,x,y,z);m.rotation.set(rx,ry,0,'YXZ');
+    m.castShadow=false;return m;
+  }
+  function cylinder(name,x,y,z,top,bottom,h,mat) {
+    return addMesh(name,new THREE.CylinderGeometry(top,bottom,h,40),mat,x,y,z);
+  }
+  function furniture(key,x,z,rotation=0){
+    const model=assets[key].scene;model.position.set(x,FLOOR,z);model.rotation.y=rotation;
+    model.traverse(n=>{if(n.isMesh){n.castShadow=n.receiveShadow=true;}});
+    room.add(model);
+  }
+  const floorMat=material(0xe4d8c8,{map:assets.wood,normalMap:assets.woodNormal,
+    normalScale:new THREE.Vector2(.29,.29),roughness:.63});
+  plane('Oak parquet',WALL*2,WALL*2,floorMat,0,FLOOR,0,-Math.PI/2);
+  const rugMat=material(0xc9bdab,{map:assets.cloth,bumpMap:assets.cloth,bumpScale:.0018});
+  // A low-contrast lozenge weave follows the real linen thread texture.
+  rugMat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec2 ruv=vMapUv/vec2(12.,16.);
+      float yarn=texture2D(map,vMapUv).r;
+      diffuseColor.rgb=diffuse*mix(.79,1.03,smoothstep(.045,.65,yarn));
+      vec2 knot=abs(fract(ruv*vec2(4.,5.))-.5);
+      float diamond=abs(knot.x+knot.y-.50);
+      float line=1.-smoothstep(.004,.012,diamond);
+      float warp=0.85+0.15*sin(vMapUv.x*88.+vMapUv.y*19.);
+      float edging=smoothstep(.04,.07,min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y)));
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.62,.54,.48),edging*line*warp);
+    `);
+  };
+  const trimMat=material(0x897460), narrowMat=material(0xc6ad8d);
+  plane('Woven wool rug',2.52,2.95,rugMat,0,-.002,0,-Math.PI/2);
+  for(const s of [-1,1]) {
+    for(const [off,wide,mat] of [[.055,.019,trimMat],[.087,.009,narrowMat],[.105,.007,trimMat]]){
+      plane('Woven border',2.52-2*off,wide,mat,0,-.0017,s*(1.475-off),-Math.PI/2);
+      plane('Woven selvedge',wide,2.95-2*off,mat,s*(1.26-off),-.0017,0,-Math.PI/2);
+    }
+  }
+
+  // The left wall is built around a real opening. All four walls, furniture
+  // backs and the room beyond the dog have their own depth as the camera moves.
+  plane('Rear wall',WALL*2,HEIGHT,plaster,0,HEIGHT/2,-WALL);
+  plane('Front wall',WALL*2,HEIGHT,wallTint,0,HEIGHT/2,WALL,0,Math.PI);
+  plane('Right wall',WALL*2,HEIGHT,plaster,WALL,HEIGHT/2,0,0,-Math.PI/2);
+  plane('Ceiling',WALL*2,WALL*2,material(0xf0e5d5,{emissive:0xc2b7a4,emissiveIntensity:.21}),0,HEIGHT,0,Math.PI/2);
+  for (const [cy,cz,h,w] of [[.34,0,.68,2.65],[2.78,0,.54,2.65],[HEIGHT/2,-2.6375,HEIGHT,2.625],[HEIGHT/2,2.6375,HEIGHT,2.625]]) {
+    const m=box('Window wall',-WALL,cy,cz,.12,h,w,plaster);m.castShadow=false;
+  }
+  for(const s of [-1,1]){
+    box('Skirting',0,.055,s*(WALL-.02),WALL*2,.115,.045,ivory);
+    box('Skirting',s*(WALL-.02),.055,0,.045,.115,WALL*2,ivory);
+  }
+  const outside=new THREE.MeshBasicMaterial({map:assets.garden,color:0xdfdbc7,toneMapped:false});
+  plane('Garden beyond window',5.7,3.8,outside,-WALL-1.6,1.58,0,0,Math.PI/2);
+  for(const z of [-1.34,0,1.34]) box('Window stile',-WALL+.07,1.61,z,.12,1.90,.048,ivory);
+  for(const y of [.68,1.63,2.52]) box('Window rail',-WALL+.07,y,0,.12,.045,2.73,ivory);
+  box('Oak window sill',-WALL+.12,.665,0,.33,.06,2.94,oak);
+  const curtainMat=material(0xd9cbb3,{side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+    const g=new THREE.PlaneGeometry(.62,2.34,40,9),pos=g.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const u=g.attributes.uv.getX(i),v=g.attributes.uv.getY(i);
+      pos.setZ(i,.039*Math.sin(u*Math.PI*12)+.016*Math.cos(u*22+v*1.6));
+      pos.setX(i,pos.getX(i)*(1.05-.13*v));pos.setY(i,pos.getY(i)+.016*(1-v)*Math.sin(u*18));
+    }
+    g.computeVertexNormals();
+    addMesh('Linen curtain',g,curtainMat,-WALL+.22,1.50,side*1.42).rotation.y=Math.PI/2;
+  }
+  furniture('sofa_03',-1.10,-3.22,.08);
+  furniture('side_table_01',.63,-3.29,-.06);
+  furniture('mid_century_lounge_chair',2.72,-1.80,-.74);
+  furniture('modern_wooden_cabinet',.56,3.38,Math.PI);
+  furniture('potted_plant_02',-2.85,-2.62,.35);
+  assets.potted_plant_02.scene.scale.setScalar(1.16);
+  box('Print frame',-1.10,1.87,-WALL+.055,1.98,.90,.055,walnut);
+  box('Cotton mat',-1.10,1.87,-WALL+.087,1.93,.85,.009,ivory);
+  plane('Canopy photograph',1.69,.64,material(0xffffff,{map:assets.art}),-1.10,1.87,-WALL+.096);
+
+  // A working lamp on the end table gives a visible local pool of warm light.
+  const tableY=.55+FLOOR;
+  cylinder('Lamp foot',.63,tableY+.022,-3.29,.116,.13,.044,brass);
+  cylinder('Stoneware lamp',.63,tableY+.18,-3.29,.092,.125,.29,pottery);
+  cylinder('Lamp neck',.63,tableY+.355,-3.29,.025,.025,.11,brass);
+  const shadeMat=material(0xf1dfbc,{emissive:0xffbc76,emissiveIntensity:.22,side:THREE.DoubleSide});
+  cylinder('Linen lampshade',.63,tableY+.54,-3.29,.18,.275,.29,shadeMat);
+  const lamp=new THREE.PointLight(0xffbf86,14,4,2);lamp.position.set(.63,1.16,-3.14);room.add(lamp);
+
+  // Subtle ground occlusion locates the furniture even outside the sun patch.
+  const aoCanvas=document.createElement('canvas');aoCanvas.width=aoCanvas.height=128;
+  const ao=aoCanvas.getContext('2d'),gradient=ao.createRadialGradient(64,64,0,64,64,64);
+  gradient.addColorStop(0,'rgba(49,32,21,.48)');gradient.addColorStop(.54,'rgba(49,32,21,.34)');
+  gradient.addColorStop(1,'rgba(49,32,21,0)');ao.fillStyle=gradient;ao.fillRect(0,0,128,128);
+  const contactMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(aoCanvas),transparent:true,depthWrite:false,toneMapped:false});
+  for(const [x,z,width,depth] of [[-1.1,-3.22,3.1,1.28],[2.72,-1.8,1.56,1.48],[.56,3.38,2.7,.96],[-2.85,-2.62,.91,.85],[.63,-3.29,.70,.65]]){
+    const patch=plane('Furniture contact shade',width,depth,contactMat,x,FLOOR+.001,z,-Math.PI/2);
+    patch.receiveShadow=false;
+  }
+  for(const side of [-1,1]){
+    box('Picture rail',0,2.91,side*(WALL-.027),WALL*2,.045,.055,ivory);
+    box('Picture rail',side*(WALL-.027),2.91,0,.055,.045,WALL*2,ivory);
+  }
+
+  // Door and joinery on separate walls make the reverse view identifiable.
+  const door=material(0xa98461);
+  box('Door jamb',WALL-.038,1.11,1.48,.085,2.24,1.08,walnut);
+  box('Oak door',WALL-.093,1.09,1.48,.042,2.18,1.0,door);
+  for(const z of [1.075,1.89])box('Door moulding',WALL-.127,1.13,z,.013,1.91,.022,oak);
+  for(const y of [.18,1.06,2.08])box('Door moulding',WALL-.127,y,1.48,.013,.022,.83,oak);
+  box('Brass handle',WALL-.17,1.02,1.18,.09,.024,.15,brass);
+  for(const [x,y,z,w,h,depth,c] of [[.12,.694,3.30,.42,.045,.26,0x743f32],[.14,.741,3.30,.39,.042,.23,0xa89b70],[.08,.783,3.31,.37,.036,.25,0x48544d]]) {
+    box('Clothbound book',x,y+FLOOR,z,w,h,depth,material(c)).rotation.y=y*.21;
+  }
+  const mirror=addMesh('Brushed brass mirror edge',new THREE.CylinderGeometry(.445,.445,.024,72),brass,-.57,1.64,WALL-.065);
+  mirror.rotation.x=Math.PI/2;
+  const glass=addMesh('Round wall mirror',new THREE.CircleGeometry(.424,72),material(0xe4ddd3,{metalness:.93,roughness:.13}),-.57,1.64,WALL-.081);
+  glass.rotation.y=Math.PI;
+  const vaseProfile=[[0,0],[.09,0],[.13,.052],[.145,.135],[.12,.20],[.059,.276],[.056,.30],[.047,.30],[.047,.282]];
+  addMesh('Olive ceramic vase',new THREE.LatheGeometry(vaseProfile.map(([x,y])=>new THREE.Vector2(x,y)),40),pottery,1.33,.68+FLOOR,3.38);
+  const fill=new THREE.HemisphereLight(0xffeddb,0xa18b77,1.05);room.add(fill);
+  const key=new THREE.DirectionalLight(0xffe6c6,2.0);key.position.set(-2.39,3.30,1.17);key.target.position.set(.1,.22,-.18);
+  key.castShadow=true;key.shadow.mapSize.setScalar(renderer.domElement.clientWidth<700?1024:2048);
+  Object.assign(key.shadow.camera,{left:-4.6,right:4.6,top:3.3,bottom:-3.3,near:.1,far:11});
+  key.shadow.normalBias=.002;key.shadow.bias=-.00015;room.add(key,key.target);
+  const rim=new THREE.DirectionalLight(0xffddbc,.6);rim.position.set(1.5,2,-2.6);room.add(rim);
+  scene.add(room);
+  let minute=-1;
+  function update(){
+    const now=new Date(),m=now.getHours()*60+now.getMinutes();if(m===minute)return;minute=m;
+    const h=m/60,day=THREE.MathUtils.smoothstep(h,6,9)*(1-THREE.MathUtils.smoothstep(h,17,20));
+    key.intensity=1.1+day*.69;fill.intensity=1.18+day*.2;
+    lamp.intensity=16-day*10;shadeMat.emissiveIntensity=.33-day*.2;
+    outside.color.setRGB(.42+day*.55,.47+day*.5,.53+day*.44);
+    scene.environmentIntensity=.60+day*.15;
   }
   update();
-  return {
-    sunDirection, update,
-    dispose() {
-      root.removeFromParent();
-      scene.background = previous.background;
-      if (scene.environment === environment.texture) {
-        scene.environment = previous.environment;
-        scene.environmentIntensity = previous.intensity;
-        scene.environmentRotation.copy(previous.rotation);
-      }
-      windowLight.shadow.map?.dispose();
-      for (const resource of resources) resource.dispose();
-    },
-  };
+  return {update,dispose(){
+    room.removeFromParent();free(room);reflection.dispose();key.shadow.map?.dispose();
+    scene.environment=previous.environment;scene.background=previous.background;scene.environmentIntensity=previous.intensity;
+  }};
 }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRoomHana } from './room-hana.js?v=hana-1';
+import { createRoomHana } from './room-hana.js?v=hana-volume-2';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
 import { createYardBowl } from './yard-bowl.js?v=living-room-1';
-import { createYardEnvironment } from './yard-environment.js?v=hana-1';
+import { createYardEnvironment } from './yard-environment.js?v=hana-volume-2';
 
 export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNudge, haptics }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -14,20 +14,16 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, .045, 80);
   const controls = new OrbitControls(camera, canvas);
+  // One gesture owner routes a finger to the coat, the toy or the camera.
+  // OrbitControls still enforces the camera limits and maintains its target.
+  controls.disconnect();
+  canvas.style.touchAction='none';
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  controls.enablePan = false;
-  controls.enableDamping = !reduceMotion;
-  controls.dampingFactor = .12;
-  controls.rotateSpeed = .57;
-  controls.zoomSpeed = .75;
-  // Stay within the photographed side of Hana while allowing gentle parallax.
-  controls.minAzimuthAngle = -.19;
-  controls.maxAzimuthAngle = .19;
-  controls.minPolarAngle = 1.29;
-  controls.maxPolarAngle = Math.PI * .49;
-  controls.minDistance = .56;
-  controls.maxDistance = 3.75;
-  controls.target.set(0, .43, .045);
+  controls.minPolarAngle = .57;
+  controls.maxPolarAngle = Math.PI * .48;
+  controls.minDistance = .48;
+  // All furniture is outside this clear orbit around the rug.
+  controls.maxDistance = 2.67;
 
   const resources = await Promise.allSettled([createYardEnvironment(world, renderer), createRoomHana()]);
   if (resources.some(item => item.status === 'rejected')) {
@@ -54,25 +50,24 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   let action = 'idle', actionLeft = 0, grams = 0, running = false, close = false, transitioning = false;
   let raf = 0, last = 0, time = 0, contact = null;
 
-  const width = bounds.max.x-bounds.min.x;
-  const height = bounds.max.y-bounds.min.y;
+  const size = bounds.getSize(new THREE.Vector3());
+  const horizontalSpan = Math.hypot(size.x, size.z);
   function composeView() {
-    const portrait=camera.aspect<1;
-    const verticalTan=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5);
-    const horizontalTan=verticalTan*camera.aspect;
-    let span=width*(portrait ? 1.10 : 1.45);
-    tweenTarget.copy(center);
-    if (close || play.active) {
+    const verticalTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const horizontalTan = verticalTan * camera.aspect;
+    const detail = close || play.active;
+    tweenTarget.copy(center).lerp(face,.13);
+    direction.set(.70, .31, 1).normalize();
+    if (detail) {
       tweenTarget.copy(face);
-      if (play.active) tweenTarget.lerp(play.getWorldPosition(),.25);
-      else tweenTarget.lerp(center,.10);
-      span=width*(close ? .52 : .67);
+      if (play.active) tweenTarget.lerp(play.getWorldPosition(), .28);
+      direction.set(.37, .16, 1).normalize();
     }
-    const distance=Math.max(span/(2*horizontalTan), height*(close ? .94 : 1.36)/(2*verticalTan));
-    const depthAllowance=Math.max(0,bounds.max.z-tweenTarget.z);
-    const radius=THREE.MathUtils.clamp(distance+depthAllowance,controls.minDistance,controls.maxDistance);
-    direction.set(.025,close ? .15 : .22,1).normalize();
-    tweenPosition.copy(tweenTarget).addScaledVector(direction,radius);
+    const width = detail ? (play.active ? .77 : .52) : horizontalSpan * (camera.aspect<1 ? .75 : 1);
+    const height = detail ? (play.active ? .59 : .43) : size.y;
+    const distance = Math.max(width / (2 * horizontalTan * .91), height / (2 * verticalTan * .66));
+    const radius = THREE.MathUtils.clamp(distance + (detail ? .07 : .10), controls.minDistance, controls.maxDistance);
+    tweenPosition.copy(tweenTarget).addScaledVector(direction, radius);
   }
   function homeView() {
     close=false;
@@ -91,8 +86,8 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     renderer.setPixelRatio(dpr);
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
-    // Frame the full lying silhouette, from the front paws to the tip of the tail.
-    const minHorizontal = THREE.MathUtils.degToRad(30);
+    // Keep head, feet and tail in frame as a phone turns between orientations.
+    const minHorizontal = THREE.MathUtils.degToRad(38);
     camera.fov = Math.max(36, THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(minHorizontal/2)/camera.aspect)));
     camera.updateProjectionMatrix();
     composeView();
@@ -104,9 +99,25 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   homeView();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  const fingers = new Set();
+  const fingers = new Map();
+  let orbitFinger = null;
+  let pinch = null;
+  function cameraGesture(yaw=0, tilt=0, zoom=1) {
+    pivot.setFromVector3(direction.copy(camera.position).sub(controls.target));
+    pivot.theta+=yaw;
+    pivot.phi=THREE.MathUtils.clamp(pivot.phi+tilt,controls.minPolarAngle,controls.maxPolarAngle);
+    pivot.radius=THREE.MathUtils.clamp(pivot.radius*zoom,controls.minDistance,controls.maxDistance);
+    camera.position.copy(controls.target).add(direction.setFromSpherical(pivot));
+    controls.update();
+  }
+  function fingerSpan(){
+    const [a,b]=fingers.values();
+    return {distance:Math.max(3,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  }
   let stroke = null;
   const hitPoint = new THREE.Vector3();
+  let hitMesh = null;
+  let previousZone = null;
 
   function pointerRay(event) {
     const rect = canvas.getBoundingClientRect();
@@ -123,6 +134,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       const blocked=ray.intersectObjects(bowlParts,false).some(part => part.object.visible && part.distance<hit.distance);
       if (blocked) return null;
     }
+    hitMesh = hit.object;
     return dog.object.worldToLocal(hitPoint.copy(hit.point));
   }
 
@@ -134,8 +146,10 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   function endStroke() {
     if (stroke && action !== 'eat') { action='idle'; contact=null; actionLeft=0; }
     stroke=null;
+    previousZone=null;
+    delete canvas.dataset.touching;
     toyPointer=null;
-    controls.enableRotate=true;
+
   }
   function sampleStroke(now) {
     if (!stroke) return;
@@ -147,7 +161,8 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       stroke.over=false;
       stroke.speed=0;
       stroke.direction.set(0,0,0);
-      action='idle'; contact=null;
+      action='idle'; contact=null; previousZone=null;
+      delete canvas.dataset.touching;
       return;
     }
     const moved=stroke.x!==stroke.clientX || stroke.y!==stroke.clientY;
@@ -169,37 +184,51 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     stroke.input.strength=strength;
     stroke.input.speed=stroke.speed;
     stroke.input.holding=true;
-    pet(dog.classifyTouch(point),stroke.input);
+    stroke.input.mesh=hitMesh;
+    const zone=dog.classifyTouch(point,hitMesh);
+    canvas.dataset.touching=zone;
+    pet(zone,stroke.input);
     if (moved) haptics.point(stroke.event,tactileState());
   }
   canvas.addEventListener('pointerdown', event => {
     transitioning=false;
-    fingers.add(event.pointerId);
-    if (fingers.size>1) { haptics.cancel();endStroke(); return; }
-    if (event.button!==0 || action==='eat') return;
+    if (event.button!==0) return;
+    fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    // Native touches retain their drag even when the pointer leaves the canvas.
+    if (event.isTrusted && !canvas.hasPointerCapture(event.pointerId)) canvas.setPointerCapture(event.pointerId);
+    if (fingers.size>1) {
+      haptics.cancel();endStroke();orbitFinger=null;pinch=fingerSpan();return;
+    }
     if (play.active) {
       toyPointer=event.pointerId;
-      controls.enableRotate=false;
-      canvas.setPointerCapture(event.pointerId);
       play.steerWorld(pointerRay(event),camera);
       return;
     }
-    const point=hitDog(event);
-    if (!point) return;
+    const point=action==='eat' ? null : hitDog(event);
+    if (!point) { orbitFinger=event.pointerId; return; }
+    previousZone=null;
     const now=performance.now();
     const lastPoint=point.clone(), direction=new THREE.Vector3();
     stroke={id:event.pointerId, event, pointerType:event.pointerType, pressure:event.pressure,
       x:event.clientX,y:event.clientY, clientX:event.clientX,clientY:event.clientY,
       started:now,sampled:now,speed:0,over:true,lastPoint,direction,
       input:{point:lastPoint,direction,strength:.25,speed:0,holding:true}};
-    controls.enableRotate=false;
-    canvas.setPointerCapture(event.pointerId);
     sampleStroke(now);
     haptics.press(event,tactileState());
   }, {capture:true});
 
   canvas.addEventListener('pointermove', event => {
-    if (play.active && toyPointer===event.pointerId) {
+    const finger=fingers.get(event.pointerId);
+    if (!finger) return;
+    const dx=event.clientX-finger.x,dy=event.clientY-finger.y;
+    finger.x=event.clientX;finger.y=event.clientY;
+    if (pinch && fingers.size>=2) {
+      const now=fingerSpan();
+      cameraGesture((pinch.x-now.x)*.007,(pinch.y-now.y)*.005,pinch.distance/now.distance);
+      pinch=now;
+    } else if (orbitFinger===event.pointerId) {
+      cameraGesture(-dx*2*Math.PI/Math.max(340,canvas.clientWidth),-dy*Math.PI/Math.max(420,canvas.clientHeight));
+    } else if (play.active && toyPointer===event.pointerId) {
       play.steerWorld(pointerRay(event),camera);
     } else if (stroke?.id===event.pointerId) {
       stroke.clientX=event.clientX; stroke.clientY=event.clientY;
@@ -209,13 +238,22 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   function release(event) {
     haptics.end(event,tactileState());
     fingers.delete(event.pointerId);
+    if (pinch) {
+      pinch=fingers.size>=2 ? fingerSpan() : null;
+      if (!pinch && fingers.size===1) orbitFinger=fingers.keys().next().value;
+    }
+    if (orbitFinger===event.pointerId) orbitFinger=null;
     if (stroke?.id===event.pointerId || toyPointer===event.pointerId) endStroke();
   }
   canvas.addEventListener('pointerup',release,{capture:true});
   canvas.addEventListener('pointercancel',release,{capture:true});
   canvas.addEventListener('lostpointercapture',release);
-  window.addEventListener('blur',()=>{ fingers.clear(); haptics.cancel(); endStroke(); });
-  canvas.addEventListener('wheel',()=>{ transitioning=false; },{passive:true});
+  window.addEventListener('blur',()=>{ fingers.clear();pinch=null;orbitFinger=null; haptics.cancel(); endStroke(); });
+  canvas.addEventListener('wheel',event=>{
+    event.preventDefault();transitioning=false;
+    const unit=event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
+    cameraGesture(0,0,Math.exp(THREE.MathUtils.clamp(event.deltaY*unit*.0015,-1,1)));
+  },{passive:false});
   canvas.addEventListener('keydown', e => {
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-','Home','Enter',' '].includes(e.key)) return;
     e.preventDefault();
@@ -227,14 +265,10 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     if (e.key === 'Enter' || e.key === ' ') { pet('chest'); return; }
     transitioning = false;
     if (e.key === 'Home') { homeView(); return; }
-    pivot.setFromVector3(direction.copy(camera.position).sub(controls.target));
-    if (e.key === 'ArrowLeft') pivot.theta -= .12;
-    if (e.key === 'ArrowRight') pivot.theta += .12;
-    if (e.key === 'ArrowUp') pivot.phi = Math.max(controls.minPolarAngle,pivot.phi-.1);
-    if (e.key === 'ArrowDown') pivot.phi = Math.min(controls.maxPolarAngle,pivot.phi+.1);
-    if (['+','=','-'].includes(e.key)) pivot.radius=THREE.MathUtils.clamp(pivot.radius*(e.key==='-'?1.12:.89),controls.minDistance,controls.maxDistance);
-    camera.position.copy(controls.target).add(direction.setFromSpherical(pivot));
-    controls.update();
+    const yaw=e.key==='ArrowLeft' ? -Math.PI/12 : e.key==='ArrowRight' ? Math.PI/12 : 0;
+    const tilt=e.key==='ArrowUp' ? -.1 : e.key==='ArrowDown' ? .1 : 0;
+    const zoom=e.key==='-' ? 1.12 : e.key==='+' || e.key==='=' ? .89 : 1;
+    cameraGesture(yaw,tilt,zoom);
   });
   const playContact={target:null};
   function tick(now) {
@@ -267,7 +301,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     cancelAnimationFrame(raf);last=0;
     if (running && !document.hidden) raf=requestAnimationFrame(tick);
   }
-  document.addEventListener('visibilitychange', () => { if(document.hidden) { fingers.clear();endStroke(); } resume(); });
+  document.addEventListener('visibilitychange', () => { if(document.hidden) { fingers.clear();pinch=null;orbitFinger=null;endStroke(); } resume(); });
   window.addEventListener('pageshow', resume);
   window.addEventListener('pagehide', e => {
     cancelAnimationFrame(raf);
@@ -290,7 +324,15 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       composeView();
       transitioning=true;
     },
-    react(kind, input=null) { action=kind; contact=input; actionLeft=1.5; },
+    react(kind, input=null) {
+      if (kind !== 'eat' && kind !== 'idle' && (!input || previousZone !== kind)) {
+        dog.beginTouch(kind,input);
+        previousZone=kind;
+      }
+      action=kind;
+      contact=input;
+      actionLeft=input ? .6 : 1.05;
+    },
     toggleClose() {
       close=!close;
       composeView();

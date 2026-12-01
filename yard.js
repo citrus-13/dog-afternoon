@@ -13,7 +13,7 @@ const toyHint = '拖动绳球，让她用鼻尖碰一碰';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '轻划顺毛 · 双指缩放';
+const gestureHint = '轻摸哈娜 · 拖地板环视';
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
@@ -159,7 +159,7 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=hana-1');
+  const { openYard } = await import('./yard-scene.js?v=hana-volume-2');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;

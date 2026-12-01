@@ -72,3 +72,7 @@ legend { margin-bottom:8px; font-size:14px; font-weight:600; }
 .haptic-setting { padding:8px 13px; min-height:44px; border:1px solid #c8c0b3; border-radius:12px; background:#fffaf0; color:#413b35; }
 .haptic-setting::after { content:' · 关'; }
 .haptic-setting[aria-checked=true]::after { content:' · 开'; }
+
+#view { cursor: grab; }
+#view:active { cursor: grabbing; }
+#view[data-touching] { cursor: pointer; }
