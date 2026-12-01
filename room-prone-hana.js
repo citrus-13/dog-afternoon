@@ -1,0 +1,342 @@
+import * as THREE from 'three';
+import { createHanaProneBody } from './hana-prone-body.js?v=hana-prone-1';
+
+const ZONES = ['pet', 'ear', 'nose', 'chest', 'back', 'paw', 'tail'];
+const clamp = (x, a = 0, b = 1) => THREE.MathUtils.clamp(x, a, b);
+const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+const finite = p => p && [p.x, p.y, p.z].every(Number.isFinite);
+const ease = (x, target, rate, dt) => x + (target - x) * (1 - Math.exp(-rate * dt));
+function vector(value, fallback = [0, 0, 0]) {
+  if (value?.isVector3) return value.clone();
+  if (Array.isArray(value)) return new THREE.Vector3(...value);
+  if (finite(value)) return new THREE.Vector3(value.x, value.y, value.z);
+  return new THREE.Vector3(...fallback);
+}
+function radial(p, center, radii) {
+  return ((p.x - center.x) / radii[0]) ** 2 + ((p.y - center.y) / radii[1]) ** 2 + ((p.z - center.z) / radii[2]) ** 2;
+}
+function shadeFor(bounds, rest) {
+  // Project low fur onto the rug. This puts the darkest contact exactly beneath
+  // the planted toes and belly, including the space between the two forepaws.
+  const width = bounds.max.x - bounds.min.x + .26;
+  const depth = bounds.max.z - bounds.min.z + .26;
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = 160, contact = new Float32Array(size * size);
+  for (let i = 0; i < rest.count; i++) {
+    const height = rest.getY(i) - bounds.min.y;
+    if (height >= .09) continue;
+    const x = Math.round(((rest.getX(i) - center.x) / width + .5) * (size - 1));
+    const y = Math.round((.5 - (rest.getZ(i) - center.z) / depth) * (size - 1));
+    const darkness = .64 * (1 - height / .09) ** 2;
+    for (let row = y - 1; row <= y + 1; row++) {
+      for (let col = x - 1; col <= x + 1; col++) {
+        const cell = row * size + col;
+        contact[cell] = Math.max(contact[cell], darkness);
+      }
+    }
+  }
+  function blur(source, stride) {
+    const result = new Float32Array(source.length);
+    for (let row = 4; row < size - 4; row++) {
+      for (let col = 4; col < size - 4; col++) {
+        const i = row * size + col;
+        result[i] = (6 * source[i] + 4 * (source[i-stride] + source[i+stride])
+          + source[i-2*stride] + source[i+2*stride]) / 16;
+      }
+    }
+    return result;
+  }
+  const shade = blur(blur(contact, 2), 2 * size);
+  const pixels = new Uint8Array(size * size * 4);
+  for (let i = 0; i < shade.length; i++) {
+    const j = i * 4;
+    pixels[j] = 45; pixels[j+1] = 33; pixels[j+2] = 26;
+    pixels[j+3] = Math.round(255 * shade[i]);
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.needsUpdate = true;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, toneMapped:false }));
+  mesh.name = 'HanaProneGroundContact';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(center.x, .0003, center.z);
+  return mesh;
+}
+
+// The body shader projects the multi-view coat from immutable restPosition.
+// This module owns only articulated geometry; the source photo and face remain
+// attached to the same vertices as the head moves, with no animated UV warp.
+export async function createRoomProneHana() {
+  const body = await createHanaProneBody();
+  const { object, surface } = body;
+  if (!surface?.geometry?.attributes?.position) throw new Error('Prone Hana requires an editable unified surface');
+  const geometry = surface.geometry, positions = geometry.attributes.position;
+  const bind = geometry.getAttribute('restPosition') || positions.clone();
+  if (!geometry.getAttribute('restPosition')) geometry.setAttribute('restPosition', bind);
+  const normals = geometry.attributes.normal;
+  const bindNormals = geometry.getAttribute('restNormal') || normals?.clone();
+  if (bindNormals && !geometry.getAttribute('restNormal')) geometry.setAttribute('restNormal', bindNormals);
+  positions.setUsage(THREE.DynamicDrawUsage); normals?.setUsage(THREE.DynamicDrawUsage);
+  geometry.computeBoundingBox();
+  const initialBounds = geometry.boundingBox.clone();
+  const source = body.landmarks || {};
+  const noseRest = vector(source.nose), pivot = vector(source.headPivot);
+  const eyes = (Array.isArray(source.eyes) ? source.eyes : [source.leftEye, source.rightEye]).filter(Boolean).map(p => vector(p));
+  const landmarkProbes = [];
+  object.updateMatrixWorld(true);
+  const landmarkRay = new THREE.Raycaster();
+  function snapFrontalLandmark(p, name) {
+    const supplied = p.clone();
+    const origin = object.localToWorld(new THREE.Vector3(p.x, p.y, initialBounds.max.z + .15));
+    const forward = new THREE.Vector3(0, 0, -1).transformDirection(object.matrixWorld);
+    landmarkRay.set(origin, forward);
+    const hit = landmarkRay.intersectObject(surface, false)[0];
+    if (!hit) throw new Error(`Prone Hana ${name} has no corresponding surface`);
+    const measured = object.worldToLocal(hit.point.clone());
+    if (measured.distanceTo(supplied) > .065) throw new Error(`Prone Hana ${name} needs landmark recalibration`);
+    p.copy(measured); landmarkProbes.push({ name, supplied: supplied.toArray(), measured: measured.toArray() });
+  }
+  snapFrontalLandmark(noseRest, 'nose');
+  eyes.forEach((p, i) => snapFrontalLandmark(p, `eye${i}`));
+  const ears = [vector(source.leftEar), vector(source.rightEar)];
+  const feet = (source.paws || []).map(p => vector(p));
+  const tailBase = vector(source.tailBase), tailTip = vector(source.tailTip);
+  const headForward = Math.max(.12, noseRest.z - pivot.z);
+  const headSpan = Math.max(.11, Math.abs(ears[1].x - ears[0].x) / 2);
+  const pawCeiling = Math.max(.055, ...feet.map(p => p.y + .045));
+  const tailAxis = tailTip.clone().sub(tailBase), tailLength = Math.max(.1, tailAxis.length()); tailAxis.normalize();
+  const line = new THREE.Line3(tailBase, tailTip), closest = new THREE.Vector3();
+  const groundShade = shadeFor(initialBounds, bind);
+  const attrWeights = geometry.getAttribute('hanaWeights');
+  const weights = new Float32Array(positions.count * 5), vertexZones = new Array(positions.count);
+  const torsoWeights = new Float32Array(positions.count), tailAxial = new Float32Array(positions.count), tailArch = new Float32Array(positions.count);
+  const point = new THREE.Vector3(), normal = new THREE.Vector3(), delta = new THREE.Vector3(), turned = new THREE.Vector3();
+  const headQ = new THREE.Quaternion(), earQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ'), headMove = new THREE.Vector3();
+  const contactPoint = new THREE.Vector3(0, -20, 0), direction = new THREE.Vector3();
+  let pressure = 0, travel = 0, breath = 0, backWave = 0, tailAngle = 0, tailLag = 0;
+  function zoneAt(p) {
+    if (radial(p, noseRest, [.060, .048, .052]) < 1) return 'nose';
+    if (feet.some(f => radial(p, f, [.085, .065, .135]) < 1)) return 'paw';
+    line.closestPointToPoint(p, true, closest);
+    if (p.clone().sub(tailBase).dot(tailAxis) > .035 && p.distanceToSquared(closest) < .085 ** 2) return 'tail';
+    if (ears.some(e => radial(p, e, [.073, .095, .075]) < 1)) return 'ear';
+    if (p.z > pivot.z - .025 && p.y > pawCeiling) return 'pet';
+    return p.z > pivot.z - .15 ? 'chest' : 'back';
+  }
+  function weightsAt(p) {
+    const paw = Math.max(0, ...feet.map(f => 1 - smooth(.50, 1.5, radial(p, f, [.087, .055, .14]))));
+    // Skull and muzzle are rigid above the front-paw layer. The only blended
+    // head deformation lies behind the skull at the neck and under the ruff.
+    const head = smooth(pivot.z - .13, pivot.z + .005, p.z) * smooth(pawCeiling - .025, pawCeiling + .025, p.y) * (1 - paw);
+    const left = (1 - smooth(.25, 1.5, radial(p, ears[0], [.068, .092, .074]))) * head;
+    const right = (1 - smooth(.25, 1.5, radial(p, ears[1], [.068, .092, .074]))) * head;
+    line.closestPointToPoint(p, true, closest);
+    const along = p.clone().sub(tailBase).dot(tailAxis) / tailLength;
+    const tail = smooth(0, .30, along) * (1 - smooth(.065, .12, p.distanceTo(closest)));
+    return [head, left, right, tail, paw];
+  }
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(bind, i); vertexZones[i] = zoneAt(point);
+    const w = vertexZones[i] === 'paw' ? [0, 0, 0, 0, 1] : weightsAt(point);
+    for (let j = 0; j < 5; j++) weights[i * 5 + j] = attrWeights && j < attrWeights.itemSize ? attrWeights.array[i * attrWeights.itemSize + j] : w[j];
+    const at = i * 5;
+    torsoWeights[i] = (1 - weights[at]) * (1 - weights[at + 3]) * (1 - weights[at + 4]) * smooth(.055, .14, point.y);
+    tailAxial[i] = clamp(delta.copy(point).sub(tailBase).dot(tailAxis) / tailLength);
+    tailArch[i] = Math.sin(tailAxial[i] * Math.PI);
+  }
+  const noseWeights = weightsAt(noseRest);
+  // Refuse to quietly stretch the photographed face. The measured nose must
+  // lie wholly within the rigid skull region for reach probes to be meaningful.
+  if (noseWeights[0] < .98) throw new Error('Prone Hana nose falls outside the rigid-head region');
+  function deform(restPoint, w, out, outNormal = null, restN = null, cachedZone = null, vertex = -1) {
+    out.copy(restPoint);
+    // Ear twitches operate in the head's bind space, then travel with the skull.
+    for (let i = 0; i < 2; i++) if (w[i + 1] > .0001) {
+      delta.copy(restPoint).sub(ears[i]); turned.copy(delta).applyQuaternion(earQ[i]).sub(delta);
+      out.addScaledVector(turned, w[i + 1]);
+    }
+    if (w[0] > .0001) {
+      delta.copy(out).sub(pivot); turned.copy(delta).applyQuaternion(headQ).sub(delta).add(headMove);
+      out.addScaledVector(turned, w[0]);
+    }
+    if (w[3] > .0001 && (tailAngle !== 0 || tailLag !== 0)) {
+      const axial = vertex >= 0 ? tailAxial[vertex] : clamp(delta.copy(restPoint).sub(tailBase).dot(tailAxis) / tailLength);
+      const a = tailAngle + tailLag * axial;
+      const sin = Math.sin(a), cos = Math.cos(a);
+      delta.copy(restPoint).sub(tailBase); turned.set((cos - 1) * delta.x + sin * delta.z, 0, -sin * delta.x + (cos - 1) * delta.z);
+      out.addScaledVector(turned, w[3]);
+      out.y += .015 * (vertex >= 0 ? tailArch[vertex] : Math.sin(axial * Math.PI)) * Math.abs(tailAngle) * w[3];
+    }
+    const torso = vertex >= 0 ? torsoWeights[vertex] : (1 - w[0]) * (1 - w[3]) * (1 - w[4]) * smooth(.055, .14, restPoint.y);
+    out.y += breath * torso;
+    if (backWave !== 0 && torso > 0) {
+      const waveDistance = restPoint.z - contactPoint.z;
+      out.y += backWave * Math.exp(-waveDistance * waveDistance / .025) * torso;
+    }
+    if (outNormal && restN) {
+      outNormal.copy(restN);
+      if (w[0] > .0001) { turned.copy(restN).applyQuaternion(headQ); outNormal.lerp(turned, w[0]).normalize(); }
+    }
+    if (pressure > .0001 && w[4] < .1) {
+      const radius = .045, d2 = out.distanceToSquared(contactPoint);
+      if (d2 < radius * radius && (cachedZone || zoneAt(restPoint)) !== 'nose') {
+        const footprint = (1 - d2 / (radius * radius)) ** 2 * pressure;
+        if (outNormal) out.addScaledVector(outNormal, -.0035 * footprint);
+        else out.z -= .0035 * footprint;
+        out.addScaledVector(direction, .002 * travel * footprint);
+      }
+    }
+    return out;
+  }
+  const pose = { headPitch: 0, headYaw: 0, headRoll: 0, lift: 0, lean: 0, tail: 0, ear: [0, 0], seeking: 0 };
+  const response = Object.fromEntries(ZONES.map(z => [z, 0]));
+  const gestures = Object.fromEntries(ZONES.map(z => [z, { age: -1, strength: .65, side: 1 }]));
+  const springs = Object.create(null);
+  function spring(key, target, dt, k = 95, damping = 19) {
+    const s = springs[key] || (springs[key] = { x: 0, v: 0 });
+    const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
+    for (let i = 0; i < steps; i++) { s.v += ((target - s.x) * k - s.v * damping) * h; s.x += s.v * h; }
+    return s.x;
+  }
+  let clock = 0, holdAge = 0, previousAction = 'idle', wasTouching = false, begunInput = null, pending = false;
+  let activeZone = null, activeSide = 1, gentleAge = 0, seekAge = -1, seekSide = 1, meal = 0, play = 0;
+  let playYaw = 0, playPitch = 0, wagDrive = 0;
+  const mealPitch = .22, mealMove = new THREE.Vector3(0, -.035, .075);
+  headQ.setFromEuler(euler.set(mealPitch, 0, 0)); headMove.copy(mealMove);
+  const bowlLocal = deform(noseRest, noseWeights, new THREE.Vector3()); bowlLocal.y -= .006;
+  if (bowlLocal.y < .052) { mealMove.y += .052 - bowlLocal.y; bowlLocal.y = .052; }
+  headQ.identity(); headMove.set(0, 0, 0);
+  const playRest = noseRest.clone().sub(pivot);
+  function beginTouch(zone, input = null) {
+    if (!ZONES.includes(zone)) return;
+    if (zone === activeZone && input === begunInput && (pending || wasTouching && input?.holding)) return;
+    const g = gestures[zone]; g.age = 0; g.strength = Math.max(.58, clamp(Number(input?.strength) || .7));
+    g.side = finite(input?.point) ? (input.point.x < 0 ? -1 : 1) : activeSide;
+    activeSide = g.side; activeZone = zone; begunInput = input; pending = true; holdAge = 0;
+    if (finite(input?.point)) contactPoint.copy(input.point);
+  }
+  function update(dt, elapsed, action = 'idle', input = null) {
+    const step = clamp(Number.isFinite(dt) ? dt : 0, 0, .08); clock += step;
+    const touching = ZONES.includes(action) && finite(input?.point) && input.holding !== false;
+    const speed = clamp(Number(input?.speed) || 0, 0, 2), strength = clamp(Number(input?.strength) || .65);
+    if (ZONES.includes(action) && !pending && ((!wasTouching && touching) || previousAction !== action)) beginTouch(action, input);
+    if (touching) {
+      holdAge += step; activeSide = input.point.x < 0 ? -1 : 1; gestures[action].side = activeSide; contactPoint.copy(input.point);
+      const gentle = ['pet', 'ear', 'chest', 'back'].includes(action) && speed >= .015 && speed <= .28 && strength <= .78;
+      gentleAge = gentle ? gentleAge + step : 0; seekAge = -1;
+    } else {
+      if (wasTouching && gentleAge > 1.3 && action === 'idle') { seekAge = 0; seekSide = activeSide; }
+      gentleAge = holdAge = 0;
+      if (seekAge >= 0) { seekAge += step; if (seekAge > 2 || action !== 'idle') seekAge = -1; }
+    }
+    for (const z of ZONES) {
+      const g = gestures[z]; if (g.age >= 0) { g.age += step; if (g.age > 1.65) g.age = -1; }
+      const pulse = g.age < 0 ? 0 : smooth(.03, .18, g.age) * (1 - smooth(.55, 1.55, g.age)) * g.strength;
+      response[z] = Math.max(pulse, touching && action === z ? Math.max(.5, strength) * smooth(.04, .28, holdAge) : 0);
+    }
+    pending = false; wasTouching = touching; previousAction = action;
+    const seek = seekAge < 0 ? 0 : smooth(.18, .55, seekAge) * (1 - smooth(.95, 1.9, seekAge));
+    meal = ease(meal, action === 'eat' ? 1 : 0, 3.8, step); play = ease(play, action === 'play' ? 1 : 0, 4.5, step);
+    if (action === 'play' && finite(input?.target)) {
+      object.updateWorldMatrix(true, false); delta.copy(input.target); object.worldToLocal(delta); delta.sub(pivot); delta.y -= .035;
+      playYaw = clamp(Math.atan2(delta.x, delta.z) - Math.atan2(playRest.x, playRest.z + .047), -.30, .30);
+      playPitch = clamp(Math.atan2(playRest.y, playRest.z + .047) - Math.atan2(delta.y, Math.hypot(delta.x, delta.z)), -.22, .20);
+    }
+    const quiet = (1 - meal) * (1 - play), r = response, side = z => gestures[z].side;
+    const comfy = clamp(r.pet + r.ear + r.chest + r.back), wary = clamp(r.nose + r.paw + r.tail);
+    const phase = clock % 13, glance = smooth(8, 8.8, phase) * (1 - smooth(9.7, 11, phase)) * (Math.floor(clock / 13) % 2 ? -1 : 1);
+    pose.headPitch = spring('pitch', quiet * (-.065 * r.pet - .08 * r.chest - .035 * r.nose - .055 * seek) + mealPitch * meal + playPitch * play, step);
+    pose.headYaw = spring('yaw', quiet * (.12 * side('pet') * r.pet + .16 * side('ear') * r.ear + .19 * side('back') * r.back - .10 * side('nose') * r.nose + .11 * seekSide * seek + .035 * glance * (1 - comfy)) + playYaw * play, step);
+    pose.headRoll = spring('roll', quiet * (-.09 * side('pet') * r.pet - .13 * side('ear') * r.ear), step);
+    pose.lift = spring('lift', quiet * (.040 * r.pet + .032 * r.ear + .045 * r.chest + .025 * r.back + .022 * seek + .014 * r.paw) + .035 * play, step);
+    pose.lean = spring('lean', quiet * (.015 * side('pet') * r.pet + .014 * side('ear') * r.ear + .010 * seekSide * seek), step);
+    headQ.setFromEuler(euler.set(pose.headPitch, pose.headYaw, pose.headRoll));
+    headMove.copy(mealMove).multiplyScalar(meal); headMove.x += pose.lean; headMove.y += pose.lift;
+    headMove.z += spring('recoil', -.018 * r.nose * quiet, step, 120, 21);
+    const earAge = gestures.ear.age, twitch = earAge < 0 ? 0 : Math.sin(earAge * 19) * Math.exp(-earAge * 3.8) * smooth(.025, .09, earAge);
+    for (let i = 0; i < 2; i++) {
+      const s = ears[i].x < 0 ? -1 : 1, favored = s === side('ear') ? 1 : .25;
+      pose.ear[i] = spring(`ear${i}`, quiet * favored * (.18 * twitch + .11 * r.ear) * s, step, 145, 20);
+      earQ[i].setFromEuler(euler.set(.35 * pose.ear[i], 0, pose.ear[i]));
+    }
+    const drive = comfy * (1 - wary * .8) * quiet + .3 * play + .25 * seek;
+    wagDrive = ease(wagDrive, drive, drive > wagDrive ? 3 : 2.8, step);
+    tailAngle = spring('tailBase', Math.sin(clock * 5.2) * .28 * wagDrive - .075 * side('tail') * r.tail * quiet, step, 70, 10);
+    tailLag = spring('tailTip', Math.sin(clock * 5.2 - .7) * .18 * wagDrive, step, 50, 9); pose.tail = tailAngle + tailLag;
+    breath = Math.sin(clock * 1.55) * .0018;
+    const backAge = gestures.back.age;
+    backWave = backAge < 0 ? 0 : Math.sin(backAge * 8) * Math.exp(-backAge * 1.8) * .0035 * r.back * quiet;
+    pressure = ease(pressure, touching && !['nose', 'paw', 'tail'].includes(action) ? strength : 0, touching ? 20 : 13, step);
+    travel = clamp(speed / .30); if (finite(input?.direction)) direction.copy(input.direction).normalize();
+    pose.seeking = seek;
+    const w = [0, 0, 0, 0, 0], out = new THREE.Vector3();
+    let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    const values = positions.array;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(bind, i); for (let j = 0; j < 5; j++) w[j] = weights[i * 5 + j];
+      if (bindNormals) normal.fromBufferAttribute(bindNormals, i);
+      deform(point, w, out, bindNormals ? normal : null, bindNormals ? normal : null, vertexZones[i], i);
+      positions.setXYZ(i, out.x, out.y, out.z); if (normals && bindNormals) normals.setXYZ(i, normal.x, normal.y, normal.z);
+      // Reuse the deformation traversal. Bounds read the rounded Float32 data
+      // actually drawn/picked, so no additional full-mesh scan is necessary.
+      const at = i * 3, x = values[at], y = values[at + 1], z = values[at + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    positions.needsUpdate = true; if (normals) normals.needsUpdate = true;
+    geometry.boundingBox.min.set(minX, minY, minZ); geometry.boundingBox.max.set(maxX, maxY, maxZ);
+    // The box's circumsphere contains every animated vertex, including all
+    // concurrent tap poses; it does not depend on sampled animation extremes.
+    geometry.boundingBox.getBoundingSphere(geometry.boundingSphere || (geometry.boundingSphere = new THREE.Sphere()));
+    object.updateMatrixWorld(true);
+  }
+  function worldPoint(restPoint) {
+    const p = deform(restPoint, weightsAt(restPoint), new THREE.Vector3()); object.updateWorldMatrix(true, false); return object.localToWorld(p);
+  }
+  function classifyTouch(p, intersectionOrObject = null) {
+    const node = intersectionOrObject?.object || intersectionOrObject;
+    if (node && node !== surface && ZONES.includes(node.userData?.zone)) return node.userData.zone;
+    if (!finite(p)) return 'pet';
+    const face = intersectionOrObject?.face;
+    if (node === surface && face) {
+      let nearest = face.a, score = Infinity;
+      for (const i of [face.a, face.b, face.c]) {
+        point.fromBufferAttribute(positions, i); const d = p.distanceToSquared(point);
+        if (d < score) { score = d; nearest = i; }
+      }
+      return vertexZones[nearest];
+    }
+    let nearest = 0, score = Infinity;
+    for (let i = 0; i < positions.count; i++) { point.fromBufferAttribute(positions, i); const d = p.distanceToSquared(point); if (d < score) { score = d; nearest = i; } }
+    return vertexZones[nearest];
+  }
+  const faceRest = eyes.length ? eyes.reduce((p, e) => p.add(e), new THREE.Vector3()).multiplyScalar(1 / eyes.length) : noseRest.clone().add(new THREE.Vector3(0, .06, -.06));
+  update(0, 0);
+  return {
+    object, surface, groundShade, displayName: '哈娜', update, beginTouch, classifyTouch,
+    supportedActions: ['idle', ...ZONES, 'eat', 'play'],
+    get bowlPosition() { object.updateWorldMatrix(true, false); return object.localToWorld(bowlLocal.clone()); },
+    getMuzzlePosition: () => worldPoint(noseRest), getFacePosition: () => worldPoint(faceRest), getFocusPosition: () => worldPoint(faceRest),
+    get focus() { return worldPoint(faceRest); },
+    getPlayPivot() { object.updateWorldMatrix(true, false); return object.localToWorld(pivot.clone()); },
+    getPlayTarget(u = 0, v = 0) {
+      const p = playRest.clone(); p.z += .047;
+      p.applyEuler(new THREE.Euler(clamp(v, -1, 1) * .18 - .035, clamp(u, -1, 1) * .27, 0, 'YXZ'));
+      p.add(pivot); p.y += .035; object.updateWorldMatrix(true, false); return object.localToWorld(p);
+    },
+    getLandmarkPosition(name, index = 0) {
+      const p = name === 'paw' ? feet[index] : name === 'eye' ? eyes[index] : name === 'ear' ? ears[index] : name === 'nose' ? noseRest : name === 'tailTip' ? tailTip : pivot;
+      return worldPoint(p);
+    },
+    metrics: { representation: 'full-volume prone photographic reconstruction', vertices: positions.count, pose, response, gestures,
+      restNose: noseRest.toArray(), bowlLocal: bowlLocal.toArray(), headWeights: noseWeights, feetRest: feet.map(p => p.toArray()), landmarkProbes,
+      camera: { fullDirection: [.44, .25, 1], nearDirection: [.18, .13, 1], maxAzimuth: Math.PI } },
+    dispose() { body.dispose(); groundShade.geometry.dispose(); groundShade.material.map.dispose(); groundShade.material.dispose(); object.removeFromParent(); groundShade.removeFromParent(); },
+  };
+}
+
+export { createRoomProneHana as createRoomHana };

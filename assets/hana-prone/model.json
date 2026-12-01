@@ -1,0 +1,118 @@
+{
+  "bounds": [
+    [
+      -0.25812289118766785,
+      -5.831169502812372e-08,
+      -0.5507216453552246
+    ],
+    [
+      0.2587956190109253,
+      0.44291773438453674,
+      0.5220052599906921
+    ]
+  ],
+  "vertices": 55002,
+  "triangles": 110000,
+  "watertight": true,
+  "nose": [
+    0,
+    0.234,
+    0.521775
+  ],
+  "bytes": 1980060,
+  "indexComponentBytes": 2,
+  "atlasPixels": [
+    1254,
+    1254
+  ],
+  "calibration": {
+    "frontX": [
+      234,
+      740
+    ],
+    "frontY": [
+      [
+        0,
+        0.07,
+        0.234,
+        0.31,
+        0.436
+      ],
+      [
+        443,
+        392,
+        289,
+        207,
+        82
+      ]
+    ],
+    "side": [
+      870,
+      414,
+      700
+    ],
+    "top": [
+      906,
+      860,
+      700
+    ],
+    "rear": [
+      300,
+      925,
+      740,
+      750,
+      0.6,
+      0.8
+    ]
+  },
+  "noseReliefMeters": 0.012,
+  "landmarks": {
+    "eyes": [
+      [
+        -0.062162,
+        0.309,
+        0.398383
+      ],
+      [
+        0.031081,
+        0.315,
+        0.407267
+      ]
+    ],
+    "headPivot": [
+      0,
+      0.258,
+      0.25
+    ],
+    "frontPawToes": [
+      [
+        -0.11,
+        0.037,
+        0.510131
+      ],
+      [
+        0.105,
+        0.037,
+        0.512276
+      ]
+    ]
+  },
+  "appearance": {
+    "usedViews": 6,
+    "sourceType": "user-approved generated multi-view appearance references; not a measured scan",
+    "registration": "four cardinal views plus two separately calibrated front obliques, anchored in immutable rest coordinates",
+    "noseLeather": "conformal source-nose paint on same mesh with 0.012m forward relief",
+    "contactOcclusion": "17 percent maximum on 0 to 16mm downward and grazing underside",
+    "dynamicLightMix": 0.32
+  },
+  "layout": {
+    "header": "HANA ASCII then uint32 vertexCount and uint32 indexCount, little endian",
+    "arrays": [
+      "float32 position[vertexCount*3]",
+      "float32 normal[vertexCount*3]",
+      "uint16 index[indexCount]"
+    ],
+    "units": "metres",
+    "axes": "+Y up, +Z forward"
+  }
+}

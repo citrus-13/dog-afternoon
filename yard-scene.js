@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRoomHana } from './room-hana.js?v=hana-volume-2';
+import { createRoomHana } from './room-prone-hana.js?v=hana-rest-1';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
 import { createYardBowl } from './yard-bowl.js?v=living-room-1';
-import { createYardEnvironment } from './yard-environment.js?v=hana-volume-2';
+import { createYardEnvironment } from './yard-environment.js?v=hana-rest-1';
 
 export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNudge, haptics }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -57,14 +57,14 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     const horizontalTan = verticalTan * camera.aspect;
     const detail = close || play.active;
     tweenTarget.copy(center).lerp(face,.13);
-    direction.set(.70, .31, 1).normalize();
+    direction.set(.48, .29, 1).normalize();
     if (detail) {
       tweenTarget.copy(face);
       if (play.active) tweenTarget.lerp(play.getWorldPosition(), .28);
-      direction.set(.37, .16, 1).normalize();
+      direction.set(.32, .14, 1).normalize();
     }
-    const width = detail ? (play.active ? .77 : .52) : horizontalSpan * (camera.aspect<1 ? .75 : 1);
-    const height = detail ? (play.active ? .59 : .43) : size.y;
+    const width = detail ? (play.active ? .62 : .46) : horizontalSpan * (camera.aspect<1 ? .75 : 1);
+    const height = detail ? (play.active ? .47 : .345) : size.y;
     const distance = Math.max(width / (2 * horizontalTan * .91), height / (2 * verticalTan * .66));
     const radius = THREE.MathUtils.clamp(distance + (detail ? .07 : .10), controls.minDistance, controls.maxDistance);
     tweenPosition.copy(tweenTarget).addScaledVector(direction, radius);
@@ -116,7 +116,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   let stroke = null;
   const hitPoint = new THREE.Vector3();
-  let hitMesh = null;
+  let coatHit = null;
   let previousZone = null;
 
   function pointerRay(event) {
@@ -134,7 +134,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       const blocked=ray.intersectObjects(bowlParts,false).some(part => part.object.visible && part.distance<hit.distance);
       if (blocked) return null;
     }
-    hitMesh = hit.object;
+    coatHit = hit;
     return dog.object.worldToLocal(hitPoint.copy(hit.point));
   }
 
@@ -184,8 +184,8 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     stroke.input.strength=strength;
     stroke.input.speed=stroke.speed;
     stroke.input.holding=true;
-    stroke.input.mesh=hitMesh;
-    const zone=dog.classifyTouch(point,hitMesh);
+    stroke.input.mesh=coatHit.object;
+    const zone=dog.classifyTouch(point,coatHit);
     canvas.dataset.touching=zone;
     pet(zone,stroke.input);
     if (moved) haptics.point(stroke.event,tactileState());

@@ -80,19 +80,13 @@ export async function createYardEnvironment(scene, renderer) {
     normalScale:new THREE.Vector2(.29,.29),roughness:.63});
   plane('Oak parquet',WALL*2,WALL*2,floorMat,0,FLOOR,0,-Math.PI/2);
   const rugMat=material(0xc9bdab,{map:assets.cloth,bumpMap:assets.cloth,bumpScale:.0018});
-  // A low-contrast lozenge weave follows the real linen thread texture.
-  rugMat.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
-      #include <map_fragment>
-      vec2 ruv=vMapUv/vec2(12.,16.);
-      float yarn=texture2D(map,vMapUv).r;
-      diffuseColor.rgb=diffuse*mix(.79,1.03,smoothstep(.045,.65,yarn));
-      vec2 knot=abs(fract(ruv*vec2(4.,5.))-.5);
-      float diamond=abs(knot.x+knot.y-.50);
-      float line=1.-smoothstep(.004,.012,diamond);
-      float warp=0.85+0.15*sin(vMapUv.x*88.+vMapUv.y*19.);
-      float edging=smoothstep(.04,.07,min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y)));
-      diffuseColor.rgb *= mix(vec3(1.),vec3(.62,.54,.48),edging*line*warp);
+  // The linen photograph has a narrow luminance range. Bring out the yarn
+  // around its measured midtone and let the existing border frame the rug.
+  rugMat.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      float yarn = texture2D(map, vMapUv).r;
+      float thread = clamp((yarn - .39) * 5., -.19, .14);
+      diffuseColor.rgb *= .93 + thread;
     `);
   };
   const trimMat=material(0x897460), narrowMat=material(0xc6ad8d);

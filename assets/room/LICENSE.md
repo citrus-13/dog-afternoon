@@ -30,9 +30,9 @@ Poly Haven provides the following CC0 assets. Furniture was packed into self-con
 - [Side Table 01](https://polyhaven.com/a/side_table_01)
 - [Modern Wooden Cabinet](https://polyhaven.com/a/modern_wooden_cabinet)
 - [Potted Plant 02](https://polyhaven.com/a/potted_plant_02)
-- [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet), [Rough Linen](https://polyhaven.com/a/rough_linen), [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02). The room uses resized WebP color and surface-detail maps with a subdued oak grade and an original woven rug motif.
+- [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet), [Rough Linen](https://polyhaven.com/a/rough_linen), [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02). The room uses resized WebP color and surface-detail maps with a subdued oak grade and a linen rug with a woven border.
 - The window view and framed canopy photograph are crops of [Studio Garden](https://polyhaven.com/a/studio_garden), documented in [the garden asset credits](../yard/ENV-LICENSE.md).
 
-Hana is an original articulated three-dimensional interpretation of the existing grey and white portrait. The coat uses sampled white and grey patches of the portrait. The eye, muzzle, ears, legs, body and tail are modeled on all sides. No external model is used for the dog. Cover images are stills of the playable scene.
+Hana is a closed three-dimensional interpretation of the existing grey and white portrait. The additional angles were generated from that portrait as modeling references. Their silhouettes guided the sculpted resting pose. Their coat textures are registered to the face, back, paws and tail of the same closed surface. The source portrait stays in the care journal. The room covers are still frames from the interactive scene.
 
 Three.js and its bundled loaders and controls are MIT licensed. See [Three.js license](../../vendor/three-r180/LICENSE).

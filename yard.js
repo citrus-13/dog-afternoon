@@ -159,7 +159,7 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=hana-volume-2');
+  const { openYard } = await import('./yard-scene.js?v=hana-rest-1');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
