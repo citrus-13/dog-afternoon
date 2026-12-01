@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createCoat } from './hana-coat.js?v=hana-hand-1';
+import { createCoat } from './hana-coat.js?v=hana-rest-1';
+import { indexCoatSurface } from './hana-picking.js?v=rest-1';
 
 // Six calibrated views from the generated reference views paint one closed
 // reconstructed volume. Sampling is anchored to immutable REST coordinates so
@@ -35,6 +36,7 @@ export async function createHanaProneBody() {
   const coat = createCoat(geometry, atlas, diagonal, portrait);
   const object = new THREE.Group(); object.name = 'HanaProne';
   const surface = new THREE.Mesh(geometry, coat.material); surface.name = 'HanaCoherentSurface';
+  const releaseIndex = indexCoatSurface(surface);
   surface.castShadow = true; surface.receiveShadow = true; surface.frustumCulled = false;
   surface.userData.zone = 'back'; object.add(surface, coat.hairs);
   const V = (x,y,z) => new THREE.Vector3(x,y,z);
@@ -45,6 +47,6 @@ export async function createHanaProneBody() {
     tailBase:V(0,.075,-.365),tailTip:V(-.025,.046,-.505),
   };
   return { object, surface, landmarks, info, setCoatPose:coat.setPose,
-    dispose() { geometry.dispose(); coat.dispose(); atlas.dispose(); diagonal.dispose(); portrait.dispose(); },
+    dispose() { releaseIndex(); geometry.dispose(); coat.dispose(); atlas.dispose(); diagonal.dispose(); portrait.dispose(); },
   };
 }

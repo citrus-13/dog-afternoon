@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRoomHana } from './room-prone-hana.js?v=hana-hand-2';
-import { createHandOffer } from './room-hand.js?v=hana-hand-1';
+import { createRoomHana } from './room-prone-hana.js?v=hana-rest-1';
+import { createHandOffer } from './room-hand.js?v=hana-rest-1';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
 import { createRoomRoll } from './room-roll.js?v=hana-companion-1';
 import { createYardBowl } from './yard-bowl.js?v=living-room-1';
@@ -143,6 +143,9 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   let previousZone = null;
   const faceZones = new Set(['pet','ear','cheek','chin','nose']);
   const restSample = new THREE.Vector3();
+  const restMotion = new THREE.Vector3();
+  const groomingTip = new THREE.Vector3();
+  let drowsyCue = false, asleepCue = false;
 
   function pointerRay(event) {
     const rect = canvas.getBoundingClientRect();
@@ -168,7 +171,11 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   function tactileState() {
     return {contact:Boolean(stroke?.over),zone:action==='pet' ? 'head' : action};
   }
-  function endStroke() {
+  function endStroke(completed=false) {
+    if (stroke) {
+      if (completed && stroke.over) dog.rest.release();
+      else dog.rest.cancel();
+    }
     if (stroke && action !== 'eat') { action='idle'; contact=null; actionLeft=0; }
     stroke=null;
     previousZone=null;
@@ -177,17 +184,20 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     gripNotified=false;
 
   }
-  function sampleStroke(now) {
+  function sampleStroke(now, initialPoint=null) {
     if (!stroke) return;
     // A front paw can leave the original pixel as it rises into a resting
     // hand. Hold the measured paw until the player lifts or slides away.
     const latched = stroke.paw && Math.hypot(stroke.clientX-stroke.paw.x, stroke.clientY-stroke.paw.y) < 18;
     if (!latched) stroke.paw=null;
-    const point=latched ? dog.object.worldToLocal(dog.getLandmarkPosition('paw',stroke.paw.index)) : hitDog(stroke);
+    const point=initialPoint || (latched ? dog.object.worldToLocal(dog.getLandmarkPosition('paw',stroke.paw.index)) : hitDog(stroke));
     const elapsed=Math.max(.001,(now-stroke.sampled)/1000);
     stroke.sampled=now;
     if (!point) {
-      if (stroke.over) haptics.point(stroke.event,{contact:false});
+      if (stroke.over) {
+        haptics.point(stroke.event,{contact:false});
+        dog.rest.cancel();
+      }
       stroke.over=false;
       stroke.speed=0;
       stroke.direction.set(0,0,0);
@@ -202,7 +212,8 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     else dog.restAt(coatHit,restSample);
     // Measure travel on the coat at rest so movement of the neck cannot
     // manufacture a swipe or swap the side being scratched.
-    const distance=moved && stroke.over ? restSample.distanceTo(stroke.input.restPoint) : 0;
+    restMotion.subVectors(restSample,stroke.input.restPoint);
+    const distance=moved && stroke.over ? restMotion.length() : 0;
     const speed=Math.min(2,distance/elapsed);
     stroke.speed=THREE.MathUtils.lerp(stroke.speed,speed,1-Math.exp(-elapsed*18));
     if (distance>.0004) {
@@ -247,12 +258,51 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       stroke.paw={x:stroke.clientX,y:stroke.clientY,index:restSample.x<0 ? 0 : 1};
     }
     canvas.dataset.touching=zone;
+    dog.rest.sample(zone,stroke.input,restMotion,elapsed);
     pet(zone,stroke.input);
     if (moved) haptics.point(stroke.event,tactileState());
+  }
+  function beginCoatStroke(event,point) {
+    previousZone=null;
+    const now=performance.now(), lastPoint=point.clone(), direction=new THREE.Vector3();
+    stroke={id:event.pointerId,event,pointerType:event.pointerType,pressure:event.pressure,
+      x:event.clientX,y:event.clientY,clientX:event.clientX,clientY:event.clientY,
+      started:now,sampled:now,speed:0,over:true,lastPoint,direction,lastRub:new THREE.Vector3(),rubDistance:0,
+      input:{point:lastPoint,restPoint:new THREE.Vector3(),direction,strength:.25,speed:0,holding:true,rubs:0}};
+    sampleStroke(now,point);
+    haptics.press(event,tactileState());
+  }
+  function guideStroke() {
+    if (stroke || fingers.size || action==='eat' || hand.active || play.active || roll.active) return;
+    const rect=canvas.getBoundingClientRect();
+    // Try the crown, then the visible back if the viewer is behind the dog.
+    // Both endpoints and the middle must pick fur from this camera.
+    for (const anchor of [dog.getFacePosition(),center.clone()]) {
+      const pixels=rect.height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2)*camera.position.distanceTo(anchor));
+      anchor.project(camera);
+      const x=rect.left+(.5+.5*anchor.x)*rect.width-.048*pixels;
+      const y=rect.top+(.5-.5*anchor.y)*rect.height-.052*pixels;
+      const width=.104*pixels, arch=.012*pixels;
+      const event={pointerId:'assisted',pointerType:'guided',clientX:x,clientY:y,pressure:.52};
+      const visible=[1,.5,0].every(t=>{
+        event.clientX=x+width*t; event.clientY=y-Math.sin(Math.PI*t)*arch;
+        if (event.clientX<rect.left || event.clientX>=rect.right || event.clientY<rect.top || event.clientY>=rect.bottom) return false;
+        const point=hitDog(event);
+        return point && !['nose','tail','paw'].includes(dog.classifyTouch(point,coatHit));
+      });
+      if (!visible) continue;
+      transitioning=false;
+      beginCoatStroke(event,hitPoint);
+      stroke.path={x,y,width,arch,age:0};
+      return;
+    }
+    pet('chest');
   }
   canvas.addEventListener('pointerdown', event => {
     transitioning=false;
     if (event.button!==0) return;
+    if (stroke?.path) endStroke();
+    if (!hand.active && event.pointerType!=='mouse') hand.stop();
     fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     // Native touches retain their drag even when the pointer leaves the canvas.
     if (event.isTrusted && !canvas.hasPointerCapture(event.pointerId)) canvas.setPointerCapture(event.pointerId);
@@ -281,6 +331,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     }
     const point=action==='eat' ? null : hitDog(event);
     if (!point) {
+      dog.rest.cancel();
       orbitFinger=event.pointerId;
       if (action !== 'eat' && ray.ray.intersectPlane(floorPlane,floorPoint)
         && Math.abs(floorPoint.x)<1.26 && Math.abs(floorPoint.z)<1.48
@@ -289,15 +340,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       }
       return;
     }
-    previousZone=null;
-    const now=performance.now();
-    const lastPoint=point.clone(), direction=new THREE.Vector3();
-    stroke={id:event.pointerId, event, pointerType:event.pointerType, pressure:event.pressure,
-      x:event.clientX,y:event.clientY, clientX:event.clientX,clientY:event.clientY,
-      started:now,sampled:now,speed:0,over:true,lastPoint,direction,lastRub:new THREE.Vector3(),rubDistance:0,
-      input:{point:lastPoint,restPoint:new THREE.Vector3(),direction,strength:.25,speed:0,holding:true,rubs:0}};
-    sampleStroke(now);
-    haptics.press(event,tactileState());
+    beginCoatStroke(event,point);
   }, {capture:true});
 
   canvas.addEventListener('pointermove', event => {
@@ -348,7 +391,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       if (!pinch && fingers.size===1) orbitFinger=fingers.keys().next().value;
     }
     if (orbitFinger===event.pointerId) orbitFinger=null;
-    if (stroke?.id===event.pointerId || toyPointer===event.pointerId) endStroke();
+    if (stroke?.id===event.pointerId || toyPointer===event.pointerId) endStroke(event.type==='pointerup');
   }
   canvas.addEventListener('pointerup',release,{capture:true});
   canvas.addEventListener('pointercancel',release,{capture:true});
@@ -358,6 +401,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   function clearHands() {
     fingers.clear();pinch=null;orbitFinger=null;rugTap=null;ballTouch=null;haptics.cancel();endStroke();clearOffer();
+    dog.rest.cancel();
   }
   window.addEventListener('blur',clearHands);
   function callTo(worldPoint) {
@@ -368,6 +412,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   canvas.addEventListener('wheel',event=>{
     event.preventDefault();transitioning=false;
+    dog.rest.cancel();
     const unit=event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
     cameraGesture(0,0,Math.exp(THREE.MathUtils.clamp(event.deltaY*unit*.0015,-1,1)));
   },{passive:false});
@@ -387,7 +432,8 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       play.steer(...(poses[e.key] || [0,0]));
       return;
     }
-    if (e.key === 'Enter' || e.key === ' ') { pet('chest'); return; }
+    if (e.key === 'Enter') { pet('chest'); return; }
+    if (e.key === ' ') { if (!e.repeat) guideStroke(); return; }
     transitioning = false;
     if (e.key === 'Home') { homeView(); return; }
     const yaw=e.key==='ArrowLeft' ? -Math.PI/12 : e.key==='ArrowRight' ? Math.PI/12 : 0;
@@ -400,7 +446,14 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     if (!running || document.hidden) return;
     const dt = last ? Math.min((now-last)/1000,.09) : 0;
     last = now; time += dt;
+    const path=stroke?.path;
+    if (path) {
+      path.age+=dt;
+      const t=THREE.MathUtils.smoothstep(path.age,0,1.05);
+      stroke.clientX=path.x+path.width*t; stroke.clientY=path.y-Math.sin(Math.PI*t)*path.arch;
+    }
     if (stroke && (stroke.x!==stroke.clientX || stroke.y!==stroke.clientY || now-stroke.sampled>=30)) sampleStroke(now);
+    if (path && path.age>=1.05) endStroke(true);
     if (!stroke?.over && action !== 'idle' && action !== 'eat' && (actionLeft-=dt) <= 0) { action='idle';contact=null; }
     if (transitioning) {
       const blend=reduceMotion?1:1-Math.exp(-dt*8);
@@ -427,6 +480,14 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     } else {
       dog.update(dt,time,action,contact);
     }
+    const showHand=stroke?.over && (stroke.pointerType==='mouse' || stroke.path);
+    const tip=showHand ? dog.object.localToWorld(groomingTip.copy(stroke.lastPoint)) : null;
+    const handVisible=hand.groom(tip,camera,dt);
+    canvas.toggleAttribute('data-mouse-hand',Boolean(tip && handVisible && stroke.pointerType==='mouse'));
+    if (dog.rest.drowsy && !drowsyCue) onCue('drowsy');
+    drowsyCue = dog.rest.drowsy;
+    const asleep = dog.rest.asleep && dog.metrics.pose.restDepth > .72;
+    if (asleep !== asleepCue) { asleepCue = asleep; onCue(asleep ? 'asleep' : 'awake'); }
     if (!gripNotified && stroke?.paw && dog.metrics.pose.grip>.52) {
       gripNotified=true; onCue('grip');
     }
@@ -456,6 +517,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   });
   return {
     displayName: dog.displayName,
+    guideStroke, get drowsy() { return dog.rest.drowsy; },
     start() { running=true;resume(); },
     setGrams(value) { grams=value; if(value>0) showBowl=true; bowl.object.visible=showBowl && !roll.active && !hand.active; },
     callDog() { clearHands(); callTo(camera.position); },
@@ -463,6 +525,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     sendBall() { if (roll.send()) onCue('offered'); },
     setPlaying(mode) {
       clearHands(); action='idle';contact=null;
+      if (mode) dog.rest.wake();
       if (mode === 'roll') roll.start(); else roll.stop();
       if (mode === 'rope') play.start(); else play.stop();
       if (mode === 'hand') hand.start(); else hand.stop();
@@ -472,6 +535,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       transitioning=true;
     },
     react(kind, input=null) {
+      if (kind === 'eat') dog.rest.wake();
       const began = kind !== 'eat' && kind !== 'idle' && (!input || previousZone !== kind);
       if (began) {
         dog.beginTouch(kind,input);

@@ -172,10 +172,25 @@ export function createCoat(body, atlas, diagonal, portrait) {
       vec3 orbit = p.x < -.015 ? ${leftEye} : ${rightEye};
       vec2 eye = (p.xy - orbit.xy) / vec2(.021, .0165);
       float socket = (1.-smoothstep(.85,1.3,length(eye))) * (1.-smoothstep(.028,.052,abs(p.z-orbit.z)));
-      float topLid = mix(1.29,-1.23,lid) - .16*eye.x*eye.x;
-      float covered = socket * smoothstep(topLid-.13,topLid+.13,eye.y) * smoothstep(0.,.16,lid);
-      vec3 brow = portraitAt(vec3(p.x,orbit.y+.023+.009*eye.y,orbit.z)).rgb;
-      colour = mix(colour, brow*.91, covered);
+      float covered = 0.;
+      if (lid > .005) {
+        float x = clamp(eye.x,-1.,1.);
+        float crease = -.25+.18*x*x+.06*x*sign(orbit.x);
+        float upper = mix(1.29-.16*x*x,crease,lid);
+        float lower = mix(-1.30+.13*x*x,crease,lid);
+        float feather = max(.075,.6*fwidth(eye.y));
+        float closing = socket*smoothstep(0.,.16,lid);
+        float fromBrow = closing*smoothstep(upper-feather,upper+feather,eye.y);
+        float fromCheek = closing*(1.-smoothstep(lower-feather,lower+feather,eye.y));
+        vec3 brow = portraitAt(vec3(p.x,orbit.y+.023+.009*eye.y,orbit.z)).rgb;
+        vec3 cheekFur = portraitAt(vec3(p.x,orbit.y-.026+.006*eye.y,orbit.z)).rgb;
+        colour = mix(mix(colour,brow*.94,fromBrow),cheekFur*.97,fromCheek);
+        covered = 1.-(1.-fromBrow)*(1.-fromCheek);
+        // A tapered lash shadow remains where the two lids meet under the fur.
+        float lash = (1.-smoothstep(.035,.105+feather,abs(eye.y-crease)))
+          *(1.-smoothstep(.57,.94,abs(x)))*socket*smoothstep(.72,.97,lid);
+        colour *= 1.-.55*lash;
+      }
       float eyeGloss = socket*(1.-covered)*(1.-smoothstep(.10,.23,dot(colour,vec3(.25,.55,.20))));
       float wet = max(eyeGloss, leather);
       float contact = touchSite.w * (1.-smoothstep(.008,.047,distance(coatPosition,touchSite.xyz))) * (1.-wet);
@@ -198,7 +213,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => 'hana-strokes-2';
+  material.customProgramCacheKey = () => 'hana-resting-lids-1';
 
   const geo = new THREE.BufferGeometry(), roots = [], rest = body.getAttribute('restPosition');
   for (const name of ['position','normal','restPosition','restNormal']) geo.setAttribute(name, body.getAttribute(name));

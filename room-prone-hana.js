@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createHanaProneBody } from './hana-prone-body.js?v=hana-hand-1';
+import { createHanaProneBody } from './hana-prone-body.js?v=hana-rest-1';
+import { createHanaRest } from './hana-rest.js?v=rest-1';
 
 const ZONES = ['pet', 'ear', 'cheek', 'chin', 'nose', 'chest', 'back', 'paw', 'tail'];
 const clamp = (x, a = 0, b = 1) => THREE.MathUtils.clamp(x, a, b);
@@ -147,7 +148,7 @@ export async function createRoomProneHana() {
   }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), headMove = new THREE.Vector3();
   const contactPoint = new THREE.Vector3(0, -20, 0), direction = new THREE.Vector3();
-  let pressure = 0, travel = 0, breath = 0, backWave = 0, tailAngle = 0, tailLag = 0;
+  let pressure = 0, travel = 0, breath = 0, breathPhase = 0, backWave = 0, tailAngle = 0, tailLag = 0;
   function zoneAt(p) {
     // The small leather patch ends where the white muzzle begins.
     if (p.z > noseRest.z-.042 && radial(p, noseRest, [.040, .028, .038]) < 1) return 'nose';
@@ -214,6 +215,7 @@ export async function createRoomProneHana() {
     }
     const torso = vertex >= 0 ? torsoWeights[vertex] : (1 - w[0]) * (1 - w[3]) * (1 - w[4]) * smooth(.055, .14, restPoint.y);
     out.y += breath * torso;
+    out.x += 3 * restPoint.x * breath * torso;
     if (backWave !== 0 && torso > 0) {
       const waveDistance = restPoint.z - contactPoint.z;
       out.y += backWave * Math.exp(-waveDistance * waveDistance / .025) * torso;
@@ -253,6 +255,7 @@ export async function createRoomProneHana() {
   }
   const pose = { headPitch: 0, headYaw: 0, headRoll: 0, lift: 0, lean: 0, tail: 0, ear: [0, 0], seeking: 0, grip: 0, blink: 0, sniffReach:0 };
   const response = Object.fromEntries(ZONES.map(z => [z, 0]));
+  const rest = createHanaRest();
   const gestures = Object.fromEntries(ZONES.map(z => [z, { age: -1, strength: .65, side: 1 }]));
   const springs = Object.create(null);
   function spring(key, target, dt, k = 95, damping = 19) {
@@ -267,6 +270,7 @@ export async function createRoomProneHana() {
   let callAge = Infinity, callYaw = 0, blinkAt = 3.1, blinkNumber = 0;
   let patAge = Infinity, patPaw = 0;
   function listenAt(localPoint) {
+    rest.wake();
     callYaw = clamp(Math.atan2(localPoint.x, Math.max(.12, localPoint.z - pivot.z)), -.55, .55);
     callAge = 0;
   }
@@ -277,8 +281,8 @@ export async function createRoomProneHana() {
   headQ.identity(); headMove.set(0, 0, 0);
   const playRest = noseRest.clone().sub(pivot);
   const offeredHand = noseRest.clone(), lastReachAt = noseRest.clone(), reachOffset = new THREE.Vector3();
-  const chinRest=new THREE.Vector3(), chinTarget=new THREE.Vector3(), chinOffset=new THREE.Vector3();
-  let chinSupport=0;
+  const padRest=new THREE.Vector3(), padTarget=new THREE.Vector3(), padOffset=new THREE.Vector3();
+  let padSupport=0;
   let handYaw=0, handPitch=0, sniffTime=0;
   function beginTouch(zone, input = null) {
     if (!ZONES.includes(zone)) return;
@@ -296,11 +300,13 @@ export async function createRoomProneHana() {
   function update(dt, elapsed, action = 'idle', input = null) {
     const step = clamp(Number.isFinite(dt) ? dt : 0, 0, .08); clock += step;
     const touching = ZONES.includes(action) && finite(input?.point) && input.holding !== false;
+    const supportedFace = touching && (action === 'chin' || action === 'cheek') && finite(input.restPoint);
+    const nap = rest.advance(step);
     const speed = clamp(Number(input?.speed) || 0, 0, 2), strength = clamp(Number(input?.strength) || .65);
     if (ZONES.includes(action) && !pending && ((!wasTouching && touching) || previousAction !== action)) beginTouch(action, input);
     if (touching) {
-      if (action==='chin' && finite(input.restPoint) && (!wasTouching || previousAction!=='chin' || input.moved)) {
-        chinRest.copy(input.restPoint); chinTarget.copy(input.point);
+      if (supportedFace && (!wasTouching || previousAction !== action || input.moved)) {
+        padRest.copy(input.restPoint); padTarget.copy(input.point);
       }
       holdAge += step; activeSide = (input.restPoint || input.point).x < 0 ? -1 : 1; gestures[action].side = activeSide; contactPoint.copy(input.point);
       const soft = ['pet', 'ear', 'cheek', 'chin', 'chest', 'back'].includes(action) && strength <= .82;
@@ -342,7 +348,7 @@ export async function createRoomProneHana() {
     const afterTouch=sniffing && Number.isFinite(input.sinceTouch) ? input.sinceTouch : -1;
     const settle=smooth(.20,.64,afterTouch);
     pose.sniffReach=spring('reachHand',reaching ? smooth(0,.72,sniffTime)*(1-.32*settle) : 0,step,78,18);
-    const quiet = (1 - meal) * (1 - play), r = response, side = z => gestures[z].side;
+    const quiet = (1 - meal) * (1 - play), awake = quiet * (1 - nap.depth), r = response, side = z => gestures[z].side;
     if (action !== 'idle') callAge = Infinity;
     callAge += step; patAge += step;
     const listening = smooth(.07, .35, callAge) * (1 - smooth(1.35, 2.9, callAge));
@@ -364,24 +370,24 @@ export async function createRoomProneHana() {
     const petPitch=-.065*r.pet-.08*r.chest-.035*r.nose-.24*r.chin-.055*seek;
     const petYaw=.12*side('pet')*r.pet+.16*side('ear')*r.ear+.19*side('back')*r.back-.10*side('nose')*r.nose+.15*cheek+.11*seekSide*seek;
     const petRoll=-.09*side('pet')*r.pet-side('ear')*(.13*r.ear+.14*rub)-.23*cheek;
-    pose.headPitch = spring('pitch', quiet*(petPitch-.10*listening+.11*followBall+.075*pose.grip+attention*handPitch) + (mealPitch-.018*chew)*meal+playPitch*play, step);
-    pose.headYaw = spring('yaw', quiet*(petYaw+.035*glance*(1-comfy)*(1-attention)+callYaw*listening+rollYaw*followBall+.16*activeSide*pose.grip+attention*handYaw)+playYaw*play,step);
-    pose.headRoll = spring('roll', quiet*(petRoll-.14*Math.sign(callYaw)*listening),step);
-    pose.lift = spring('lift', quiet*(.040*r.pet+.032*r.ear+.050*r.chin+.045*r.chest+.025*r.back+.022*seek+.014*r.paw+.038*listening)+.003*chew*meal+.035*play,step);
-    pose.lean = spring('lean', quiet*(.015*side('pet')*r.pet+.014*side('ear')*r.ear+.032*cheek+.010*seekSide*seek),step);
+    pose.headPitch = spring('pitch', awake*(petPitch-.10*listening+.11*followBall+.075*pose.grip+attention*handPitch) + .25*nap.depth + (mealPitch-.018*chew)*meal+playPitch*play, step);
+    pose.headYaw = spring('yaw', awake*(petYaw+.035*glance*(1-comfy)*(1-attention)+callYaw*listening+rollYaw*followBall+.16*activeSide*pose.grip+attention*handYaw)+.075*nap.side*nap.depth+playYaw*play,step);
+    pose.headRoll = spring('roll', awake*(petRoll-.14*Math.sign(callYaw)*listening)+.025*nap.side*nap.depth,step);
+    pose.lift = spring('lift', awake*(.040*r.pet+.032*r.ear+.050*r.chin+.045*r.chest+.025*r.back+.022*seek+.014*r.paw+.038*listening)-.028*nap.depth+.003*chew*meal+.035*play,step);
+    pose.lean = spring('lean', awake*(.015*side('pet')*r.pet+.014*side('ear')*r.ear+.032*cheek+.010*seekSide*seek)+.006*nap.side*nap.depth,step);
     headQ.setFromEuler(euler.set(pose.headPitch, pose.headYaw, pose.headRoll));
     headMove.copy(mealMove).multiplyScalar(meal); headMove.x += pose.lean; headMove.y += pose.lift;
-    headMove.z += spring('recoil', -.018 * r.nose * quiet, step, 120, 21);
-    const supportedChin=touching && action==='chin' && finite(input.restPoint);
-    chinSupport=ease(chinSupport,supportedChin ? 1 : 0,supportedChin ? 48 : 12,step);
-    if (chinSupport>.001) {
-      // Rotate the muzzle over the point supported by the finger. Lifting
-      // the entire head away here would let a resting touch fall onto the chest.
-      if (supportedChin) {
-        turned.copy(chinRest).sub(pivot).applyQuaternion(headQ).add(pivot).add(headMove);
-        chinOffset.subVectors(chinTarget,turned).clampLength(0,.082);
+    headMove.z += spring('recoil', -.018*r.nose*quiet + .008*nap.depth, step, 120, 21);
+    const support = supportedFace ? (action === 'chin' ? 1 : .83) * (1-nap.depth) : 0;
+    padSupport = ease(padSupport,support,supportedFace ? 48 : 12,step);
+    if (padSupport > .001) {
+      // The chin rests over the pad. The cheek can roll slightly against it
+      // without bringing the black nose under a finger held at the white fur.
+      if (supportedFace) {
+        turned.copy(padRest).sub(pivot).applyQuaternion(headQ).add(pivot).add(headMove);
+        padOffset.subVectors(padTarget,turned).clampLength(0,.082);
       }
-      headMove.addScaledVector(chinOffset,chinSupport);
+      headMove.addScaledVector(padOffset,padSupport);
     }
     if (pose.sniffReach>.0001 || sniffTime>0) {
       turned.copy(playRest).applyQuaternion(headQ).add(pivot).add(headMove);
@@ -404,11 +410,12 @@ export async function createRoomProneHana() {
       pawSin[i] = Math.sin(pawAngles[i]); pawCos[i] = Math.cos(pawAngles[i]);
     }
     groundShade.userData.raised.set(clamp(pawAngles[0]/.27),clamp(pawAngles[1]/.27));
-    const drive = comfy * (1 - wary * .8) * quiet + .3 * play + .25 * seek + .78 * listening + .45 * pose.grip + .48 * followBall + .50*pose.sniffReach;
+    const drive = comfy * (1 - wary * .8) * awake + .3 * play + .25 * seek*(1-nap.depth) + .78 * listening + .45 * pose.grip + .48 * followBall + .50*pose.sniffReach;
     wagDrive = ease(wagDrive, drive, drive > wagDrive ? 3 : 2.8, step);
     tailAngle = spring('tailBase', Math.sin(clock * 5.2) * .28 * wagDrive - .075 * side('tail') * r.tail * quiet, step, 70, 10);
     tailLag = spring('tailTip', Math.sin(clock * 5.2 - .7) * .18 * wagDrive, step, 50, 9); pose.tail = tailAngle + tailLag;
-    breath = Math.sin(clock * 1.55) * .0018;
+    breathPhase += step * (1.55-.48*nap.depth);
+    breath = Math.sin(breathPhase) * (.0018+.0022*nap.depth);
     const backAge = gestures.back.age;
     backWave = backAge < 0 ? 0 : Math.sin(backAge * 8) * Math.exp(-backAge * 1.8) * .0035 * r.back * quiet;
     pressure = ease(pressure, touching && !['nose', 'paw', 'tail'].includes(action) ? strength : 0, touching ? 20 : 13, step);
@@ -418,9 +425,10 @@ export async function createRoomProneHana() {
       blinkNumber++; blinkAt = clock + 2.4 + (Math.sin(blinkNumber * 7.13) * .5 + .5) * 3.6;
     }
     const blinkAge = clock - blinkAt;
-    const blink = smooth(0, .088, blinkAge) * (1 - smooth(.115, .25, blinkAge));
+    const blink = nap.waking ? 0 : smooth(0, .088, blinkAge) * (1 - smooth(.115, .25, blinkAge));
     const sniffBlink=.52*smooth(.11,.23,afterTouch)*(1-smooth(.26,.51,afterTouch));
-    pose.blink = Math.max(blink,sniffBlink,Math.min(.9,.46*r.ear+.35*rub+.31*r.pet+.56*r.cheek+.64*r.chin)*quiet);
+    pose.blink = Math.max(blink,sniffBlink,nap.lids,Math.min(.9,.46*r.ear+.35*rub+.31*r.pet+.56*r.cheek+.64*r.chin)*quiet);
+    pose.restDepth = nap.depth;
     const coatContact=touching && !['nose','paw','tail'].includes(action);
     body.setCoatPose(pose.blink,contactPoint,pressure,direction,travel,step,coatContact ? input.restPoint : null,coatContact && input.moved);
     const w = [0, 0, 0, 0, 0], out = new THREE.Vector3();
@@ -474,7 +482,7 @@ export async function createRoomProneHana() {
   const faceRest = eyes.length ? eyes.reduce((p, e) => p.add(e), new THREE.Vector3()).multiplyScalar(1 / eyes.length) : noseRest.clone().add(new THREE.Vector3(0, .06, -.06));
   update(0, 0);
   return {
-    object, surface, groundShade, displayName: '哈娜', update, beginTouch, classifyTouch, restAt, listenAt,
+    object, surface, groundShade, rest, displayName: '哈娜', update, beginTouch, classifyTouch, restAt, listenAt,
     batBall(index) { patPaw = index; patAge = 0; },
     getPawToe(index) { return worldPoint(toes[index]); },
     supportedActions: ['idle', ...ZONES, 'eat', 'play', 'roll','sniff'],

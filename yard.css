@@ -76,6 +76,7 @@ legend { margin-bottom:8px; font-size:14px; font-weight:600; }
 #view { cursor: grab; }
 #view:active { cursor: grabbing; }
 #view[data-touching] { cursor: pointer; }
+#view[data-mouse-hand] { cursor: none; }
 
 .dog-title { gap:8px; align-items:center; }
 #call,#offer {

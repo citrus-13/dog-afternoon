@@ -9,14 +9,18 @@ let state = ledger.state();
 let scene = null;
 let busy = false;
 let game = null, ballInMotion = false;
+let asleep = false;
 const toyHint = '拖动绳球，让她用鼻尖碰一碰';
 const rollHint = '点球或向前划，把球滚给她';
 const handHint = '在鼻尖旁按住，让她闻闻手';
 let eating = null;
 let hintTimer;
 let pourUntil = 0;
-const gestureHint = '按住前爪握手 · 拖地毯环视';
-const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || gestureHint;
+const gestureHint = '慢慢顺毛哄她睡 · 按爪握手';
+const sleepHint = '哈娜打起了盹';
+const drowsyHint = '她眯起了眼，松手试试';
+const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || (asleep ? sleepHint : gestureHint);
+const callLabel = () => game==='hand' ? '递近' : game==='roll' ? '推球' : asleep ? '唤醒' : '唤她';
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
@@ -46,7 +50,7 @@ function sync() {
   el('play').setAttribute('aria-pressed',String(game === 'rope'));
   el('roll').setAttribute('aria-pressed',String(game === 'roll'));
   el('call').disabled = !scene || Boolean(eating) || game === 'rope' || (game === 'roll' && ballInMotion);
-  el('call').textContent = game==='hand' ? '递近' : game==='roll' ? '推球' : '唤她';
+  el('call').textContent = callLabel();
   el('serve').disabled = !scene || busy || state.inBowl > 0;
   if (!eating) scene?.setGrams(state.inBowl);
 }
@@ -95,6 +99,13 @@ function onNudge() {
   if (game === 'rope') tell('她用鼻尖顶了绳球',1500);
 }
 function onCue(cue) {
+  if (cue === 'asleep' || cue === 'awake') {
+    asleep = cue === 'asleep';
+    el('call').textContent = callLabel();
+    if (asleep || el('hint').textContent === sleepHint) tell(hintForMode(),0);
+    return;
+  }
+  if (cue === 'drowsy') { tell(drowsyHint); return; }
   if (cue === 'offered' || cue === 'ready') {
     ballInMotion = cue === 'offered';
     el('call').disabled = ballInMotion;
@@ -112,9 +123,9 @@ el('play').addEventListener('click', () => { if (!eating && !busy) setPlaying(ga
 el('roll').addEventListener('click', () => { if (!eating && !busy) setPlaying(game === 'roll' ? null : 'roll'); });
 function pet(zone='chest', input=null) {
   if (!scene || eating) return;
-  if (scene.react(zone,input)) tell(touches[zone] || touches.pet,2200);
+  if (scene.react(zone,input)) tell(scene.drowsy ? drowsyHint : touches[zone] || touches.pet,2200);
 }
-el('pet').addEventListener('click', () => { setPlaying(null); pet('chest'); });
+el('pet').addEventListener('click', () => { setPlaying(null); scene?.guideStroke(); });
 function onViewChange(close) {
   el('look').textContent = close ? '看全身' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
@@ -124,6 +135,7 @@ el('look').addEventListener('click', () => scene.toggleClose());
 el('journal').addEventListener('click', () => { scene?.releaseHands(); sync(); el('record-sheet').showModal(); });
 el('meal').addEventListener('click', () => {
   if (busy || eating || !scene) return;
+  scene.releaseHands();
   setPlaying(null);
   sync();
   if (state.inBowl) {
@@ -185,7 +197,7 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=hana-hand-2');
+  const { openYard } = await import('./yard-scene.js?v=hana-rest-1');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, onCue, haptics });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
