@@ -128,6 +128,7 @@ export async function createRoomProneHana() {
   });
   const tailBase = vector(source.tailBase), tailTip = vector(source.tailTip);
   const pawCeiling = Math.max(.055, ...feet.map(p => p.y + .045));
+  const browHeight = eyes.length ? Math.min(...eyes.map(p => p.y))-.016 : noseRest.y+.064;
   const tailAxis = tailTip.clone().sub(tailBase), tailLength = Math.max(.1, tailAxis.length()); tailAxis.normalize();
   const line = new THREE.Line3(tailBase, tailTip), closest = new THREE.Vector3();
   const groundShade = shadeFor(initialBounds, bind);
@@ -154,11 +155,16 @@ export async function createRoomProneHana() {
     line.closestPointToPoint(p, true, closest);
     if (p.clone().sub(tailBase).dot(tailAxis) > .035 && p.distanceToSquared(closest) < .085 ** 2) return 'tail';
     if (ears.some(e => radial(p, e, [.073, .095, .075]) < 1)) return 'ear';
-    if (p.z > pivot.z+.095 && p.y > pawCeiling+.018) {
-      if (p.y < noseRest.y-.037 && Math.abs(p.x)<.083) return 'chin';
-      if (p.y < noseRest.y+.064 && (Math.abs(p.x)>.032 || p.z>noseRest.z-.055)) return 'cheek';
+    if (p.z > pivot.z-.025 && p.y > pawCeiling) {
+      if (p.y >= browHeight) return 'pet';
+      // The underside of the jaw leads into the chest ruff. Both sit
+      // below the eyes, even when Hana lifts her head over the finger.
+      if (p.y < noseRest.y-.037) {
+        if (p.z <= pivot.z+.085 || p.y <= pawCeiling+.018) return 'chest';
+        return Math.abs(p.x)<.083 ? 'chin' : 'cheek';
+      }
+      return p.z > pivot.z+.045 ? 'cheek' : 'chest';
     }
-    if (p.z > pivot.z - .025 && p.y > pawCeiling) return 'pet';
     return p.z > pivot.z - .15 ? 'chest' : 'back';
   }
   function weightsAt(p) {
