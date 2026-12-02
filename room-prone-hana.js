@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHanaProneBody } from './hana-prone-body.js?v=hana-rest-1';
+import { createHanaProneBody } from './hana-prone-body.js?v=hana-face-2';
 import { createHanaRest } from './hana-rest.js?v=rest-1';
 
 const ZONES = ['pet', 'ear', 'cheek', 'chin', 'nose', 'chest', 'back', 'paw', 'tail'];
@@ -242,10 +242,12 @@ export async function createRoomProneHana() {
         }
       }
     }
-    if (pressure > .0001 && w[4] < .1) {
+    // On the skull the visible outer fibres take the pressure. Moving the
+    // supporting surface here also dents the eye sockets and the muzzle.
+    if (pressure > .0001 && w[4] < .1 && w[0] < .99) {
       const radius = .045, d2 = out.distanceToSquared(contactPoint);
       if (d2 < radius * radius && (cachedZone || zoneAt(restPoint)) !== 'nose') {
-        const footprint = (1 - d2 / (radius * radius)) ** 2 * pressure;
+        const footprint = (1 - d2 / (radius * radius)) ** 2 * pressure * (1-smooth(.70,.99,w[0]));
         if (outNormal) out.addScaledVector(outNormal, -.0035 * footprint);
         else out.z -= .0035 * footprint;
         out.addScaledVector(direction, .002 * travel * footprint);

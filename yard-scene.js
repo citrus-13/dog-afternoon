@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRoomHana } from './room-prone-hana.js?v=hana-rest-1';
+import { createRoomHana } from './room-prone-hana.js?v=hana-face-2';
 import { createHandOffer } from './room-hand.js?v=hana-rest-1';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
 import { createRoomRoll } from './room-roll.js?v=hana-companion-1';

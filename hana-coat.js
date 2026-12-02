@@ -1,17 +1,39 @@
 import * as THREE from 'three';
 
-// Both the skin and the outer guard hairs take their colour from the same
-// calibrated photographs at their roots. Coordinates here are in metres.
+// The coat and the guard hairs sample the same resting surface in metres.
 const sampling = `
   uniform sampler2D hanaAtlas;
-  uniform sampler2D hanaDiagonal;
   uniform sampler2D hanaPortrait;
-  // The original 2128px portrait is registered at both irises and the nose.
-  // Its natural head tilt is accounted for in these two projection rows.
-  vec4 portraitAt(vec3 p) {
-    float x=dot(p,vec3(663.204,-114.932,125.))+143.672;
-    float y=dot(p,vec3(-230.206,-717.012,128.))+342.494;
-    return texture2D(hanaPortrait,vec2(x/670.,1.-y/335.));
+  uniform sampler2D hanaFace;
+  uniform vec3 hanaEyes[2];
+
+  // Four masked crops with padded edges. Only the orbital window samples
+  // the intact portrait so the iris cannot reappear on the cheek in profile.
+  vec4 faceTile(vec2 uv, vec2 cell) {
+    vec2 coord=(cell+clamp(uv,vec2(.002),vec2(.998)))*.5;
+    return texture2D(hanaFace,vec2(coord.x,1.-coord.y));
+  }
+  vec4 frontPhoto(vec2 px,float row) {
+    vec4 photo=faceTile((px-vec2(116.,402.))/vec2(296.,334.),vec2(0.,row));
+    photo.rgb*=vec3(1.,.965,.92);
+    return photo;
+  }
+  vec3 headFur(vec3 p,vec3 n,vec3 undercoat) {
+    vec3 d=p-vec3(0.,.313,.4067);
+    vec2 frontPx=vec2(274.,566.)+vec2(dot(d,vec3(926.,-126.,75.)),dot(d,vec3(-130.,-877.,473.)));
+    vec2 profilePx=vec2(238.+1150.*d.z-640.*(abs(p.x)-.054),365.-1440.*d.y+235.*d.z);
+    vec4 side=faceTile((profilePx-vec2(8.,135.))/vec2(503.,491.),vec2(1.,0.));
+    vec4 front=frontPhoto(frontPx,0.);
+    float profile=smoothstep(.053,.151,abs(p.x))*(1.-.40*smoothstep(.12,.85,n.z));
+    profile=max(profile,(1.-smoothstep(.20,.33,p.z))*.78);
+    profile=max(profile,.80*(1.-smoothstep(.19,.254,p.y))*smoothstep(.34,.45,p.z));
+    float fw=(1.-profile)*front.a,sw=profile*side.a;
+    // At the rear of the skull the photos run out. Continue into the body
+    // coat there. Under the chin use a fully observed lock of cheek fur.
+    vec2 tuftPx=vec2(174.+160.*p.x+95.*d.z,438.-230.*d.y+70.*abs(p.x));
+    vec3 tuft=faceTile((tuftPx-vec2(8.,135.))/vec2(503.,491.),vec2(1.,0.)).rgb;
+    vec3 base=mix(undercoat,tuft,smoothstep(.27,.40,p.z));
+    return base*(1.-fw-sw)+front.rgb*fw+side.rgb*sw;
   }
       float frontRow(float y) {
         if(y<.07) return mix(443.,392.,clamp(y/.07,0.,1.));
@@ -30,39 +52,29 @@ const sampling = `
       vec4 weight=pow(max(vec4(n.z,abs(n.x),n.y,-n.z),vec4(0.)),vec4(4.));
       weight/=max(dot(weight,vec4(1.)),.0001);
       vec3 coat=frontCoat*weight.x+sideCoat*weight.y+topCoat*weight.z+rearCoat*weight.w;
-      // The face keeps one pair of eyes and one nose. Front imagery owns the
-      // facial mask; profile imagery owns the outer cheek and ear silhouette.
-      float face=smoothstep(.22,.31,p.z)*smoothstep(.105,.18,p.y);
-      float frontFace=smoothstep(.05,.42,n.z);
-      vec2 diagonalPixel = p.x>=0. ? vec2(848.1819*p.x-325.446*p.z+285.0026,52.8621*p.x-900.*p.y+194.6228*p.z+463.8195) : vec2(718.6568*p.x+395.1154*p.z+951.8954,-129.3405*p.x-900.*p.y+196.5805*p.z+458.0184);
-      vec3 diagonalCoat=texture2D(hanaDiagonal,vec2(diagonalPixel.x/1254.,1.-diagonalPixel.y/1254.)).rgb;
-      float oblique=smoothstep(.10,.58,abs(n.x))*(1.-smoothstep(.88,.99,abs(n.x)));
-      vec3 headCoat=mix(mix(sideCoat,frontCoat,frontFace),diagonalCoat,oblique*.94);
-      float crown=smoothstep(.33,.405,p.y)*smoothstep(.45,.88,n.y);
-      headCoat=mix(headCoat,topCoat,crown);
-      coat=mix(coat,headCoat,face);
       float hindFeet=(1.-smoothstep(.105,.175,p.y))*(1.-smoothstep(-.16,-.06,p.z))*smoothstep(.105,.155,abs(p.x))*smoothstep(.15,.55,-n.z);
       vec3 hindFluff=coatPixel(vec2(300.-p.x*600.,960.-p.y*650.+p.z*60.));
       coat=mix(coat,hindFluff,hindFeet);
-      // A conformal leather patch follows the SAME reconstructed surface,
-      // wrapping the apex onto its sides; it is never a separate sphere.
-      float noseDistance=length(vec3(p.x/.038,(p.y-.234)/.026,(p.z-.515)/.027));
-      leather=(1.-smoothstep(.86,1.05,noseDistance))*smoothstep(.475,.485,p.z);
-      vec3 noseLeather=coatPixel(vec2(235.99+p.x*300.,295.89-(p.y-.234)*420.));
-      coat=mix(coat,noseLeather,leather);
-      vec3 eyeLandmark = p.x < -.015 ? vec3(-.06216,.309,.39838) : vec3(.03108,.315,.40727);
-      float iris = (1.-smoothstep(.72,1.35,length((p.xy-eyeLandmark.xy)/vec2(.029,.020))))
-        *(1.-smoothstep(.027,.047,abs(p.z-eyeLandmark.z)));
-      vec3 lookup = vec3(p.xy,mix(p.z,eyeLandmark.z,.82*iris));
-      vec4 original=portraitAt(lookup);
-      float portraitFace=smoothstep(.22,.38,p.z)*smoothstep(.135,.198,p.y)
-        *smoothstep(-.08,.40,n.z+.21*max(n.y,0.));
-      coat=mix(coat,original.rgb*vec3(.99,1.,1.025),max(portraitFace,iris)*original.a);
       vec2 torsoPixel=vec2(328.-p.z*492.+14.*abs(p.x),280.-p.y*531.-16.*p.z);
       vec4 flank=texture2D(hanaPortrait,vec2(torsoPixel.x/670.,1.-torsoPixel.y/335.));
       float ribs=smoothstep(-.46,-.32,p.z)*(1.-smoothstep(.08,.22,p.z))
         *smoothstep(.25,.78,abs(n.x))*smoothstep(.028,.075,p.y);
       coat=mix(coat,flank.rgb,.81*ribs*flank.a);
+      float head=smoothstep(.175,.29,p.z)*smoothstep(.108,.151,p.y);
+      if(head>0.) coat=mix(coat,headFur(p,n,coat),head);
+
+      // The photographed leather edge wraps the continuous tip, including
+      // its lateral walls. Keep the fine central groove below the nose.
+      leather=0.;
+      if(p.z>.472 && abs(p.x)<.044 && abs(p.y-.234)<.047) {
+        vec2 nosePx=vec2(316.+1240.*p.x,452.-1270.*(p.y-.234));
+        vec4 nose=faceTile((nosePx-vec2(272.,414.))/vec2(89.,82.),vec2(1.,1.));
+        float margin=length(vec2(p.x/.037,(p.y-.234)/.034));
+        leather=nose.a*smoothstep(.474,.493,p.z)*(1.-smoothstep(.99,1.15,margin));
+        float underNose=smoothstep(.187,.207,p.y)*(1.-smoothstep(.212,.222,p.y))*smoothstep(.473,.496,p.z);
+        float groove=(1.-smoothstep(.0008,.0038,abs(p.x)))*underNose;
+        coat=mix(coat*(1.-.30*groove),nose.rgb,leather);
+      }
       float contact=(1.-smoothstep(0.,.016,p.y))*(1.-smoothstep(-.15,.45,n.y));
       coat*=1.-.17*contact;
 
@@ -70,8 +82,52 @@ const sampling = `
   }
 `;
 
-const leftEye = 'vec3(-.06216, .309, .39838)';
-const rightEye = 'vec3(.03108, .315, .40727)';
+const eyelids = `
+  vec3 paintEyes(vec3 p,vec3 fur,float lid,out float eyeGloss) {
+    eyeGloss=0.;
+    if (p.z<.351 || p.y<.273 || p.y>.353 || abs(p.x)>.100) return fur;
+    vec3 orbit = p.x<0. ? hanaEyes[0] : hanaEyes[1];
+    float side=sign(orbit.x);
+    vec3 offset=p-orbit;
+    vec2 pad=vec2(dot(offset,vec3(.895,0.,-.446*side)),offset.y);
+    float depth=dot(offset,vec3(.446*side,0.,.895));
+    float socket=(1.-smoothstep(.88,1.4,length(pad/vec2(.023,.020))))*(1.-smoothstep(.019,.038,abs(depth)));
+    if (socket<=0.) return fur;
+    vec2 pupilPx=p.x<0. ? vec2(224.,573.) : vec2(324.,559.);
+    vec2 eye=vec2(dot(pad,vec2(900.,-104.)),dot(pad,vec2(-135.,-892.)));
+    vec2 eyePx=pupilPx+eye;
+    vec3 openEye=frontPhoto(eyePx,1.).rgb;
+    float iris=1.-smoothstep(.09,.24,dot(openEye,vec3(.25,.55,.20)));
+    if (lid<.002) {
+      eyeGloss=socket*iris;
+      return mix(fur,openEye,socket);
+    }
+    // Move the photographed lid margin and its surrounding fur over the
+    // fixed iris. Displacement dies away into the brow and the tear duct.
+    float x=clamp(eye.x/15.,-1.,1.);
+    float arch=sqrt(max(0.,1.-x*x)), tilt=side*.19*eye.x;
+    float top=tilt-3.-11.*arch, bottom=tilt+3.+9.*arch;
+    float crease=tilt+2.7+.9*(1.-arch);
+    float upper=mix(top,crease,lid),lower=mix(bottom,crease,lid);
+    float feather=max(1.1,.70*fwidth(eye.y));
+    float fromTop=1.-smoothstep(upper-feather,upper+feather,eye.y);
+    float fromBottom=smoothstep(lower-feather,lower+feather,eye.y);
+    float across=1.-smoothstep(.86,1.45,abs(eye.x)/15.);
+    float tuck=across*smoothstep(.0,.13,lid);
+    float topLift=(upper-top)*tuck*(1.-smoothstep(0.,28.,upper-eye.y));
+    float bottomLift=(bottom-lower)*tuck*(1.-smoothstep(0.,24.,eye.y-lower));
+    vec3 brow=frontPhoto(eyePx-vec2(0.,topLift),1.).rgb;
+    vec3 lowerLid=frontPhoto(eyePx+vec2(0.,bottomLift),1.).rgb;
+    vec3 eyeColour=mix(mix(openEye,brow,fromTop),lowerLid,fromBottom);
+    // At full closure the hair-covered edges meet across the whole iris.
+    float closed=smoothstep(.80,.995,lid);
+    eyeColour=mix(eyeColour,fur,closed);
+    float lash=(1.-smoothstep(.35,1.3+feather,abs(eye.y-crease)))*across*closed;
+    float aperture=(1.-fromTop*tuck)*(1.-fromBottom*tuck)*(1.-closed);
+    eyeGloss=socket*aperture*iris;
+    return mix(fur,eyeColour*(1.-.19*lash),socket);
+  }
+`;
 
 // Short stroke segments stay attached to the coat as the dog moves. Each
 // segment relaxes independently, from the oldest part of the stroke first.
@@ -146,11 +202,11 @@ function strandAlpha() {
   return map;
 }
 
-export function createCoat(body, atlas, diagonal, portrait) {
+export function createCoat(body, atlas, portrait, face, eyes) {
   const alpha = strandAlpha();
   const trail=strokeTrail();
   const uniforms = {
-    hanaAtlas:{value:atlas}, hanaDiagonal:{value:diagonal}, hanaPortrait:{value:portrait}, fibreAlpha:{value:alpha},
+    hanaAtlas:{value:atlas}, hanaPortrait:{value:portrait}, hanaFace:{value:face}, hanaEyes:{value:eyes}, fibreAlpha:{value:alpha},
     touchSite:{value:new THREE.Vector4(0,-10,0,0)}, brush:{value:new THREE.Vector4()},
     trackStart:{value:trail.starts}, trackEnd:{value:trail.ends},
     lid:{value:0}, viewport:{value:new THREE.Vector2(1,1)}, furExposure:{value:1}
@@ -161,7 +217,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
     shader.vertexShader = 'attribute vec3 restPosition, restNormal; varying vec3 coatRest, coatNormal, coatPosition;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       coatRest=restPosition; coatNormal=restNormal; coatPosition=position;`);
-    shader.fragmentShader = sampling + strokeField + `
+    shader.fragmentShader = sampling + strokeField + eyelids + `
       varying vec3 coatRest, coatNormal, coatPosition;
       uniform float lid;
       uniform vec4 touchSite;
@@ -169,29 +225,8 @@ export function createCoat(body, atlas, diagonal, portrait) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       float leather;
       vec3 p = coatRest, colour = coatAt(p, normalize(coatNormal), leather);
-      vec3 orbit = p.x < -.015 ? ${leftEye} : ${rightEye};
-      vec2 eye = (p.xy - orbit.xy) / vec2(.021, .0165);
-      float socket = (1.-smoothstep(.85,1.3,length(eye))) * (1.-smoothstep(.028,.052,abs(p.z-orbit.z)));
-      float covered = 0.;
-      if (lid > .005) {
-        float x = clamp(eye.x,-1.,1.);
-        float crease = -.25+.18*x*x+.06*x*sign(orbit.x);
-        float upper = mix(1.29-.16*x*x,crease,lid);
-        float lower = mix(-1.30+.13*x*x,crease,lid);
-        float feather = max(.075,.6*fwidth(eye.y));
-        float closing = socket*smoothstep(0.,.16,lid);
-        float fromBrow = closing*smoothstep(upper-feather,upper+feather,eye.y);
-        float fromCheek = closing*(1.-smoothstep(lower-feather,lower+feather,eye.y));
-        vec3 brow = portraitAt(vec3(p.x,orbit.y+.023+.009*eye.y,orbit.z)).rgb;
-        vec3 cheekFur = portraitAt(vec3(p.x,orbit.y-.026+.006*eye.y,orbit.z)).rgb;
-        colour = mix(mix(colour,brow*.94,fromBrow),cheekFur*.97,fromCheek);
-        covered = 1.-(1.-fromBrow)*(1.-fromCheek);
-        // A tapered lash shadow remains where the two lids meet under the fur.
-        float lash = (1.-smoothstep(.035,.105+feather,abs(eye.y-crease)))
-          *(1.-smoothstep(.57,.94,abs(x)))*socket*smoothstep(.72,.97,lid);
-        colour *= 1.-.55*lash;
-      }
-      float eyeGloss = socket*(1.-covered)*(1.-smoothstep(.10,.23,dot(colour,vec3(.25,.55,.20))));
+      float eyeGloss;
+      colour=paintEyes(p,colour,lid,eyeGloss);
       float wet = max(eyeGloss, leather);
       float contact = touchSite.w * (1.-smoothstep(.008,.047,distance(coatPosition,touchSite.xyz))) * (1.-wet);
       vec3 comb;
@@ -200,7 +235,7 @@ export function createCoat(body, atlas, diagonal, portrait) {
       diffuseColor.rgb *= colour*(1.-.10*contact)*(1.+parted*(.065*comb.y-.13));
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(.96-.12*parted, .29, wet);`);
+      roughnessFactor = mix(mix(.96-.12*parted,.46,leather),.33,eyeGloss);`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
       vec3 rx = cross(dy,normal), ry = cross(normal,dx);
@@ -213,16 +248,17 @@ export function createCoat(body, atlas, diagonal, portrait) {
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => 'hana-resting-lids-1';
+  material.customProgramCacheKey = () => 'hana-fitted-face-2';
 
   const geo = new THREE.BufferGeometry(), roots = [], rest = body.getAttribute('restPosition');
   for (const name of ['position','normal','restPosition','restNormal']) geo.setAttribute(name, body.getAttribute(name));
   for (let i=0; i<rest.count; i++) {
     const x=rest.getX(i), y=rest.getY(i), z=rest.getZ(i);
-    const eye = x < -.015 ? [-.06216,.309,.39838] : [.03108,.315,.40727];
-    if (y < .015 || body.attributes.restNormal.getY(i) < -.82) continue;
-    if (z>.46 && Math.abs(x)<.066 && Math.abs(y-.234)<.05) continue;
-    if (Math.abs(x-eye[0])<.033 && Math.abs(y-eye[1])<.025 && Math.abs(z-eye[2])<.055) continue;
+    const eye = eyes[x < 0 ? 0 : 1];
+    const chin = z>.32 && y>.145 && y<.27 && Math.abs(x)<.14;
+    if (y < .015 || (body.attributes.restNormal.getY(i) < -.82 && !chin)) continue;
+    if (z>.487 && Math.abs(x)<.042 && Math.abs(y-.234)<.033) continue;
+    if (Math.abs(x-eye.x)<.018 && Math.abs(y-eye.y)<.014 && Math.abs(z-eye.z)<.031) continue;
     if ((Math.imul(i+19, 2654435761) >>> 0) / 4294967296 < .48) roots.push(i);
   }
   geo.setIndex(roots);

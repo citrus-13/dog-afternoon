@@ -69,14 +69,14 @@
   "landmarks": {
     "eyes": [
       [
-        -0.062162,
-        0.309,
-        0.398383
+        -0.054,
+        0.313,
+        0.4067803
       ],
       [
-        0.031081,
-        0.315,
-        0.407267
+        0.054,
+        0.313,
+        0.406666
       ]
     ],
     "headPivot": [
@@ -98,13 +98,17 @@
     ]
   },
   "appearance": {
-    "usedViews": 6,
-    "sourceType": "existing Rana portrait and derived multi-view modeling references",
-    "registration": "four cardinal views and two front obliques in rest coordinates, with the original high-resolution portrait registered at both irises, nose and flank",
-    "noseLeather": "conformal source-nose paint on same mesh with 0.012m forward relief",
+    "sourceType": "dog-only crops of Hana's face, an existing reclining portrait and derived body views",
+    "registration": "Face from masked owner photographs with individual orbital coordinates and a continuous nose cap. Front and profile plain fur meet outside the facial features. Derived reference views and the existing reclining portrait supply the rest of the body.",
+    "noseLeather": "Same closed surface, with recessed surrounding fur and a photographed dark nose cap visible in profile.",
     "contactOcclusion": "17 percent maximum on 0 to 16mm downward and grazing underside",
-    "dynamicLightMix": { "coat": 0.63, "eyesAndNose": 0.91 },
-    "outerCoat": "directional guard hairs attached to the animated surface with pressure-dependent lay"
+    "dynamicLightMix": {
+      "coat": 0.63,
+      "eyesAndNose": 0.91
+    },
+    "outerCoat": "directional guard hairs attached to the animated surface with pressure-dependent lay",
+    "bodyAtlasViews": 4,
+    "facePhotographs": 3
   },
   "layout": {
     "header": "HANA ASCII then uint32 vertexCount and uint32 indexCount, little endian",

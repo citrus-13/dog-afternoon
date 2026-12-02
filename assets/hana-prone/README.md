@@ -1,6 +1,6 @@
 # Hana in her resting pose
 
-The existing grey and white portrait of Rana in this project supplied the visual reference. Two additional sets of views were generated to approximate her appearance from the side and behind.
+Three photographs of Hana supply the facial coat, eyes and nose. The body uses the existing reclining portrait of Rana and generated views of that pose.
 
 ## Geometry
 
@@ -10,6 +10,6 @@ The binary is little-endian. Its 12-byte header holds the four ASCII bytes `HANA
 
 ## Appearance and motion
 
-The loader in [hana-prone-body.js](../../hana-prone-body.js) shares the moving body surface with the guard hairs. [hana-coat.js](../../hana-coat.js) registers the original portrait at the eyes, nose and flank and samples the underlying coat from the resting coordinates. [room-prone-hana.js](../../room-prone-hana.js) handles head turns, individual foreleg articulation, blinks and responses to touch.
+The loader in [hana-prone-body.js](../../hana-prone-body.js) shares the moving surface with the guard hairs. [hana-coat.js](../../hana-coat.js) samples separate eye windows, nose leather and underlying fur in resting coordinates. The profile coat uses one photographed side on both cheeks. [room-prone-hana.js](../../room-prone-hana.js) turns the skull as a unit and lets the outer hairs respond to strokes. The same animator handles the forelegs, blinks and other touch responses.
 
-Geometry SHA-256 `ddae5d8d2fc5fe42f1e3952f7040b4edcd4d9de5541afd7906b565381fdd57de`.
+Geometry SHA-256 `ec74865771e94923cb2d207626b51b013aa45d6281fc1c284f8ba949289e1737`.
