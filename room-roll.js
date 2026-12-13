@@ -43,12 +43,15 @@ export function createRoomRoll(dog, onReturn = () => {}) {
   const heading = new THREE.Vector3(), forwardRay = new THREE.Raycaster();
   const ray = new THREE.Raycaster(), point = new THREE.Vector3();
   let active = false, phase = 'ready', offers = 0, contacts = 0, elapsed = 0, paw = 0, reaching = false, freeAim = false;
-  function show() {
+  let tier=0, rally=0, returnLine=0;
+  function show(bond=0) {
+    tier=bond; rally=0;
     active = object.visible = true; phase = 'ready'; offers = contacts = 0;
     velocity.set(0, 0, 0); ball.rotation.set(.37, .1, -.28);
     // Keep the offer within a foreleg's reach and in view on a narrow phone.
     rack.copy(dog.getPawToe(1)); rack.y = RADIUS; rack.z += .32;
     rack.x += .048; position.copy(rack);
+    returnLine=rack.z;
     shade.position.set(position.x,.0008,position.z);
   }
   function send(side = 0, strength = .55, swipe = null) {
@@ -88,10 +91,17 @@ export function createRoomRoll(dog, onReturn = () => {}) {
   }
   function tapBack(index, hit) {
     if (!reaching || paw !== index) dog.batBall(index);
-    paw = index; phase = 'back'; contacts++;
+    paw = index; phase = 'back'; contacts++; rally++;
+    // At first the player gets the same pass back. A familiar dog plays
+    // across the rug. Vary the outbound impulse at contact, never teleport.
+    if (tier>=2) {
+      const lane=tier===2 ? [-.10,.10] : [-.135,.045,.13,-.055,.11];
+      rack.x=lane[(rally-1)%lane.length];
+      rack.z=returnLine+(tier===3 && rally%2 ? -.055 : 0);
+    }
     const returnDistance = rack.distanceTo(position);
     velocity.subVectors(rack, position).normalize().multiplyScalar(Math.sqrt(2 * DRAG * returnDistance));
-    onReturn({ paw, distance:hit.distance, radius:RADIUS, contacts });
+    onReturn({ paw, distance:hit.distance, radius:RADIUS, contacts, rally });
   }
   function tryReturn() {
     if (freeAim && !reaching) {
@@ -125,7 +135,10 @@ export function createRoomRoll(dog, onReturn = () => {}) {
     for (let i = 0; i < steps && phase !== 'ready'; i++) {
       stepMotion(h);
       if (phase === 'towards') tryReturn();
-      if (velocity.lengthSq() < .00004 || elapsed > 4) phase = 'ready';
+      if (velocity.lengthSq() < .00004 || elapsed > 4) {
+        if (phase!=='back') rally=0;
+        phase = 'ready';
+      }
     }
     shade.position.set(position.x,.0008,position.z);
   }

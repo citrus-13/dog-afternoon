@@ -7,10 +7,23 @@ const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(da
 const fail = code => { const error = new Error(code); error.code = code; throw error; };
 let serial = 0;
 function defaultStorage() { try { return globalThis.localStorage ?? null; } catch { return null; } }
+function defaultLocks() { try { return globalThis.navigator?.locks; } catch { return null; } }
+
+// Some embedded browsers expose Web Locks but deny requests. Fall back
+// only before the action starts, never retry a partially completed meal.
+export async function withRoomLock(name, action, locks=defaultLocks()) {
+  let started=false;
+  try {
+    if (locks?.request) return await locks.request(name,()=>{ started=true; return action(); });
+  } catch (error) {
+    if (started) throw error;
+  }
+  return action();
+}
 function id() { return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${++serial}-${Math.random().toString(36).slice(2)}`; }
 
 export class YardMeals {
-  constructor({ storage = defaultStorage(), clock = () => new Date(), locks = globalThis.navigator?.locks } = {}) {
+  constructor({ storage = defaultStorage(), clock = () => new Date(), locks = defaultLocks() } = {}) {
     this.storage = storage;
     this.clock = clock;
     this.locks = locks;
@@ -51,7 +64,7 @@ export class YardMeals {
       } catch { /* Ignore damaged or unrelated records. */ }
     }
     events.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-    let bowl = null, served = 0, eaten = 0, portion = 20;
+    let bowl = null, served = 0, eaten = 0, portion = 20, lastMeal = null;
     for (const event of events) {
       if (event.kind === 'serve' && !bowl) {
         portion = event.grams;
@@ -59,14 +72,16 @@ export class YardMeals {
         if (event.day === day) served += event.grams;
       } else if (event.kind === 'eat' && bowl && event.servingId === bowl.id) {
         if (event.day === day) eaten += bowl.grams;
+        if (Number.isFinite(event.at)) lastMeal = {order:event.order, grams:bowl.grams, at:event.at};
         bowl = null;
       }
     }
     return { snapshot: { dogId: YARD_DOG_ID, day, served, eaten, inBowl: bowl?.grams ?? 0,
       persisted: this.persisted, portion, servingId: bowl?.id ?? null }, bowl,
-      order: events.length ? events.at(-1).order : 0 };
+      lastMeal, order: events.length ? events.at(-1).order : 0 };
   }
   state() { return this._read().snapshot; }
+  lastMeal() { return this._read().lastMeal; }
   _change(kind, grams, expectedServingId) {
     const before = this._read();
     if (kind === 'serve' && !YARD_PORTIONS.includes(grams)) fail('INVALID_PORTION');
@@ -75,7 +90,10 @@ export class YardMeals {
     if (kind === 'eat' && !before.bowl) fail('BOWL_EMPTY');
     const event = { id: id(), order: before.order + 1, day: before.snapshot.day, kind };
     if (grams !== undefined) event.grams = grams;
-    if (kind === 'eat') event.servingId = before.bowl.id;
+    if (kind === 'eat') {
+      event.servingId = before.bowl.id;
+      event.at = Number(this.clock());
+    }
     this._write(YARD_STORAGE_PREFIX + 'event.' + event.id, JSON.stringify(event));
     return this.state();
   }
@@ -85,7 +103,7 @@ export class YardMeals {
   // synchronous API also re-reads shared storage and its immutable event keys
   // converge deterministically if simultaneous tabs race without Web Locks.
   _exclusive(action) {
-    return this.locks?.request ? this.locks.request(YARD_STORAGE_PREFIX + 'bowl', action) : Promise.resolve().then(action);
+    return withRoomLock(YARD_STORAGE_PREFIX+'bowl',action,this.locks);
   }
   serveExclusive(grams) { return this._exclusive(() => this.serve(grams)); }
   eatExclusive(expectedServingId) { return this._exclusive(() => this.eat(expectedServingId)); }

@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'pet-the-dog.care';
+import { readLife, lifeView, recordLife } from './hana-life.js?v=life-1';
+
+export const STORAGE_KEY = 'pet-the-dog.care';
 const FULLNESS_LIFETIME_MS = 18 * 60 * 60 * 1000;
 const SAVE_INTERVAL_MS = 10_000;
 const PLAY_COOLDOWN_MS = 15_000;
@@ -105,6 +107,38 @@ export class DogCare {
 
   get canSave() { return this._canSave; }
 
+  companion(id) {
+    const now=this._now();
+    this._mergeStored(now);
+    const state=this._entry(id,now);
+    if (!state) return null;
+    this._save(false,now);
+    return {...view(state), ...lifeView(readLife(state.life,now),state.affection),
+      age:Math.max(1,Math.floor((now-state.adoptedAt)/DAY_MS)+1)};
+  }
+
+  // The same dog can be visited in the room and in her older photo view.
+  // Save the interaction, affection and fullness in one profile write.
+  interact(id,kind,details={}) {
+    const now=this._now();
+    this._mergeStored(now);
+    const state=this._entry(id,now);
+    if (!state || this._destroyed) return null;
+    const life=readLife(state.life,now);
+    const result=recordLife(life,kind,details,now);
+    if (!result) return null;
+    if (kind==='meal') {
+      const gain=Math.min(100-state.fullness,details.grams*1.2);
+      this._addFood(id,state,gain,now);
+      if (gain<1) result.points=result.completed ? 3 : 0;
+    }
+    state.life=life;
+    this._creditAffection(id,state,result.points);
+    this._dirty=true;
+    this._save(true,now);
+    return result;
+  }
+
   get(id) {
     const now = this._now();
     const state = this._destroyed ? this._states.get(id) : this._entry(id, now);
@@ -144,11 +178,7 @@ export class DogCare {
       this._save(false, now);
       return false;
     }
-    const pending = this._pendingFor(id), carry = pendingFullness(pending, now);
-    pending.fullnessBase = Math.max(0, state.fullness - carry);
-    pending.fullnessAt = now;
-    pending.fullness = carry + amount;
-    state.fullness = Math.min(100, state.fullness + amount);
+    this._addFood(id,state,amount,now);
     this._creditAffection(id, state, kind === 'treat' ? 2 : 4);
     this._dirty = true;
     this._save(true, now);
@@ -222,6 +252,14 @@ export class DogCare {
     this._dirty = true;
   }
 
+  _addFood(id,state,amount,now) {
+    const pending=this._pendingFor(id), carry=pendingFullness(pending,now);
+    pending.fullnessBase=Math.max(0,state.fullness-carry);
+    pending.fullnessAt=now;
+    pending.fullness=carry+amount;
+    state.fullness=Math.min(100,state.fullness+amount);
+  }
+
   _readStored(now) {
     if (!this._storage || this._foreignSchema) return null;
     let raw;
@@ -262,6 +300,7 @@ export class DogCare {
         bodySize: hasGrowth ? clamp(record.bodySize, 5, 6.2) : 5,
         bodyCondition: hasGrowth ? clamp(record.bodyCondition, -.7, .7) : 0,
       }, hasGrowth ? Math.min(now, record.growthUpdatedAt) : -1);
+      if (record.life) state.life=readLife(record.life,now);
       advance(state, now);
       result.set(id, state);
     }
@@ -282,6 +321,7 @@ export class DogCare {
       // newer saved condition history over one extrapolated by a stale tab.
       local.adoptedAt = Math.min(local.adoptedAt, incoming.adoptedAt);
       local.bodySize = Math.max(local.bodySize, incoming.bodySize);
+      if (incoming.life && (!local.life || incoming.life.revision>local.life.revision)) local.life=incoming.life;
       if (incoming._growthCheckpoint > local._growthCheckpoint) {
         local.bodyCondition = incoming.bodyCondition;
         local._growthCheckpoint = incoming._growthCheckpoint;

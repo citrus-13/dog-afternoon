@@ -1,4 +1,4 @@
-import {DogCare} from './care.js?v=rana-bichon-5';
+import {DogCare} from './care.js?v=life-1';
 
 import {bindHandPlay} from './hand-play.js?v=meal-expression-31';
 import {bindCupGame} from './cup-game.js?v=close-coat-27';

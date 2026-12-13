@@ -10,31 +10,55 @@
   <meta property="og:description" content="来客厅陪哈娜玩一会儿。">
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-companion-1">
   <link rel="icon" href="./assets/room/hana-icon.png">
-  <link rel="stylesheet" href="./yard.css?v=quiet-room-1">
+  <link rel="stylesheet" href="./yard.css?v=life-1">
   <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
 </head>
 <body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-love" viewBox="0 0 24 24"><path d="M12 21C9 18.8 2 14.3 2 8.4 2 2.8 8.7 1.1 12 6c3.3-4.9 10-3.2 10 2.4 0 5.9-7 10.4-10 12.6Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M14 2 4.5 13h6L9 22l10.5-12h-7Z" fill="currentColor"/></symbol>
+    <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M5 11c0-2 1.3-3.9 3.6-3.6C8.5 3.7 14 3 15.4 6.7a3.1 3.1 0 0 1 3.6 4.1M5.2 11h13.6c1 0 1.3.8 1.5 1.4l1.5 5.4c.3 1-.2 1.7-1.3 1.7h-17c-1.1 0-1.6-.7-1.3-1.7l1.5-5.4c.2-.6.5-1.4 1.5-1.4Z"/><path d="M10 15h4"/></symbol>
+    <symbol id="i-paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="4.3" cy="10" rx="2.1" ry="3" transform="rotate(-24 4.3 10)"/><ellipse cx="9.2" cy="6" rx="2.2" ry="3.3" transform="rotate(-9 9 6)"/><ellipse cx="14.8" cy="6" rx="2.2" ry="3.3" transform="rotate(9 15 6)"/><ellipse cx="19.7" cy="10" rx="2.1" ry="3" transform="rotate(24 19.7 10)"/><path d="M5.5 16.8c1.7-3.3 4-6.1 6.5-6.1s4.8 2.8 6.5 6.1c1.8 3.6-1.1 5.8-4 4.5-1.7-.7-3.3-.7-5 0-2.9 1.3-5.8-.9-4-4.5Z"/></g></symbol>
+    <symbol id="i-stroke" viewBox="0 0 24 24"><path d="m8 13-4-6a1.5 1.5 0 0 1 2.5-1.7l3.3 4.6-2.5-5a1.5 1.5 0 1 1 2.7-1.4l2.5 5-1.6-4.1A1.5 1.5 0 0 1 13.7 3l2.2 5.2-.9-2.5a1.45 1.45 0 0 1 2.7-1l2.1 5.5c1.7 4.4.8 8.9-3.1 10.6-3.2 1.5-6 .5-8.6-1.6l-5-4.3a1.7 1.7 0 0 1 1.8-2.8l3.4 1.4Z"/></symbol>
+    <symbol id="i-rope" viewBox="0 0 24 24"><path d="M9 10 4 6C.5 3.2 4.1.8 6.7 3.7l4 4.4M16.5 16.5l4.8 4.6m-2.8-6 3.3 1.5m-6.7 1.9 1.5 3.3"/><circle cx="13" cy="13" r="6"/><path d="M7.5 15a9.5 9.5 0 0 0 8-7.5m-5 11a11 11 0 0 0 8-8"/></symbol>
+    <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M4.3 7a7 7 0 0 1 7 3.4c1.9 3.6-.3 7.6-4.1 9M16 3.7A7.2 7.2 0 0 0 21 15"/></symbol>
+    <symbol id="i-view" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.6 15.6 5 5M7.6 10.5h5.8"/><path class="plus" d="M10.5 7.6v5.8"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="4" y="2.8" width="16.5" height="18.4" rx="3"/><path d="M8 3v18m-6-6h4M2 9h4m6-1h5m-5 4h3"/></symbol>
+    <symbol id="i-call" viewBox="0 0 24 24"><path d="M5 16h6c5.8 0 7.5-4.8 7.5-7.5A6.5 6.5 0 0 0 5.8 7M7 11H2m8-3H9m-4 8-2.5 4.5L12 16"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h3l1-2h6l1 2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M11 3a9 9 0 1 0 10 10A8.3 8.3 0 0 1 11 3Z"/><path d="M18 3v5m-2.5-2.5h5"/></symbol>
+  </svg>
   <main id="yard" aria-label="客厅">
     <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/room/hana-cover-mobile.jpg?v=hana-companion-1"><img src="./assets/room/hana-cover.jpg?v=hana-companion-1" alt="" fetchpriority="high"></picture>
     <canvas id="view" tabindex="0" aria-label="客厅里的哈娜。慢慢顺毛，等她眯眼后松手，她会打盹。空格也能顺一次毛。点唤醒叫她抬头。顺脸颊或挠下巴，按住前爪握手。点伸手后在鼻尖边按住，左右键或回车也能递手。轻点地毯唤她，拖动环视，双指缩放。滚球时按回车推球。"></canvas>
     <header class="yard-header">
-      <button id="journal" class="glass back" type="button" aria-label="喂食手账">手账</button>
+      <button id="journal" type="button" aria-label="哈娜的手账" aria-haspopup="dialog">
+        <span class="meter love"><svg><use href="#i-love"/></svg></span>
+        <span class="meter food"><svg><use href="#i-bowl"/></svg></span>
+        <span class="meter energy"><svg><use href="#i-power"/></svg></span>
+        <svg class="book"><use href="#i-album"/></svg>
+      </button>
       <h1 class="visually-hidden">客厅</h1>
-      <button id="look" class="glass" type="button" aria-label="切换近景镜头" aria-pressed="false" disabled>近看</button>
+      <button id="look" type="button" aria-label="切换近景镜头" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-view"/></svg></button>
     </header>
+    <button id="wish" type="button" hidden><svg aria-hidden="true"><use href="#i-stroke"/></svg></button>
+    <div id="reply" aria-hidden="true" hidden><svg><use href="#i-love"/></svg></div>
+    <div id="paw-target" aria-hidden="true" hidden><svg><use href="#i-paw"/></svg><span><i></i><i></i><i></i></span></div>
     <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span><span id="load-message">正在打开客厅…</span><button id="reload" type="button" hidden>重新打开</button><a id="flat-fallback" href="./?view=pets" hidden>使用照片模式</a></div>
     <section class="tools" aria-label="与狗狗互动">
       <h2 id="dog-name" class="visually-hidden">哈娜</h2>
       <div class="dog-title">
-        <button id="call" type="button" disabled>唤她</button>
-        <button id="offer" type="button" aria-pressed="false" disabled>伸手</button>
+        <button id="call" type="button" disabled><svg aria-hidden="true"><use href="#i-call"/></svg><span>唤她</span></button>
+        <button id="offer" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-paw"/></svg><span>伸手</span></button>
+        <div id="stamps" aria-hidden="true"><svg><use href="#i-love"/></svg><svg><use href="#i-ball"/></svg><svg><use href="#i-moon"/></svg></div>
       </div>
       <span id="hint" class="visually-hidden" role="status" aria-live="polite"></span>
       <div class="actions">
-        <button id="pet" type="button" disabled>摸摸她</button>
-        <button id="meal" class="main-action" type="button" disabled>添狗粮</button>
-        <button id="play" type="button" aria-pressed="false" disabled>玩绳球</button>
-        <button id="roll" type="button" aria-pressed="false" disabled>滚球</button>
+        <button id="pet" type="button" disabled><svg aria-hidden="true"><use href="#i-stroke"/></svg><span>摸摸她</span></button>
+        <button id="meal" type="button" disabled><svg aria-hidden="true"><use href="#i-bowl"/></svg><span>添狗粮</span></button>
+        <button id="play" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-rope"/></svg><span>玩绳球</span></button>
+        <button id="roll" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-ball"/></svg><span>滚球</span></button>
       </div>
     </section>
   </main>
@@ -49,8 +73,21 @@
     <button id="serve" class="sheet-action" type="button">倒进碗里</button>
   </dialog>
   <dialog id="record-sheet" aria-labelledby="record-heading">
-    <div class="sheet-head"><h2 id="record-heading">喂食手账</h2><button class="close" type="button" aria-label="关闭">×</button></div>
+    <div class="sheet-head"><img width="58" height="58" src="./assets/room/hana-icon.png" alt=""><div><h2 id="record-heading">哈娜</h2><p id="days"></p></div><button class="close" type="button" aria-label="关闭">×</button></div>
+    <div class="traits">
+      <div class="love"><svg><use href="#i-love"/></svg>好感<output id="love-value"></output></div>
+      <div class="food"><svg><use href="#i-bowl"/></svg>饱腹<output id="food-value"></output></div>
+      <div class="energy"><svg><use href="#i-power"/></svg>精力<output id="energy-value"></output></div>
+    </div>
+    <button id="practice" class="practice" type="button"><svg><use href="#i-paw"/></svg><span></span></button>
+    <p id="favorite" hidden></p>
     <p class="sheet-note" id="record-date"></p>
+    <div class="goals">
+      <button data-goal="pet"><svg><use href="#i-stroke"/></svg>顺毛或碰手</button>
+      <button data-goal="roll"><svg><use href="#i-ball"/></svg>一起玩球</button>
+      <button data-goal="meal"><svg><use href="#i-bowl"/></svg>吃饭或打盹</button>
+    </div>
+    <div id="album" hidden></div>
     <dl class="numbers"><div><dt>今天已添</dt><dd id="served">—</dd></div><div><dt>今天吃下</dt><dd id="eaten">—</dd></div><div><dt>碗里还有</dt><dd id="left">—</dd></div></dl>
     <p class="sheet-note"><a href="./?view=pets">查看哈娜的照护档案</a></p>
     <button id="haptic-setting" type="button" class="haptic-setting" role="switch" aria-checked="true" hidden>触摸时轻振</button>
@@ -58,6 +95,7 @@
     <details class="credit"><summary>场景素材</summary><p><a href="./assets/room/LICENSE.md">查看素材与许可</a></p></details>
   </dialog>
   <noscript>请启用 JavaScript 进入客厅。</noscript>
-  <script type="module" src="./yard.js?v=hana-face-2"></script>
+  <dialog id="photo-sheet" aria-label="陪伴纪念照"><img alt="哈娜的客厅纪念照"><div><a download>保存照片</a><button type="button" class="close" aria-label="关闭">×</button></div></dialog>
+  <script type="module" src="./yard.js?v=life-1"></script>
 </body>
 </html>

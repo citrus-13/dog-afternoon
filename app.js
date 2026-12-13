@@ -1,6 +1,6 @@
 import {DogScene} from './scene.js?v=gentle-touch-33';
 import {DogSound} from './sound.js?v=face-touch-28';
-import {bindCare} from './care-ui.js?v=household-1';
+import {bindCare} from './care-ui.js?v=life-1';
 import {bindNutrition} from './nutrition-ui.js?v=household-1';
 import {bindHouseholdMeals} from './household-meals.js?v=household-1';
 import {bindHaptics} from './haptics.js?v=face-touch-28';

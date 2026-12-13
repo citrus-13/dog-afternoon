@@ -1,5 +1,6 @@
 import { bindHaptics } from './haptics.js?v=hana-1';
-import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js?v=hana-1';
+import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js?v=life-1';
+import { bindRoomLife } from './room-life.js?v=life-1';
 
 const el = id => document.getElementById(id);
 const haptics = bindHaptics(el('haptic-setting'));
@@ -20,6 +21,30 @@ const sleepHint = '哈娜打起了盹';
 const drowsyHint = '她眯起了眼，松手试试';
 const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || (asleep ? sleepHint : '');
 const callLabel = () => game==='hand' ? '递近' : game==='roll' ? '推球' : asleep ? '唤醒' : '唤她';
+const life=bindRoomLife({
+  scene:()=>scene, tell,
+  available:()=>!game && !eating && !asleep && !el('view').hasAttribute('data-touching'),
+  inBowl:()=>state.inBowl,
+  practice:()=>{if (!eating) { setPlaying(null); scene?.callDog(true); }},
+  onChange:refreshCareButtons,
+});
+function callButton() {
+  const call=el('call');
+  call.querySelector('span').textContent=callLabel();
+  const learned=!game && !asleep && life.state?.tier;
+  call.classList.toggle('learned',!!learned);
+  call.querySelector('use').setAttribute('href', learned ? '#i-paw' : '#i-call');
+  call.setAttribute('aria-label',learned ? '唤她握手' : callLabel());
+}
+function refreshCareButtons({fullness}) {
+  callButton();
+  el('meal').classList.toggle('main-action', !game && (!!state.inBowl || fullness<30));
+  el('pet').classList.toggle('main-action',!game && !state.inBowl && fullness>=30);
+  const full=fullness>=95;
+  el('serve').disabled = !scene || busy || full || state.inBowl > 0;
+  el('meal-sheet').querySelector('fieldset').disabled=full;
+  el('meal-sheet').querySelector('.sheet-note').textContent=full ? '哈娜吃饱了，晚点再来吧。' : '这份粮会放进虚拟食碗。';
+}
 
 function tell(message, duration = 4500) {
   clearTimeout(hintTimer);
@@ -32,25 +57,23 @@ function sync() {
   el('served').textContent = measure(state.served);
   el('eaten').textContent = measure(state.eaten);
   el('left').textContent = measure(state.inBowl);
-  el('record-date').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date());
   el('save-note').textContent = state.persisted ? '客厅的模拟记录已保存在此浏览器。' : '本次模拟记录仅在当前页保留。';
-  el('meal').textContent = eating ? '正在吃…' : state.inBowl ? '叫她吃饭' : '添狗粮';
+  life.render();
+  el('meal').querySelector('span').textContent = eating ? '正在吃…' : state.inBowl ? '叫她吃饭' : '添狗粮';
   el('meal').disabled = !scene || busy || Boolean(eating) || performance.now() < pourUntil;
-  el('meal').classList.toggle('main-action', game === null);
   el('pet').disabled = !scene || Boolean(eating);
   el('look').disabled = !scene;
   el('play').disabled = !scene || busy || Boolean(eating);
   el('roll').disabled = el('play').disabled;
   el('offer').disabled=el('play').disabled;
-  el('offer').textContent=game==='hand' ? '收手' : '伸手';
+  el('offer').querySelector('span').textContent=game==='hand' ? '收手' : '伸手';
   el('offer').setAttribute('aria-pressed',String(game==='hand'));
-  el('play').textContent = game === 'rope' ? '收起绳球' : '玩绳球';
-  el('roll').textContent = game === 'roll' ? '收起滚球' : '滚球';
+  el('play').querySelector('span').textContent = game === 'rope' ? '收起绳球' : '玩绳球';
+  el('roll').querySelector('span').textContent = game === 'roll' ? '收起滚球' : '滚球';
   el('play').setAttribute('aria-pressed',String(game === 'rope'));
   el('roll').setAttribute('aria-pressed',String(game === 'roll'));
   el('call').disabled = !scene || Boolean(eating) || game === 'rope' || (game === 'roll' && ballInMotion);
-  el('call').textContent = callLabel();
-  el('serve').disabled = !scene || busy || state.inBowl > 0;
+  el('practice').disabled=!!eating || !scene;
   if (!eating) scene?.setGrams(state.inBowl);
 }
 
@@ -65,9 +88,15 @@ async function finishEating(meal) {
   meal.committing = true;
   try {
     await ledger.eatExclusive(meal.id);
-    tell('吃完了，这一份已记入客厅手账。');
   } catch {
     tell('碗里的粮已经变了。');
+    if (eating === meal) idleAfterMeal();
+    return;
+  }
+  try {
+    const receipt=ledger.lastMeal();
+    if (receipt) await life.record('meal',receipt);
+    tell('吃完了，这一份已记入客厅手账。');
   } finally {
     if (eating === meal) idleAfterMeal();
   }
@@ -97,10 +126,16 @@ function setPlaying(value) {
 function onNudge() {
   if (game === 'rope') tell('她用鼻尖顶了绳球',1500);
 }
-function onCue(cue) {
+function onCue(cue,details) {
+  if (cue==='handTouch') life.record('sniff');
+  if (cue==='grip') life.record('grip');
+  if (cue==='returned') life.record('roll',details);
+  if (cue==='asleep') life.record('nap');
+  if (cue==='offeringPaw') tell('按住抬起的前爪，或在画面上按回车。');
+  if (cue==='pawCaught') tell('握住了，松开手。');
   if (cue === 'asleep' || cue === 'awake') {
     asleep = cue === 'asleep';
-    el('call').textContent = callLabel();
+    callButton();
     if (asleep || el('hint').textContent === sleepHint) tell(hintForMode(),0);
     return;
   }
@@ -115,6 +150,7 @@ function onCue(cue) {
 el('call').addEventListener('click', () => {
   if (game==='hand') scene?.presentHand();
   else if (game==='roll') scene?.sendBall();
+  else if (scene?.pawActive) scene.holdOfferedPaw();
   else scene?.callDog();
 });
 el('offer').addEventListener('click',()=>{ if (!eating && !busy) setPlaying(game==='hand' ? null : 'hand'); });
@@ -126,7 +162,6 @@ function pet(zone='chest', input=null) {
 }
 el('pet').addEventListener('click', () => { setPlaying(null); scene?.guideStroke(); });
 function onViewChange(close) {
-  el('look').textContent = close ? '看全身' : '近看';
   el('look').setAttribute('aria-pressed', String(close));
   el('look').setAttribute('aria-label', close ? '回到全景镜头' : '切换近景镜头');
 }
@@ -148,7 +183,7 @@ el('meal').addEventListener('click', () => {
   el('meal-sheet').showModal();
 });
 el('serve').addEventListener('click', async () => {
-  if (busy || !scene) return;
+  if (busy || !scene || life.state?.fullness>=95) return;
   busy = true;
   sync();
   try {
@@ -196,14 +231,20 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=hana-face-2');
-  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, onCue, haptics });
+  const { openYard } = await import('./yard-scene.js?v=life-1');
+  scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, onCue, haptics,
+    onCare:life.record, onPawTarget:life.showPaw });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
   scene.start();
   el('loading').hidden = true;
   el('yard').dataset.ready = 'true';
   sync();
+  life.hideWish();
+  const meal=ledger.lastMeal();
+  if (meal && Date.now()>=meal.at && Date.now()-meal.at<60000) life.record('meal',meal);
+  if (life.state?.tier) scene.greet();
+  life.takeMemory();
 } catch (error) {
   console.error('客厅加载失败', error);
   unavailable();

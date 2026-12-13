@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRoomHana } from './room-prone-hana.js?v=hana-face-2';
+import { createRoomHana } from './room-prone-hana.js?v=life-1';
+import { softZones } from './hana-life.js?v=life-1';
 import { createHandOffer } from './room-hand.js?v=hana-rest-1';
 import { createRoomPlay } from './room-play.js?v=living-room-1';
-import { createRoomRoll } from './room-roll.js?v=hana-companion-1';
+import { createRoomRoll } from './room-roll.js?v=life-1';
 import { createYardBowl } from './yard-bowl.js?v=living-room-1';
 import { createYardEnvironment } from './yard-environment.js?v=hana-companion-1';
 
-export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNudge, onCue, haptics }) {
+export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNudge, onCue, onCare, onPawTarget, haptics }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -35,8 +36,13 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     throw resources.find(item => item.status === 'rejected').reason;
   }
   const [environment, dog] = resources.map(item => item.value);
-  const play = createRoomPlay(dog,onNudge);
-  const roll = createRoomRoll(dog, () => onCue('returned'));
+  let steered=false, pawGame=null, companion=null, nextPaw=1, portrait=null;
+  const play = createRoomPlay(dog, () => {
+    onNudge();
+    if (steered) onCare('rope');
+    steered=false;
+  });
+  const roll = createRoomRoll(dog, ({rally}) => onCue('returned',{rally}));
   let handPointer=null, handSource=null;
   const hand=createHandOffer(dog,cue=>{
     if (cue==='handTouch') haptics.play('sniff',handSource);
@@ -60,31 +66,52 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
 
   const size = bounds.getSize(new THREE.Vector3());
   const horizontalSpan = Math.hypot(size.x, size.z);
+  const toolBar=canvas.parentElement.querySelector('.tools');
+  // Fit the near edge of a returned ball above the controls. Safe areas
+  // and landscape toolbars can take very different fractions of a screen.
+  function rollDistance(verticalTan) {
+    const rect=canvas.getBoundingClientRect();
+    const bottom=(toolBar?.getBoundingClientRect().top ?? rect.bottom)-rect.top-10;
+    const slope=verticalTan*Math.max(.2,2*bottom/rect.height-1);
+    const right=new THREE.Vector3(direction.z,0,-direction.x).normalize();
+    const up=new THREE.Vector3().crossVectors(direction,right);
+    const farEdge=roll.getWorldPosition();
+    farEdge.set(Math.max(.18,farEdge.x),0,Math.max(.885,farEdge.z+.04)).sub(tweenTarget);
+    return farEdge.dot(direction)-farEdge.dot(up)/slope;
+  }
   function composeView() {
     const verticalTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     const horizontalTan = verticalTan * camera.aspect;
     const detail = close || play.active || hand.active;
     tweenTarget.copy(center).lerp(face,.13);
+    if (camera.aspect>=1) tweenTarget.y-=.055;
     direction.set(.48, .29, 1).normalize();
     if (detail) {
       tweenTarget.copy(face);
       if (play.active) tweenTarget.lerp(play.getWorldPosition(), .28);
       direction.set(.32, .14, 1).normalize();
     }
-    let width = detail ? (play.active ? .62 : .46) : horizontalSpan * (camera.aspect<1 ? .75 : 1);
-    let height = detail ? (play.active ? .47 : .345) : size.y;
+    let width = detail ? (play.active ? .62 : .46) : horizontalSpan * (camera.aspect<1 ? .73 : 1);
+    let height = detail ? (play.active ? .47 : .345) : size.y*1.35;
     if (hand.active) {
       tweenTarget.lerp(dog.getMuzzlePosition(),.56);
       direction.set(.45,.15,1).normalize();
       width=close ? .39 : .53; height=close ? .30 : .40;
     }
     if (roll.active) {
-      tweenTarget.set(0, .15, close ? .40 : .25);
-      direction.set(.27, close ? .86 : .72, 1).normalize();
-      width = close ? .70 : .91; height = close ? .54 : .71;
+      const wide=THREE.MathUtils.smoothstep(camera.aspect,.48,.92);
+      tweenTarget.set(0,.09,(close ? .47 : .345)+wide*.14);
+      direction.set(.10, close ? .87 : .76, 1).normalize();
+      width = close ? .81 : .95; height = close ? .71 : .81;
+    }
+    if (pawGame) {
+      tweenTarget.set(0,.175,.365);
+      direction.set(.07,.53,1).normalize();
+      width=.64; height=.55;
     }
     const distance = Math.max(width / (2 * horizontalTan * .91), height / (2 * verticalTan * .66));
-    const radius = THREE.MathUtils.clamp(distance + (detail ? .07 : .10), controls.minDistance, controls.maxDistance);
+    const fit=roll.active ? rollDistance(verticalTan) : 0;
+    const radius = THREE.MathUtils.clamp(Math.max(fit,distance + (detail ? .07 : .10)), controls.minDistance, controls.maxDistance);
     tweenPosition.copy(tweenTarget).addScaledVector(direction, radius);
   }
   function homeView() {
@@ -147,6 +174,69 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   const groomingTip = new THREE.Vector3();
   let drowsyCue = false, asleepCue = false;
 
+  function project(point) {
+    const ndc=point.project(camera);
+    return {x:(1+ndc.x)*canvas.clientWidth/2,y:(1-ndc.y)*canvas.clientHeight/2};
+  }
+  function stopPaws() {
+    if (!pawGame) return;
+    dog.cancelPaw();
+    pawGame=null;
+    updateBowl();
+    onPawTarget(null);
+    composeView();
+    transitioning=true;
+  }
+  function askPaw(practice=false) {
+    if (pawGame) { stopPaws(); return; }
+    clearHands();
+    if (!companion?.tier || (dog.rest.asleep && !practice)) { callTo(camera.position); return; }
+    action='idle'; contact=null; actionLeft=0;
+    pawGame={side:nextPaw, total:companion.tier, held:0, age:0, caught:false};
+    updateBowl();
+    nextPaw=1-nextPaw;
+    dog.offerPaw(pawGame.side);
+    composeView();
+    transitioning=true;
+    onCue('offeringPaw');
+  }
+  function updatePaws(dt) {
+    if (!pawGame) return;
+    pawGame.age+=dt;
+    if (pawGame.age>10 && !stroke) { stopPaws(); return; }
+    if (pawGame.caught) {
+      if (stroke) return;
+      if (pawGame.held>=pawGame.total) {
+        const rounds=pawGame.held;
+        stopPaws();
+        dog.celebrate(); onCare('paw',{rounds});
+      } else if (pawGame.age>.55) {
+        pawGame.caught=false; pawGame.age=0;
+        pawGame.side=1-pawGame.side;
+        dog.offerPaw(pawGame.side);
+        onCue('offeringPaw');
+      }
+      return;
+    }
+    if (pawGame.age<.42) return;
+    const point=project(dog.getLandmarkPosition('paw',pawGame.side));
+    const progress=stroke?.paw?.index===pawGame.side ? Math.min(1,dog.metrics.pose.grip/.52) : 0;
+    onPawTarget({...point, progress, round:pawGame.held+1, total:pawGame.total});
+  }
+
+  // Keyboard activation passes through the same contact latch and grip
+  // timing as a held fingertip. A short tap cannot complete a round.
+  function holdOfferedPaw() {
+    if (!pawGame || pawGame.caught || stroke || pawGame.age<.42) return;
+    const {x,y}=project(dog.getLandmarkPosition('paw',pawGame.side));
+    const rect=canvas.getBoundingClientRect();
+    const event={pointerId:'assisted-paw',pointerType:'guided',clientX:x+rect.left,clientY:y+rect.top,pressure:.52};
+    const point=hitDog(event);
+    if (!point) return;
+    beginCoatStroke(event,point);
+    stroke.assistedHold=.75;
+  }
+
   function pointerRay(event) {
     const rect = canvas.getBoundingClientRect();
     cursor.set(2*(event.clientX-rect.left)/rect.width-1, 1-2*(event.clientY-rect.top)/rect.height);
@@ -173,8 +263,15 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   function endStroke(completed=false) {
     if (stroke) {
+      // Short strokes on a phone still count. Require motion both on the
+      // screen and along the resting coat, never pressure or jitter alone.
+      if (completed && stroke.over && stroke.swept>=.035 && stroke.moving>=.085 && stroke.pixels>=12) {
+        const favorite=softZones.reduce((a,b)=>(stroke.travel[b]||0)>(stroke.travel[a]||0) ? b : a);
+        onCare('stroke',{zone:favorite});
+      }
       if (completed && stroke.over) dog.rest.release();
       else dog.rest.cancel();
+      if (pawGame && !pawGame.caught) dog.offerPaw(pawGame.side);
     }
     if (stroke && action !== 'eat') { action='idle'; contact=null; actionLeft=0; }
     stroke=null;
@@ -202,11 +299,13 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       stroke.speed=0;
       stroke.direction.set(0,0,0);
       stroke.face=null;
+      stroke.span.set(0,0,0);
       action='idle'; contact=null; previousZone=null;
       delete canvas.dataset.touching;
       return;
     }
-    const moved=stroke.x!==stroke.clientX || stroke.y!==stroke.clientY;
+    const pixels=Math.hypot(stroke.x-stroke.clientX,stroke.y-stroke.clientY);
+    const moved=pixels>0;
     strokeDirection.subVectors(point,stroke.lastPoint);
     if (latched) restSample.fromArray(dog.metrics.feetRest[stroke.paw.index]);
     else dog.restAt(coatHit,restSample);
@@ -258,6 +357,17 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       stroke.paw={x:stroke.clientX,y:stroke.clientY,index:restSample.x<0 ? 0 : 1};
     }
     canvas.dataset.touching=zone;
+    if (distance>.0004 && distance<.055 && strength<=.83 && stroke.speed<.83 && softZones.includes(zone)) {
+      stroke.pixels+=pixels;
+      stroke.span.add(restMotion);
+      stroke.moving+=Math.min(.10,elapsed,distance/.045);
+      const span=stroke.span.length();
+      if (span>.009) {
+        stroke.swept+=span;
+        stroke.travel[zone]=(stroke.travel[zone] || 0)+span;
+        stroke.span.set(0,0,0);
+      }
+    }
     dog.rest.sample(zone,stroke.input,restMotion,elapsed);
     pet(zone,stroke.input);
     if (moved) haptics.point(stroke.event,tactileState());
@@ -266,6 +376,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     previousZone=null;
     const now=performance.now(), lastPoint=point.clone(), direction=new THREE.Vector3();
     stroke={id:event.pointerId,event,pointerType:event.pointerType,pressure:event.pressure,
+      swept:0,moving:0,pixels:0,span:new THREE.Vector3(),travel:{},
       x:event.clientX,y:event.clientY,clientX:event.clientX,clientY:event.clientY,
       started:now,sampled:now,speed:0,over:true,lastPoint,direction,lastRub:new THREE.Vector3(),rubDistance:0,
       input:{point:lastPoint,restPoint:new THREE.Vector3(),direction,strength:.25,speed:0,holding:true,rubs:0}};
@@ -274,6 +385,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   }
   function guideStroke() {
     if (stroke || fingers.size || action==='eat' || hand.active || play.active || roll.active) return;
+    stopPaws();
     const rect=canvas.getBoundingClientRect();
     // Try the crown, then the visible back if the viewer is behind the dog.
     // Both endpoints and the middle must pick fur from this camera.
@@ -307,7 +419,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     // Native touches retain their drag even when the pointer leaves the canvas.
     if (event.isTrusted && !canvas.hasPointerCapture(event.pointerId)) canvas.setPointerCapture(event.pointerId);
     if (fingers.size>1) {
-      haptics.cancel();endStroke();clearOffer();orbitFinger=null;rugTap=null;ballTouch=null;pinch=fingerSpan();return;
+      haptics.cancel();stopPaws();endStroke();clearOffer();orbitFinger=null;rugTap=null;ballTouch=null;pinch=fingerSpan();return;
     }
     if (hand.active) {
       if (hand.present(pointerRay(event))) {
@@ -326,11 +438,21 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     }
     if (play.active) {
       toyPointer=event.pointerId;
-      play.steerWorld(pointerRay(event),camera);
+      steered=play.steerWorld(pointerRay(event),camera);
       return;
     }
-    const point=action==='eat' ? null : hitDog(event);
+    let point=action==='eat' ? null : hitDog(event);
+    // Let the whole visible paw ring catch a fingertip on small screens.
+    // Sample the raised paw itself, so unrelated body parts keep their hits.
+    if (pawGame && !pawGame.caught && pawGame.age>=.42) {
+      const {x,y}=project(dog.getLandmarkPosition('paw',pawGame.side));
+      const rect=canvas.getBoundingClientRect();
+      const clientX=x+rect.left,clientY=y+rect.top;
+      if (Math.hypot(event.clientX-clientX,event.clientY-clientY)<=25) point=hitDog({clientX,clientY});
+    }
     if (!point) {
+      stopPaws();
+      transitioning=false;
       dog.rest.cancel();
       orbitFinger=event.pointerId;
       if (action !== 'eat' && ray.ray.intersectPlane(floorPlane,floorPoint)
@@ -340,6 +462,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       }
       return;
     }
+    if (pawGame && dog.classifyTouch(point,coatHit)!=='paw') stopPaws();
     beginCoatStroke(event,point);
   }, {capture:true});
 
@@ -358,7 +481,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     } else if (handPointer===event.pointerId) {
       hand.move(pointerRay(event));
     } else if (play.active && toyPointer===event.pointerId) {
-      play.steerWorld(pointerRay(event),camera);
+      steered=play.steerWorld(pointerRay(event),camera);
     } else if (stroke?.id===event.pointerId) {
       stroke.clientX=event.clientX; stroke.clientY=event.clientY;
       stroke.pressure=event.pressure; stroke.event=event;
@@ -400,6 +523,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     hand.release(); handPointer=handSource=null;
   }
   function clearHands() {
+    stopPaws();
     fingers.clear();pinch=null;orbitFinger=null;rugTap=null;ballTouch=null;haptics.cancel();endStroke();clearOffer();
     dog.rest.cancel();
   }
@@ -411,14 +535,17 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     onCue('call');
   }
   canvas.addEventListener('wheel',event=>{
+    stopPaws();
     event.preventDefault();transitioning=false;
     dog.rest.cancel();
     const unit=event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
     cameraGesture(0,0,Math.exp(THREE.MathUtils.clamp(event.deltaY*unit*.0015,-1,1)));
   },{passive:false});
   canvas.addEventListener('keydown', e => {
+    if (pawGame && e.key==='Escape') { clearHands(); return; }
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-','Home','Enter',' '].includes(e.key)) return;
     e.preventDefault();
+    if (pawGame && e.key==='Enter') { if (!e.repeat) holdOfferedPaw(); return; }
     if (hand.active && ['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key)) {
       if (!e.repeat) hand.guided(e.key==='ArrowLeft' ? -1 : e.key==='ArrowRight' ? 1 : 0);
       return;
@@ -429,11 +556,12 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     }
     if (play.active && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key)) {
       const poses={ArrowLeft:[-.68,0],ArrowRight:[.68,0],ArrowUp:[0,.65],ArrowDown:[0,-.65]};
-      play.steer(...(poses[e.key] || [0,0]));
+      steered=play.steer(...(poses[e.key] || [0,0]));
       return;
     }
     if (e.key === 'Enter') { pet('chest'); return; }
     if (e.key === ' ') { if (!e.repeat) guideStroke(); return; }
+    stopPaws();
     transitioning = false;
     if (e.key === 'Home') { homeView(); return; }
     const yaw=e.key==='ArrowLeft' ? -Math.PI/12 : e.key==='ArrowRight' ? Math.PI/12 : 0;
@@ -442,6 +570,16 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     cameraGesture(yaw,tilt,zoom);
   });
   const playContact={target:null};
+  function capturePortrait() {
+    const picture=document.createElement('canvas');
+    picture.width=448; picture.height=336;
+    const focus=project(dog.getFacePosition().lerp(center,.28));
+    const width=Math.min(canvas.width,canvas.height*4/3), height=width*.75;
+    const x=THREE.MathUtils.clamp(canvas.width*focus.x/canvas.clientWidth-width*.5,0,canvas.width-width);
+    const y=THREE.MathUtils.clamp(canvas.height*focus.y/canvas.clientHeight-height*.43,0,canvas.height-height);
+    picture.getContext('2d').drawImage(canvas,x,y,width,height,0,0,picture.width,picture.height);
+    return picture.toDataURL('image/jpeg',.87);
+  }
   function tick(now) {
     if (!running || document.hidden) return;
     const dt = last ? Math.min((now-last)/1000,.09) : 0;
@@ -454,6 +592,7 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     }
     if (stroke && (stroke.x!==stroke.clientX || stroke.y!==stroke.clientY || now-stroke.sampled>=30)) sampleStroke(now);
     if (path && path.age>=1.05) endStroke(true);
+    if (stroke?.assistedHold && (stroke.assistedHold-=dt)<=0) endStroke(true);
     if (!stroke?.over && action !== 'idle' && action !== 'eat' && (actionLeft-=dt) <= 0) { action='idle';contact=null; }
     if (transitioning) {
       const blend=reduceMotion?1:1-Math.exp(-dt*8);
@@ -467,7 +606,13 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
       roll.update(dt);
       if (before!=='ready' && roll.phase==='ready') {
         onCue('ready');
-        if (before!=='back' && roll.contacts===returns) onCue('missed');
+        if (before!=='back' && roll.contacts===returns) {
+          onCue('missed');
+          const ball=project(roll.getWorldPosition());
+          if (ball.y+30>(toolBar?.getBoundingClientRect().top ?? canvas.clientHeight)) {
+            composeView(); transitioning=true;
+          }
+        }
       }
       playContact.target=roll.getWorldPosition();
       dog.update(dt,time,'roll',playContact);
@@ -488,15 +633,26 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
     drowsyCue = dog.rest.drowsy;
     const asleep = dog.rest.asleep && dog.metrics.pose.restDepth > .72;
     if (asleep !== asleepCue) { asleepCue = asleep; onCue(asleep ? 'asleep' : 'awake'); }
-    if (!gripNotified && stroke?.paw && dog.metrics.pose.grip>.52) {
-      gripNotified=true; onCue('grip');
+    if (!gripNotified && stroke?.paw && dog.metrics.pose.grip>.52 && (!pawGame || pawGame.age>=.42)) {
+      gripNotified=true;
+      if (pawGame && !pawGame.caught && pawGame.age>=.42 && stroke.paw.index===pawGame.side) {
+        pawGame.caught=true; pawGame.age=0; pawGame.held++;
+        onPawTarget(null); onCue('pawCaught');
+        haptics.play('catch',stroke.event.isTrusted ? stroke.pointerType : null);
+      } else if (!pawGame) onCue('grip');
     }
+    updatePaws(dt);
     const atFood = action==='eat' && dog.getMuzzlePosition().distanceTo(dog.bowlPosition) <= .028;
     frame(dt,atFood);
     bowl.update(dt,time,grams);
     environment.update?.(dt,time);
     if (!stroke) controls.update();
     renderer.render(world,camera);
+    if (portrait) {
+      const done=portrait;
+      portrait=null;
+      try { done(capturePortrait()); } catch { done(null); }
+    }
     raf=requestAnimationFrame(tick);
   }
   function resume() {
@@ -515,21 +671,31 @@ export async function openYard(canvas, { pet, frame, onLost, onViewChange, onNud
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();running=false;cancelAnimationFrame(raf);onLost();
   });
+  function updateBowl() {
+    bowl.object.visible=showBowl && !roll.active && !hand.active && !pawGame;
+  }
   return {
     displayName: dog.displayName,
+    setCompanion(state) { companion=state; dog.setCompanion(state); },
+    greet:dog.greet,
+    takePhoto(done) { portrait=done; },
+    get pawActive() { return !!pawGame; },
+    get headPoint() { return project(dog.getFacePosition()); },
+    holdOfferedPaw,
     guideStroke, get drowsy() { return dog.rest.drowsy; },
     start() { running=true;resume(); },
-    setGrams(value) { grams=value; if(value>0) showBowl=true; bowl.object.visible=showBowl && !roll.active && !hand.active; },
-    callDog() { clearHands(); callTo(camera.position); },
+    setGrams(value) { grams=value; if(value>0) showBowl=true; updateBowl(); },
+    callDog:askPaw,
     presentHand:()=>hand.guided(), releaseHands:clearHands,
     sendBall() { if (roll.send()) onCue('offered'); },
     setPlaying(mode) {
       clearHands(); action='idle';contact=null;
+      steered=false;
       if (mode) dog.rest.wake();
-      if (mode === 'roll') roll.start(); else roll.stop();
+      if (mode === 'roll') roll.start(companion?.tier); else roll.stop();
       if (mode === 'rope') play.start(); else play.stop();
       if (mode === 'hand') hand.start(); else hand.stop();
-      bowl.object.visible=showBowl && !roll.active && !hand.active;
+      updateBowl();
       close=false; onViewChange(false);
       composeView();
       transitioning=true;
