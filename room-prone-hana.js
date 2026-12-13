@@ -290,6 +290,17 @@ export async function createRoomProneHana() {
   function greet() { if (companion) { rest.wake(); greetingAge = 0; happyAge = Infinity; } }
   function celebrate() { if (companion) { rest.wake(); happyAge = 0; } }
 
+  // A challenge may ask once; re-rendering the same request must not make
+  // Hana bob on a loop. The pose springs also soften cancellation and contact.
+  let invitation = null, invitationAge = 0;
+  function invite(kind) {
+    if (kind !== null && kind !== 'stroke' && kind !== 'sniff') return false;
+    if (kind === invitation) return true;
+    invitation = kind; invitationAge = 0;
+    if (kind) rest.wake();
+    return true;
+  }
+
   function listenAt(localPoint) {
     rest.wake();
     callYaw = clamp(Math.atan2(localPoint.x, Math.max(.12, localPoint.z - pivot.z)), -.55, .55);
@@ -391,6 +402,16 @@ export async function createRoomProneHana() {
     const hungerPhase = clock % 17;
     const hungry = companion ? (1 - smooth(15, 42, companion.fullness)) * cueRoom * (1 - offer) * (1 - greeting) * (1 - happy)
       * smooth(2, 2.7, hungerPhase) * (1 - smooth(4.2, 5.2, hungerPhase)) : 0;
+    // The ears lead the sniff; the crown dip leads the later happy side tilt.
+    invitationAge += step;
+    const inviteRoom = !touching && !input?.held && !input?.holding
+      ? awake * (1 - listening) * (1 - attention) * (1 - offer) * (1 - greeting) * (1 - happy) : 0;
+    const strokeRoom = invitation === 'stroke' && action === 'idle' ? inviteRoom : 0;
+    const sniffRoom = invitation === 'sniff' && action === 'sniff' ? inviteRoom : 0;
+    const dip = strokeRoom * smooth(.04, .30, invitationAge) * (1 - smooth(.62, 1.65, invitationAge));
+    const tilt = strokeRoom * smooth(.24, .60, invitationAge) * (1 - smooth(1.05, 2.45, invitationAge));
+    const noseUp = sniffRoom * smooth(.18, .60, invitationAge) * (1 - smooth(1.50, 2.85, invitationAge));
+    const perk = sniffRoom * smooth(.02, .19, invitationAge) * (1 - smooth(.85, 2.35, invitationAge));
     // Familiar gentle contact earns a little extra lean, soft eyes and wag.
     const favorite = companion && touching && action === companion.favorite && strength <= .82 && speed <= .56
       ? response[action] * companion.tier / 3 * awake : 0;
@@ -411,11 +432,11 @@ export async function createRoomProneHana() {
     const petPitch=-.065*r.pet-.08*r.chest-.035*r.nose-.24*r.chin-.055*seek;
     const petYaw=.12*side('pet')*r.pet+.16*side('ear')*r.ear+.19*side('back')*r.back-.10*side('nose')*r.nose+.15*cheek+.11*seekSide*seek;
     const petRoll=-.09*side('pet')*r.pet-side('ear')*(.13*r.ear+.14*rub)-.23*cheek;
-    pose.headPitch = spring('pitch', awake*(petPitch-.10*listening+.11*followBall+.075*pose.grip+attention*handPitch+.16*offer+.09*tired+.14*hungry-.08*greeting-.035*happy-.035*warmth) + .25*nap.depth + (mealPitch-.018*chew)*meal+playPitch*play, step);
-    pose.headYaw = spring('yaw', awake*(petYaw+.035*glance*(1-comfy)*(1-attention)+callYaw*listening+rollYaw*followBall+.16*activeSide*pose.grip+attention*handYaw+.20*offerSide*offer-.025*hungry+.055*(greeting ? Math.sin(greetingAge*2.7)*greeting : 0)+.035*activeSide*warmth)+.075*nap.side*nap.depth+playYaw*play,step);
-    pose.headRoll = spring('roll', awake*(petRoll-.14*Math.sign(callYaw)*listening-.12*greeting-.045*offerSide*offer-.04*activeSide*warmth)+.025*nap.side*nap.depth,step);
-    pose.lift = spring('lift', awake*(.040*r.pet+.032*r.ear+.050*r.chin+.045*r.chest+.025*r.back+.022*seek+.014*r.paw+.038*listening+.026*greeting+.009*happy+.008*warmth-.009*tired)-.028*nap.depth+.003*chew*meal+.035*play,step);
-    pose.lean = spring('lean', awake*(.015*side('pet')*r.pet+.014*side('ear')*r.ear+.032*cheek+.010*seekSide*seek+.006*activeSide*warmth)+.006*nap.side*nap.depth,step);
+    pose.headPitch = spring('pitch', awake*(petPitch-.10*listening+.11*followBall+.075*pose.grip+attention*handPitch+.16*offer+.09*tired+.14*hungry-.08*greeting-.035*happy-.035*warmth+.13*dip-.085*noseUp) + .25*nap.depth + (mealPitch-.018*chew)*meal+playPitch*play, step);
+    pose.headYaw = spring('yaw', awake*(petYaw+.035*glance*(1-comfy)*(1-attention)+callYaw*listening+rollYaw*followBall+.16*activeSide*pose.grip+attention*handYaw+.20*offerSide*offer-.025*hungry+.055*(greeting ? Math.sin(greetingAge*2.7)*greeting : 0)+.035*activeSide*warmth+.035*tilt)+.075*nap.side*nap.depth+playYaw*play,step);
+    pose.headRoll = spring('roll', awake*(petRoll-.14*Math.sign(callYaw)*listening-.12*greeting-.045*offerSide*offer-.04*activeSide*warmth-.11*tilt)+.025*nap.side*nap.depth,step);
+    pose.lift = spring('lift', awake*(.040*r.pet+.032*r.ear+.050*r.chin+.045*r.chest+.025*r.back+.022*seek+.014*r.paw+.038*listening+.026*greeting+.009*happy+.008*warmth-.009*tired-.007*dip+.016*noseUp)-.028*nap.depth+.003*chew*meal+.035*play,step);
+    pose.lean = spring('lean', awake*(.015*side('pet')*r.pet+.014*side('ear')*r.ear+.032*cheek+.010*seekSide*seek+.006*activeSide*warmth+.003*tilt)+.006*nap.side*nap.depth,step);
     headQ.setFromEuler(euler.set(pose.headPitch, pose.headYaw, pose.headRoll));
     headMove.copy(mealMove).multiplyScalar(meal); headMove.x += pose.lean; headMove.y += pose.lift;
     headMove.z += spring('recoil', -.018*r.nose*quiet + .008*nap.depth, step, 120, 21);
@@ -442,7 +463,7 @@ export async function createRoomProneHana() {
     const earAge = gestures.ear.age, twitch = earAge < 0 ? 0 : Math.sin(earAge * 19) * Math.exp(-earAge * 3.8) * smooth(.025, .09, earAge);
     for (let i = 0; i < 2; i++) {
       const s = ears[i].x < 0 ? -1 : 1, favored = s === side('ear') ? 1 : .25;
-      pose.ear[i] = spring(`ear${i}`, quiet * s * (favored * (.18 * twitch + .11 * r.ear) + earAlert * (s * callYaw >= 0 ? .25 : .08) + (.16 + .035*s)*greeting + .08*happy + .055*warmth), step, 145, 20);
+      pose.ear[i] = spring(`ear${i}`, quiet * s * (favored * (.18 * twitch + .11 * r.ear) + earAlert * (s * callYaw >= 0 ? .25 : .08) + (.16 + .035*s)*greeting + .08*happy + .055*warmth + (.18 + .025*s)*perk + .025*tilt), step, 145, 20);
       earQ[i].setFromEuler(euler.set(.35 * pose.ear[i], 0, pose.ear[i]));
       const batting = rolling && i === patPaw ? smooth(0, .14, patAge) * (1 - smooth(.23, .62, patAge)) : 0;
       const supporting = wantsGrip && i === gripSide ? smooth(.13, .52, holdAge) : 0;
@@ -453,7 +474,7 @@ export async function createRoomProneHana() {
       pawSin[i] = Math.sin(pawAngles[i]); pawCos[i] = Math.cos(pawAngles[i]);
     }
     groundShade.userData.raised.set(clamp(pawAngles[0]/.27),clamp(pawAngles[1]/.27));
-    const drive = comfy * (1 - wary * .8) * awake + .3 * play + .25 * seek*(1-nap.depth) + .78 * listening + .45 * pose.grip + .48 * followBall + .50*pose.sniffReach + .65*greeting + .48*happy + .32*warmth + .16*offer;
+    const drive = comfy * (1 - wary * .8) * awake + .3 * play + .25 * seek*(1-nap.depth) + .78 * listening + .45 * pose.grip + .48 * followBall + .50*pose.sniffReach + .65*greeting + .48*happy + .32*warmth + .16*offer + .24*tilt + .13*noseUp;
     wagDrive = ease(wagDrive, drive, drive > wagDrive ? 3 : 2.8, step);
     tailAngle = spring('tailBase', Math.sin(clock * 5.2) * .28 * wagDrive - .075 * side('tail') * r.tail * quiet, step, 70, 10);
     tailLag = spring('tailTip', Math.sin(clock * 5.2 - .7) * .18 * wagDrive, step, 50, 9); pose.tail = tailAngle + tailLag;
@@ -525,7 +546,7 @@ export async function createRoomProneHana() {
   const faceRest = eyes.length ? eyes.reduce((p, e) => p.add(e), new THREE.Vector3()).multiplyScalar(1 / eyes.length) : noseRest.clone().add(new THREE.Vector3(0, .06, -.06));
   update(0, 0);
   return {
-    object, surface, groundShade, rest, displayName: '哈娜', update, beginTouch, classifyTouch, restAt, listenAt, setCompanion, offerPaw, cancelPaw, greet, celebrate,
+    object, surface, groundShade, rest, displayName: '哈娜', update, beginTouch, classifyTouch, restAt, listenAt, setCompanion, offerPaw, cancelPaw, greet, celebrate, invite,
     batBall(index) { patPaw = index; patAge = 0; },
     getPawToe(index) { return worldPoint(toes[index]); },
     supportedActions: ['idle', ...ZONES, 'eat', 'play', 'roll','sniff'],

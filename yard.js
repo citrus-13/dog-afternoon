@@ -1,6 +1,7 @@
 import { bindHaptics } from './haptics.js?v=hana-1';
 import { YardMeals, YARD_STORAGE_PREFIX } from './yard-meal.js?v=life-1';
-import { bindRoomLife } from './room-life.js?v=life-1';
+import { bindRoomLife } from './room-life.js?v=match-1';
+import { bindChallenge } from './room-challenge.js?v=match-1';
 
 const el = id => document.getElementById(id);
 const haptics = bindHaptics(el('haptic-setting'));
@@ -23,11 +24,12 @@ const hintForMode = () => ({roll:rollHint,rope:toyHint,hand:handHint})[game] || 
 const callLabel = () => game==='hand' ? '递近' : game==='roll' ? '推球' : asleep ? '唤醒' : '唤她';
 const life=bindRoomLife({
   scene:()=>scene, tell,
-  available:()=>!game && !eating && !asleep && !el('view').hasAttribute('data-touching'),
+  available:()=>!challenge.active && !game && !eating && !asleep && !el('view').hasAttribute('data-touching'),
   inBowl:()=>state.inBowl,
   practice:()=>{if (!eating) { setPlaying(null); scene?.callDog(true); }},
   onChange:refreshCareButtons,
 });
+const challenge=bindChallenge({scene:()=>scene,life,leaveFreePlay:()=>setPlaying(null),refresh:sync});
 function callButton() {
   const call=el('call');
   call.querySelector('span').textContent=callLabel();
@@ -65,6 +67,8 @@ function sync() {
   el('look').disabled = !scene;
   el('play').disabled = !scene || busy || Boolean(eating);
   el('roll').disabled = el('play').disabled;
+  el('challenge').disabled=el('play').disabled;
+  el('play-record').disabled=el('play').disabled;
   el('offer').disabled=el('play').disabled;
   el('offer').querySelector('span').textContent=game==='hand' ? '收手' : '伸手';
   el('offer').setAttribute('aria-pressed',String(game==='hand'));
@@ -103,6 +107,7 @@ async function finishEating(meal) {
 }
 
 function frame(dt, atFood) {
+  if (challenge.active) { challenge.frame(dt); return; }
   if (!eating || eating.committing) return;
   eating.time += dt;
   if (atFood) {
@@ -127,6 +132,14 @@ function onNudge() {
   if (game === 'rope') tell('她用鼻尖顶了绳球',1500);
 }
 function onCue(cue,details) {
+  if (challenge.active) {
+    if (cue==='retry') challenge.retry();
+    if (cue==='handTouch') challenge.contact('sniff');
+    if (cue==='pawCaught') challenge.contact('paw');
+    if (cue==='returned') challenge.contact('roll');
+    if (cue==='awake') asleep=false;
+    return;
+  }
   if (cue==='handTouch') life.record('sniff');
   if (cue==='grip') life.record('grip');
   if (cue==='returned') life.record('roll',details);
@@ -219,6 +232,7 @@ window.addEventListener('pageshow', refreshFromStorage);
 el('reload').addEventListener('click', () => location.reload());
 function unavailable() {
   scene = null;
+  challenge.exit();
   eating = null;
   game = null; ballInMotion = false;
   el('yard').dataset.ready = 'false';
@@ -231,9 +245,10 @@ function unavailable() {
 }
 sync();
 try {
-  const { openYard } = await import('./yard-scene.js?v=life-1');
+  const { openYard } = await import('./yard-scene.js?v=match-1');
   scene = await openYard(el('view'), { pet, frame, onLost: unavailable, onViewChange, onNudge, onCue, haptics,
-    onCare:life.record, onPawTarget:life.showPaw });
+    onCare:(kind,details)=>challenge.active ? challenge.contact(kind) : life.record(kind,details),
+    onPawTarget:life.showPaw });
   scene.setGrams(state.inBowl);
   el('dog-name').textContent = scene.displayName;
   scene.start();
@@ -243,7 +258,8 @@ try {
   life.hideWish();
   const meal=ledger.lastMeal();
   if (meal && Date.now()>=meal.at && Date.now()-meal.at<60000) life.record('meal',meal);
-  if (life.state?.tier) scene.greet();
+  if (new URLSearchParams(location.search).get('play')==='match') challenge.start();
+  else if (life.state?.tier) scene.greet();
   life.takeMemory();
 } catch (error) {
   console.error('客厅加载失败', error);

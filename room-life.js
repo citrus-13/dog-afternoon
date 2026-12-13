@@ -1,5 +1,5 @@
-import { DogCare, STORAGE_KEY } from './care.js?v=life-1';
-import { bondSteps } from './hana-life.js?v=life-1';
+import { DogCare, STORAGE_KEY } from './care.js?v=match-1';
+import { bondSteps } from './hana-life.js?v=match-1';
 import { YARD_DOG_ID, withRoomLock } from './yard-meal.js?v=life-1';
 
 const el=id=>document.getElementById(id);
@@ -72,6 +72,8 @@ export function bindRoomLife({scene,available,tell,inBowl,practice,onChange}) {
     const memories=[favorite && '最爱你摸'+places[favorite],rally && '传球纪录 '+rally+' 次'].filter(Boolean);
     el('favorite').hidden=!memories.length;
     el('favorite').textContent=memories.join(' · ');
+    el('play-record').hidden=!state.challengeBest;
+    el('play-record').querySelector('span').textContent='默契挑战　'+state.challengeBest+' 分 · '+state.challengeChain+' 连击';
     onChange(state);
     const stampCount=stamps.filter(Boolean).length;
     el('record-date').textContent=`今天　${stampCount} / 3　·　`+(stampCount===3 ? `已集齐 ${days} 天` : '集齐留一张纪念照');

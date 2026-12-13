@@ -1,4 +1,4 @@
-import { readLife, lifeView, recordLife } from './hana-life.js?v=life-1';
+import { readLife, lifeView, recordLife } from './hana-life.js?v=match-1';
 
 export const STORAGE_KEY = 'pet-the-dog.care';
 const FULLNESS_LIFETIME_MS = 18 * 60 * 60 * 1000;

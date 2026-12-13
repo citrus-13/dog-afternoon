@@ -98,6 +98,9 @@ export function createHandOffer(dog,onCue) {
     goal.set(nose.x+s*.078,nose.y+.005,parked.z); stillAt.copy(goal);
     held=true; stillTime=0; automatic=2.35; farNotified=false;
   }
+  function invitation(side) {
+    return dog.object.localToWorld(new THREE.Vector3(nose.x+(side ? .078 : -.078),nose.y+.005,parked.z));
+  }
   function place(tip,camera,angle,scale) {
     object.position.copy(tip); object.quaternion.copy(camera.quaternion);
     object.rotateZ(angle);
@@ -161,7 +164,7 @@ export function createHandOffer(dog,onCue) {
     armed=false; contacts++; input.sinceTouch=0; onCue('handTouch');
   }
   return {
-    object, start, present, move, release, guided, groom, update, checkContact,
+    object, start, present, move, release, guided, groom, update, checkContact, invitation,
     get active(){return active;}, get contacts(){return contacts;},
     getWorldPosition(){return dog.object.localToWorld(point.copy(fingertip)).clone();},
     stop(){release(); active=object.visible=false; groomingOpacity=0; palmLift.value=0;},

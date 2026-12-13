@@ -44,13 +44,13 @@ export function createRoomRoll(dog, onReturn = () => {}) {
   const ray = new THREE.Raycaster(), point = new THREE.Vector3();
   let active = false, phase = 'ready', offers = 0, contacts = 0, elapsed = 0, paw = 0, reaching = false, freeAim = false;
   let tier=0, rally=0, returnLine=0;
-  function show(bond=0) {
+  function show(bond=0,side=1) {
     tier=bond; rally=0;
     active = object.visible = true; phase = 'ready'; offers = contacts = 0;
     velocity.set(0, 0, 0); ball.rotation.set(.37, .1, -.28);
     // Keep the offer within a foreleg's reach and in view on a narrow phone.
-    rack.copy(dog.getPawToe(1)); rack.y = RADIUS; rack.z += .32;
-    rack.x += .048; position.copy(rack);
+    rack.copy(dog.getPawToe(side)); rack.y = RADIUS; rack.z += .32;
+    rack.x += side ? .048 : -.048; position.copy(rack);
     returnLine=rack.z;
     shade.position.set(position.x,.0008,position.z);
   }

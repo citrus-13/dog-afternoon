@@ -10,7 +10,8 @@
   <meta property="og:description" content="来客厅陪哈娜玩一会儿。">
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-companion-1">
   <link rel="icon" href="./assets/room/hana-icon.png">
-  <link rel="stylesheet" href="./yard.css?v=life-1">
+  <link rel="stylesheet" href="./yard.css?v=match-1">
+  <link rel="stylesheet" href="./room-challenge.css?v=match-1">
   <script type="importmap">{"imports":{"three":"./vendor/three-r180/three.module.min.js","three/addons/":"./vendor/three-r180/addons/"}}</script>
 </head>
 <body>
@@ -28,6 +29,13 @@
     <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h3l1-2h6l1 2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M11 3a9 9 0 1 0 10 10A8.3 8.3 0 0 1 11 3Z"/><path d="M18 3v5m-2.5-2.5h5"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 28 24"><path d="M7.4 5.3c-3.1.1-4.1 3.2-5.3 9.2C.7 21.3 4.5 22 7.7 18l1.5-2h9.6l1.5 2c3.2 4 7 3.3 5.6-3.5-1.2-6-2.2-9.1-5.3-9.2a31 31 0 0 0-5.1.6h-3a31 31 0 0 0-5.1-.6ZM6.5 10.7h5m-2.5-2.5v5m8-1.2h.3m3.3-2.8h.3" stroke-width="2.1"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M10.8 3a1.4 1.4 0 0 1 2.4 0l2.5 4.8 5.2.9a1.4 1.4 0 0 1 .8 2.3L18 15l.7 5.1a1.3 1.3 0 0 1-1.9 1.4L12 19l-4.8 2.5a1.3 1.3 0 0 1-1.9-1.4L6 15l-3.7-4a1.4 1.4 0 0 1 .8-2.3l5.2-.9Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.6 9a8 8 0 1 1 .2 6.7M4.5 3.8V9h5.2" stroke-width="2.4"/></symbol>
+    <symbol id="i-start" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M6 4h12c0 8-2.3 11-6 11s-6-3-6-11Zm0 2H2q.4 6 6 6M18 6h4q-.4 6-6 6m-4 3v5m-4 1h8"/></symbol>
+    <symbol id="i-press" viewBox="0 0 24 24"><path d="M7.5 12V5a1.65 1.65 0 0 1 3.3 0v5.3c1.2-1.1 2.8-.9 3.4.4 1.4-.7 2.7-.2 3.1 1.2 1.5-.4 3 .6 2.9 2.3l-.2 2c-.3 3.4-2.1 5.6-5.6 5.6h-2.5c-1.5 0-2.9-.6-4-1.8L3 14.5c-1.7-2 0-4.1 2-2.9l2.5 1.9Z" fill="#fff9e8" stroke="#57361f"/></symbol>
   </svg>
   <main id="yard" aria-label="客厅">
     <picture class="cover" aria-hidden="true"><source media="(orientation:portrait)" srcset="./assets/room/hana-cover-mobile.jpg?v=hana-companion-1"><img src="./assets/room/hana-cover.jpg?v=hana-companion-1" alt="" fetchpriority="high"></picture>
@@ -40,6 +48,7 @@
         <svg class="book"><use href="#i-album"/></svg>
       </button>
       <h1 class="visually-hidden">客厅</h1>
+      <button id="challenge" type="button" aria-label="开始默契挑战" title="默契挑战" disabled><svg aria-hidden="true"><use href="#i-pad"/></svg><svg aria-hidden="true"><use href="#i-start"/></svg></button>
       <button id="look" type="button" aria-label="切换近景镜头" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-view"/></svg></button>
     </header>
     <button id="wish" type="button" hidden><svg aria-hidden="true"><use href="#i-stroke"/></svg></button>
@@ -61,6 +70,32 @@
         <button id="roll" type="button" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#i-ball"/></svg><span>滚球</span></button>
       </div>
     </section>
+    <section id="match" aria-label="默契挑战" hidden>
+      <div class="match-top">
+        <button id="pause-match" type="button" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4"/></svg></button>
+        <div class="turns"><div id="steps"></div><div class="timer"><i></i></div></div>
+        <button id="exit-match" type="button" aria-label="退出挑战"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" stroke-width="2.4"/></svg></button>
+      </div>
+      <div id="guide" hidden aria-hidden="true">
+        <div class="route"><i></i><b></b><svg><use href="#i-press"/></svg></div>
+        <div class="hold"><svg><use href="#i-press"/></svg></div>
+      </div>
+      <div id="match-reply" hidden aria-hidden="true"><svg><use href="#i-love"/></svg><b></b></div>
+      <div id="match-foot">
+        <div class="score-pill"><svg><use href="#i-star"/></svg><b id="score">0</b><span id="chain"></span></div>
+        <button id="match-audio" type="button" aria-label="挑战音效" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-sound"/><path d="M3 3l18 18" stroke-width="2.6"/></svg></button>
+      </div>
+      <div id="match-panel" hidden>
+        <div id="match-stats">
+          <div class="medals"><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg></div>
+          <strong id="final-score"></strong>
+          <div class="records"><svg><use href="#i-paw"/></svg><span id="final-hits"></span><svg><use href="#i-cup"/></svg><span id="high-score"></span></div>
+        </div>
+        <button id="again" type="button" aria-label="再玩一局"><svg><use href="#i-replay"/></svg></button>
+        <button id="resume" type="button" aria-label="继续"><svg><use href="#i-start"/></svg></button>
+      </div>
+      <span class="visually-hidden" id="match-hint" role="status" aria-live="polite"></span>
+    </section>
   </main>
   <dialog id="meal-sheet" aria-labelledby="meal-heading">
     <div class="sheet-head"><h2 id="meal-heading">添狗粮</h2><button class="close" type="button" aria-label="关闭">×</button></div>
@@ -81,6 +116,7 @@
     </div>
     <button id="practice" class="practice" type="button"><svg><use href="#i-paw"/></svg><span></span></button>
     <p id="favorite" hidden></p>
+    <button id="play-record" type="button" hidden><svg><use href="#i-cup"/></svg><span></span></button>
     <p class="sheet-note" id="record-date"></p>
     <div class="goals">
       <button data-goal="pet"><svg><use href="#i-stroke"/></svg>顺毛或碰手</button>
@@ -96,6 +132,6 @@
   </dialog>
   <noscript>请启用 JavaScript 进入客厅。</noscript>
   <dialog id="photo-sheet" aria-label="陪伴纪念照"><img alt="哈娜的客厅纪念照"><div><a download>保存照片</a><button type="button" class="close" aria-label="关闭">×</button></div></dialog>
-  <script type="module" src="./yard.js?v=life-1"></script>
+  <script type="module" src="./yard.js?v=match-1"></script>
 </body>
 </html>
