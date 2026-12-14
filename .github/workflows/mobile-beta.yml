@@ -11,6 +11,10 @@ on:
           - macos-26
           - macos-26-intel
           - skip
+      android_build:
+        description: Build Android beta
+        type: boolean
+        default: true
       android_smoke:
         description: Launch APK offline on a disposable Android 35 device
         type: boolean
@@ -50,6 +54,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   android:
+    if: inputs.android_build
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -83,7 +88,7 @@ jobs:
           if-no-files-found: error
   offline:
     needs: android
-    if: inputs.android_smoke
+    if: inputs.android_smoke && inputs.android_build
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -118,13 +123,26 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Compile and launch on a disposable iPhone simulator
-        env:
-          TOWN_RUNNER: ${{ runner.environment }}
+      - name: Restore project and package dependencies
         run: |
           tar xzf projects.tar.gz
           npm ci --ignore-scripts --no-audit --no-fund
-          bash scripts/ios-simulator.sh
+      - name: Build iOS Simulator app independent of boot
+        timeout-minutes: 8
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash scripts/ios-simulator.sh build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: iOS-simulator-build
+          path: ${{ runner.temp }}/TailTown-iOS-Simulator.zip
+          retention-days: 3
+          if-no-files-found: error
+      - name: Boot iPhone simulator and verify launch
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        timeout-minutes: 6
+        run: bash scripts/ios-simulator.sh launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: iPhone-simulator
