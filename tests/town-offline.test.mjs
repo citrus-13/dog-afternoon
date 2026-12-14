@@ -122,14 +122,25 @@ test('new active shell prompts without reloading; explicit update waits for savi
 
 test('release install panel shares only a clean game URL and preserves installation QR',async()=>{
   const ui=page();ui.panel();
-  assert.equal(ui.popupTitle,'尾巴镇 · 1.1');
+  assert.equal(ui.popupTitle,'尾巴镇 · 1.2');
   await ui.nodes.get('#shareTown').onclick({target:ui.nodes.get('#shareTown')});
   assert.equal(ui.shared.url,root+'town.html');
-  assert.equal(ui.shared.title,'尾巴镇 · 1.1');
+  assert.equal(ui.shared.title,'尾巴镇 · 1.2');
   assert.match(installSource,/assets\/town-join\.png/);
   assert.doesNotMatch(installSource,/内测|inviteBeta/);
 });
 
+test('iPhone and in-app Safari instructions do not loop after Home Screen launch',async()=>{
+  for(const [browser,standalone] of [['iPhone Safari',false],['iPhone MicroMessenger',false],['iPhone Safari',true]]){
+    const ui=page(),nav=ui.context.navigator;nav.userAgent=browser;nav.standalone=standalone;
+    let data;nav.clipboard={writeText:v=>{data=v;}};
+    ui.panel();assert.equal(ui.nodes.has('#appleSteps'),!standalone);
+    if(browser.includes('MicroMessenger')){
+      await ui.nodes.get('#copySafari').onclick();assert.equal(data,root+'town.html?install=1');
+    }else assert.equal(ui.nodes.has('#copySafari'),false);
+    assert.equal(ui.nodes.get('#nativeInstall').hidden,true);
+  }
+});
 test('failed pre-update save prevents a reload',async()=>{
   const ui=page();let offer;
   ui.context.initInstall({onUpdate:value=>{offer=value;},beforeReload:()=>{throw Error('save blocked');}});

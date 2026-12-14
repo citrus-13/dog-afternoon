@@ -1,7 +1,11 @@
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
-import {restoreLife,livingAction,remember} from './town-life.js?v=bay11';
+import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=hearth12';
 
-import {readStory,storyAction,observe} from './town-story.js?v=bay11';
+import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
+import {readHeart,rememberHeart} from './town-heart.js?v=hearth12';
+import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
+import {readInterior,furnishAction} from './town-furnish.js?v=hearth12';
+import {readPost,postAction} from './town-post.js?v=hearth12';
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};
 export const decor={planter:6,duck:9,mat:12,lamp:15,kennel:22,windmill:32};
@@ -23,7 +27,8 @@ function resetDay(s,day){
   s.day=day;s.done={};s.given={};s.met={};s.games={};s.visits++;
 }
 export function fresh(t){
-  const s={pos:{...spawn},life:restoreLife(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
+  const s={pos:{...spawn},door:null,heart:readHeart(),neighbors:readNeighbors(),interior:readInterior(),post:[],
+    life:restoreLife(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
     bonds:table(friends.map(f=>f.id),()=>0),owned:[],yard:slots.map(()=>null),buddy:null,dug:0,lanes:[0,0,0]};
   s.plots[0]={id:'carrot',ready:t,watered:true};
   s.plots[2]={id:'pumpkin',ready:t+52000,watered:false};
@@ -36,6 +41,11 @@ export function readTown(raw,t){
   const s=fresh(t);
   s.life=restoreLife(raw.life);
   s.story=readStory(raw.story);
+  s.door=doorTag(raw.door);
+  s.heart=readHeart(raw.heart);
+  s.neighbors=readNeighbors(raw.neighbors);
+  s.interior=readInterior(raw.interior);
+  s.post=readPost(raw.post,decor);
   if(Number.isFinite(raw.pos?.x)&&Number.isFinite(raw.pos?.y))s.pos=landing(raw.pos);
   s.bones=count(raw.bones);s.dug=count(raw.dug);s.visits=count(raw.visits)||1;
   s.lanes=s.lanes.map((_,i)=>count(raw.lanes?.[i]));
@@ -90,7 +100,11 @@ export function act(s,a,t){
   const result=apply(s,a,t);
   if(result){
     remember(s,a.type,a);
-    if(!a.away)observe(s,a);
+    if(!a.away){
+      observe(s,a);
+      observeNeighbors(s,a,t,result);
+      rememberHeart(s,a,t,result);
+    }
   }
   return result;
 }
@@ -99,6 +113,19 @@ function apply(s,a,t){
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
   switch(a.type){
+    case 'openDoor':
+      if(!s.door&&doorTag(a.tag)){s.door=a.tag;return true;}
+      return;
+    case 'filePost':case 'forgetPost':case 'relayWin':return postAction(s,a,decor);
+    case 'neighborChoose0':case 'neighborChoose1':case 'neighborFinish':case 'neighborChat':
+      if(!a.away)return neighborAction(s,a,t);
+      return;
+    case 'furnish':{
+      if(a.away||id!=='save')return;
+      const result=furnishAction(s,a);
+      if(result?.ok)return result;
+      return;
+    }
     case 'restLights':case 'lights':case 'bell':case 'storyTurn':case 'otherRoute':
       return storyAction(s,a);
     case 'wear':

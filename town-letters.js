@@ -1,5 +1,5 @@
-import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=bay11';
-import {drawStory} from './town-story-art.js?v=bay11';
+import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=hearth12';
+import {drawStory} from './town-story-art.js?v=hearth12';
 
 const btn=(action,text,classes='')=>'<button class="row '+classes+'" data-action="'+action+'">'+text+'</button>';
 const chapterPath=(n,ready)=>'<div aria-label="第 '+(n+1)+' 章，共 7 章" class="chapterPath">'+Array.from({length:7},(_,i)=>

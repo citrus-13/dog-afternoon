@@ -31,7 +31,7 @@ jobs:
             '.path == ".github/workflows/mobile-beta.yml" and .head_branch == "main" and .event == "workflow_dispatch"'
           gh run download "$RUN" -n Android-beta -D "$RUNNER_TEMP/tailtown"
           cd "$RUNNER_TEMP/tailtown"
-          echo "$DIGEST  TailTown-1.1.0-debug.apk" | sha256sum --check
+          echo "$DIGEST  TailTown-1.2.0-debug.apk" | sha256sum --check
       - name: Install on a disposable Android 35 emulator and launch offline
         env:
           TOWN_RUNNER: ${{ runner.environment }}

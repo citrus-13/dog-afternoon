@@ -1,9 +1,10 @@
 import {drawDog} from './town-dogs.js?v=release10';
-import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=bay11';
+import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=hearth12';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=bay11';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=hearth12';
 
+import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
 export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
 export function icons(root){
@@ -75,6 +76,7 @@ export function panel(kind,s,i,now,canSave){
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · 哈娜的日记',
       button('story','keepsake-boat','灯塔来信',s.story?.endings?'灯塔已点亮':(1+(s.story?.chapter||0))+' / 7')+
+      button('heart','paw','心事簿','陪伴的回忆')+
       button('album','diary','爪印相册',Object.keys(s.life.cards).length+' / 6','row primary')+
       adventure(s)+
       note('今天的小事  '+count+' / 4 · 集齐再得 10 块饼干')+
@@ -103,6 +105,7 @@ export function panel(kind,s,i,now,canSave){
         button('wear:'+k,'wear-'+k,scarves[k],scarfReady(s,k)?(s.scarf===k?'穿着中':'换上'):friends.find(f=>f.id===k).name+' ♥4',
           'tile'+(s.scarf===k?' primary':''),!scarfReady(s,k))).join('')+'</div>'+toShop()];
     case 'yard':return ['布置小院',
+      button('decorate','home','装修客厅','试试新搭配','row primary')+
       (s.owned.length?grid(s.owned.map(id=>tile('arrange:'+id,id,names[id],s.yard.includes(id)?'移动':'摆放')).join('')):
         note('先去饼干铺挑一个喜欢的摆件吧'))+
       (s.yard.some(Boolean)?button('arrange:clear','bag','收起摆件'):'')+toShop()];
@@ -111,14 +114,16 @@ export function panel(kind,s,i,now,canSave){
       return [names[p.id],face(p.id)+(stage(p,now)===2?button('pick',p.id,'收获','','row primary'):
         note('<span id="seconds">'+Math.ceil((p.ready-now)/1000)+'</span> 秒后成熟')+
         (p.watered?note('已经浇过水了'):button('water','can','浇水','剩余时间减半','row primary')))];
-    case 'friends':return ['狗狗邻居',list(friends.map((f,i)=>
+    case 'friends':return ['狗狗邻居',
+      '<div class="pair">'+button('post','diary','好友册',s.post.length?String(s.post.length)+' 位':'串门')+button('share','bow','邀请朋友')+'</div>'+list(friends.map((f,i)=>
       '<button class="row" data-dog data-action="visit:'+i+'">'+icon(f.id)+'<span>'+f.name+'<br><small>'+
-      (s.buddy===f.id?'正在一起散步':bond(s.bonds[f.id]))+'</small></span>'+icon(wish(s,f))+'</button>').join(''))+
-      grid(tile('callGuest','home','请来家里')+tile('share','bow','邀请朋友')+tile('park','ball','运动会'))];
+      (s.buddy===f.id?'一起散步 · ':bond(s.bonds[f.id])+' · ')+neighborLabel(s,f.id)+'</small></span>'+icon(wish(s,f))+'</button>').join(''))+
+      grid(tile('callGuest','home','请来家里')+tile('pasteInvite','bow','打开邀请')+tile('park','ball','运动会'))];
     case 'friend':{
       const k=wish(s,f),met=s.met[f.id],given=s.given[f.id],ready=s.bonds[f.id]>=2;
       return [f.name+'  '+bond(s.bonds[f.id]),face(f.id)+note(scarfReady(s,f.id)?
         '已收到'+f.name+'送的「'+scarves[f.id]+'」领巾':'好感达到 4，收到同款领巾')+list(
+        button('neighbor:'+f.id,'diary',neighborLabel(s,f.id),'故事','row primary')+
         (!met?button('greet','paw','碰一碰鼻子','好感 +1'):'')+
         button('gift',k,given?'今天已送过啦':'送'+names[k],given?'♥':'背包 × '+s.bag[k],'row',given||!s.bag[k])+
         (!given&&!s.bag[k]?button('farm','can','去菜圃','种'+names[k]):'')+

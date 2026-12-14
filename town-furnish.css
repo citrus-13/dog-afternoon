@@ -1,0 +1,18 @@
+.furnish{--f-ink:#654934;--f-line:#b28b60;color:var(--f-ink)}
+.furnish-preview{margin:0 0 11px;padding:5px;background:#d6b98f;border:2px solid #9a7655;border-radius:12px;box-shadow:inset 0 0 0 2px #f7e5be;overflow:hidden}
+.furnish-preview canvas{width:100%;height:auto;max-height:180px;object-fit:contain;background:#edd4ae;border-radius:7px;image-rendering:pixelated}
+.furnish-preview figcaption{text-align:center;font-size:11px;color:#795b43;letter-spacing:.03em;padding:5px 0 1px}
+.furnish-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-bottom:9px}
+.furnish-tabs button{min-height:44px;background:#edddba;border:1px solid #c8a576;border-radius:9px;font-size:13px}
+.furnish-tabs button[aria-pressed=true]{background:#70846a;color:#fff4d8;border-color:#53694d;box-shadow:inset 0 -3px #566e50}
+.furnish-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.furnish-option{position:relative;display:grid;place-items:center;gap:3px;min-height:105px;border:2px solid #c3a274;background:#fff3d4;border-radius:11px;padding:7px 4px;box-shadow:inset 0 -3px #ead2aa}
+.furnish-option canvas{width:96px;height:63px;margin:-6px 0 -4px}
+.furnish-option b{font-size:13px;font-weight:650}.furnish-option small{font-size:11px;color:#886c4d}
+.furnish-option[aria-pressed=true]{border-color:#64805b;background:#e6edcc;box-shadow:inset 0 -3px #cbd9ab}
+.furnish-option[aria-pressed=true]:after{content:'✓';position:absolute;right:5px;top:3px;font-size:14px;color:#4f7148}
+.furnish-option:disabled{opacity:.6}.furnish-total{text-align:center;font-size:12px;margin:9px 0;color:#7a624b}
+.furnish-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:7px;position:sticky;bottom:-10px;background:#fff0c1;padding:5px 0 1px}
+.furnish-actions button{justify-content:center;min-height:46px;font-size:14px}.furnish :focus-visible{outline:3px solid #4d7459;outline-offset:2px}
+@media(max-height:700px){.furnish-preview canvas{max-height:125px}.furnish-option{min-height:90px}.furnish-option canvas{width:80px;height:52px}}
+@media(max-width:350px){.furnish-tabs{gap:3px}.furnish-tabs button{font-size:12px}.furnish-option b{font-size:12px}}

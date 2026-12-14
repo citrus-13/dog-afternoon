@@ -64,9 +64,11 @@ check('relative static resource graph is complete with query-free imports', () =
 check('native identifiers and version are consistent', () => {
   const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
   assert.equal([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = io\.github\.citrus13\.tailtown;/g)].length, 2);
-  assert.equal([...pbx.matchAll(/MARKETING_VERSION = 1\.1\.0;/g)].length, 2);
+  assert.equal([...pbx.matchAll(/MARKETING_VERSION = 1\.2\.0;/g)].length, 2);
+  assert.equal([...pbx.matchAll(/CURRENT_PROJECT_VERSION = 2;/g)].length, 2);
+  assert.match(read('android/app/build.gradle'), /versionCode 2\b/);
   assert.match(read('android/app/build.gradle'), /applicationId "io\.github\.citrus13\.tailtown"/);
-  assert.match(read('android/app/build.gradle'), /versionName "1\.1\.0"/);
+  assert.match(read('android/app/build.gradle'), /versionName "1\.2\.0"/);
   assert.match(read('android/app/src/main/java/io/github/citrus13/tailtown/MainActivity.java'), /package io\.github\.citrus13\.tailtown;/);
   assert.match(read('ios/App/CapApp-SPM/Package.swift'), /exact: "8\.7\.1"/);
   assert.equal(json('package.json').dependencies['@capacitor/core'], '8.7.1');
@@ -98,6 +100,6 @@ if (process.platform === 'darwin') {
     assert.equal(result.status, 0, result.stdout + result.stderr);
   });
 }
-const result = { checkedAt: new Date().toISOString(), status: 'passed', checks, assetCount: manifest.files.length, sourceCacheRelease: manifest.sourceCacheRelease, appId: config.appId, version: '1.1.0', nativeCompilation: 'separate build step, not checked by this script', deviceRuntime: 'not tested', sourcePath: manifest.source };
+const result = { checkedAt: new Date().toISOString(), status: 'passed', checks, assetCount: manifest.files.length, sourceCacheRelease: manifest.sourceCacheRelease, appId: config.appId, version: '1.2.0', nativeCompilation: 'separate build step, not checked by this script', deviceRuntime: 'not tested', sourcePath: manifest.source };
 writeFileSync(join(root, 'evidence/check-report.json'), JSON.stringify(result, null, 2) + '\n');
 console.log(`Passed ${checks.length} structural/bundle checks; this does not assert native compilation or device runtime.`);

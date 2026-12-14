@@ -74,16 +74,16 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           cd android
           ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../TailTown-1.1.0-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../TailTown-1.2.0-debug.apk
           cd ..
           build_tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          "$build_tools" verify --verbose --print-certs TailTown-1.1.0-debug.apk
-          unzip -p TailTown-1.1.0-debug.apk assets/public/town.js | cmp www/town.js -
-          sha256sum TailTown-1.1.0-debug.apk
+          "$build_tools" verify --verbose --print-certs TailTown-1.2.0-debug.apk
+          unzip -p TailTown-1.2.0-debug.apk assets/public/town.js | cmp www/town.js -
+          sha256sum TailTown-1.2.0-debug.apk
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Android-beta
-          path: TailTown-1.1.0-debug.apk
+          path: TailTown-1.2.0-debug.apk
           retention-days: 3
           if-no-files-found: error
   offline:
@@ -110,11 +110,37 @@ jobs:
           path: ${{ runner.temp }}/screens/
           if-no-files-found: warn
           retention-days: 3
+  iphone-device:
+    if: inputs.ios_runner != 'skip'
+    needs: prepare
+    runs-on: macos-26-intel
+    timeout-minutes: 14
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: projects
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Compile arm64 using the device SDK and verify embedded resources
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: |
+          tar xzf projects.tar.gz
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash scripts/ios-device.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: iPhone-unsigned-build
+          path: ${{ runner.temp }}/TailTown-1.2.0-unsigned.ipa
+          retention-days: 3
+          if-no-files-found: error
   ios:
     if: inputs.ios_runner != 'skip'
     needs: prepare
     runs-on: ${{ inputs.ios_runner }}
-    timeout-minutes: 16
+    timeout-minutes: 23
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -141,7 +167,7 @@ jobs:
       - name: Boot iPhone simulator and verify launch
         env:
           TOWN_RUNNER: ${{ runner.environment }}
-        timeout-minutes: 6
+        timeout-minutes: 11
         run: bash scripts/ios-simulator.sh launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

@@ -1,18 +1,19 @@
-import {drawDen,drawToy} from './town-den.js?v=bay11';
+import {drawDen,drawToy} from './town-den.js?v=hearth12';
+import {heartCue} from './town-heart.js?v=hearth12';
 import {preference} from './town-bond.js?v=release10';
 import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
-import {beaconRoute} from './town-story.js?v=bay11';
-import {drawCoast,drawBeachItem} from './town-coast.js?v=bay11';
+import {beaconRoute} from './town-story.js?v=hearth12';
+import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=bay11';
+import {heart} from './town-art.js?v=hearth12';
 import {precipitation} from './town-weather.js?v=release10';
-import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=bay11';
+import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=hearth12';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=bay11';
+import {icons,icon} from './town-ui.js?v=hearth12';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -60,7 +61,7 @@ function pup(g,d,t,z=0,large=1){
     carrying:d.carrying,lean:d.lean,pressure:d.pressure,scarf:d.scarf||d.pet?.scarf||d.id});
   g.restore();
 }
-export function places({get,change,toast,popup,homeGift,close,visiting,storage,signal=()=>{}}){
+export function places({get,change,toast,popup,homeGift,close,visiting,storage,signal=()=>{},interior=()=>get().interior}){
   const $=sel=>document.querySelector(sel);
   const scene=$('#place'),g=scene.getContext('2d',{alpha:false}),tools=$('#inside'),bar=$('#placeNav');
   const care=new DogCare({storage}),bowls={sheepdog:new YardMeals({storage}),town_pet:new YardMeals({customPet:true,storage})};
@@ -72,7 +73,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   const p=c.getContext('2d',{alpha:false});p.imageSmoothingEnabled=false;
   let zone='',d,guest,party,blown,food=0,aim=false,target=null,toy=null,motion=null,fx=[],t=0,round=null,pressed=null;
   let w=0,h=0,loading=false,token=0,digId=-1;
-  let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1;
+  let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1,heartCueDay=-1,recall=null;
   let ball={...toyStart},contact=null,focus=null;
   const scale=()=>party||guest?1.35:homeScale;
   const likes=()=>preference(get().life);
@@ -101,15 +102,22 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   }
   function toolsFor(){
     const items=zone==='home'?
-      [['stroke','paw','摸摸'],['meal','biscuit','饭碗'],['toy','ball',aim?'落点':'玩球'],['nap','mat','小睡'],['party','bow','生日会']]:
+      (visiting()?[['stroke','paw','摸摸'],['relay','ball','双狗接力'],['toy','ball',aim?'落点':'玩球'],['nap','mat','小睡'],['postcard','diary','回信']]:
+      [['stroke','paw','摸摸'],['meal','biscuit','饭碗'],['toy','ball',aim?'落点':'玩球'],['nap','mat','小睡'],['party','bow','生日会']]):
       zone==='coast'?[['seek','shovel','挖沙'],['shells','shell','海岸图鉴']]:
       [['race','ball',round?.run?'跳跃':round?'再赛一次':'开始比赛'],['records','bell','奖牌']];
     bar.innerHTML=items.map(([a,id,name])=>'<button data-action="'+a+'">'+icon(id)+name+'</button>').join('');
     icons(bar);
+    let shortcuts=$('#homeShortcuts');
+    if(!shortcuts&&tools.insertAdjacentHTML){
+      tools.insertAdjacentHTML('beforeend','<div id="homeShortcuts" class="homeShortcuts" hidden><button data-action="heart" title="它记得的小事">'+icon('diary')+'<span>心事</span></button><button data-action="decorate" title="布置房间">'+icon('home')+'<span>布置</span></button></div>');
+      shortcuts=$('#homeShortcuts');if(shortcuts)icons(shortcuts);
+    }
+    if(shortcuts)shortcuts.hidden=zone!=='home'||visiting();
   }
   function enter(name,visitor){
     close();clearContact();focus=null;token++;loading=false;zone=name;guest=visitor;
-    target=motion=toy=round=pressed=contact=null;ball={...toyStart};fx=[];party=false;blown=false;aim=false;digId=-1;
+    target=motion=toy=round=pressed=contact=null;recall=null;ball={...toyStart};fx=[];party=false;blown=false;aim=false;digId=-1;
     d={x:240,y:294,pose:'idle',dir:'down',look:0,lean:0};idleAt=t+9;idleTurn=0;ambient=false;
     scene.hidden=tools.hidden=!name;
     document.body.classList.toggle('inside',!!name);
@@ -119,7 +127,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     if(zone==='home'){
       d.y=288;label();
       if(!visitor&&!visiting()&&!birthdayToday(get(),new Date()))greet();
-      if(visitor){change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visitor.name+'来串门啦');}
+      if(visitor){if(!visiting())change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visiting()?'一起做客啦':visitor.name+'来串门啦');}
       else if(birthdayToday(get(),new Date()))toast('今天是'+get().life.pet.name+'的生日！');
     }else if(zone==='coast'){
       $('#placeLabel').textContent='贝壳湾';toast('点闪光的沙堆，和狗狗一起寻宝');
@@ -147,6 +155,12 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     play(poses[part]||'paw',2.4);ambient=true;
   }
   function greet(){
+    const state=get(),cue=heartCue(state);
+    if(cue&&heartCueDay!==state.day){
+      heartCueDay=state.day;recall={text:cue.text,until:t+5};invite(cue.gesture);
+      if(cue.gesture==='ear')d.lean=cue.lean;
+      return;
+    }
     const {best}=likes();
     if(best==='ball'){
       play('bow',.75,()=>invite('ball'));ambient=true;
@@ -211,6 +225,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     if(point)d.lean=d.look;
     if(reward&&t-lastStroke>=2){
       lastStroke=t;hearts();record('stroke',{zone:part==='head'?'pet':part==='tail'?'back':part});
+      if(!point)learn(part==='ear'?(d.lean<0?'earL':'earR'):part);
     }
     return true;
   }
@@ -397,8 +412,11 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
         const dog=player(),note=visiting()?'':likes().description;
         popup(get().life.pet.name,'<div class="detail">好感 '+dog.affection+'　饱腹 '+dog.fullness+'%　精力 '+dog.energy+'%</div>'+
           (note?'<div class="detail">'+note+'</div>':'')+
-          (visiting()?'':'<button class="row" data-action="five">'+icon('paw')+'击掌</button>')+
-          '<button class="row" data-action="callGuest">'+icon('puff')+'请邻居来家里</button>');break;
+          (visiting()?'<button class="row primary" data-action="postcard">'+icon('diary')+'留一张明信片</button>':
+            '<div class="homeMenu"><button class="row" data-action="five">'+icon('paw')+'击掌</button>'+
+            '<button class="row" data-action="heart">'+icon('diary')+'它记得的小事</button>'+
+            '<button class="row" data-action="decorate">'+icon('home')+'布置房间</button>'+
+            '<button class="row" data-action="callGuest">'+icon('puff')+'请朋友来</button></div>'));break;
       }
       default:return false;
     }
@@ -565,7 +583,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     if(zone==='park'){drawPark(p,{...opts,season:climate.season});track();}
     else{
       if(zone==='home'){
-        drawDen(p,{...opts,showBall:false});
+        drawDen(p,{...opts,showBall:false,interior:interior()});
         if(guest||party){
           const attendees=party?(guest?[guest,...friends.filter(f=>f.id!==guest.id)].slice(0,3):friends):[guest];
           attendees.forEach((f,i)=>{
@@ -597,6 +615,11 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
         if(!behind)paintBall();
         paintPaw();
         paintContact();
+        if(recall&&t<recall.until){
+          const x=Math.round(d.x),y=Math.round(d.y-39*scale()-21);
+          p.fillStyle='#fff0c8';p.fillRect(x-48,y-11,96,23);p.fillRect(x-3,y+12,6,3);
+          p.fillStyle='#79523d';p.font='12px sans-serif';p.textAlign='center';p.fillText(recall.text,x,y+5);p.textAlign='start';
+        }
       }
     }
     if(zone!=='home')precipitation(p,480,520,t,climate.weather);

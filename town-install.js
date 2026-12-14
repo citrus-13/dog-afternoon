@@ -34,21 +34,33 @@ function reflect(){
   $('#updateTown').hidden=!update;
   $('#updateState').hidden=!update;
   $('#installGuide').textContent=standalone()?'已从主屏幕打开':embedded()?'从右上角选择用'+(iOS()?' Safari ':' Chrome ')+'打开':
-    iOS()?'Safari 共享 → 添加到主屏幕 → 作为网页 App 打开':
+    iOS()?'装到 iPhone 或 iPad 主屏幕':
     /Android/.test(navigator.userAgent)?'Chrome 菜单 → 添加到主屏幕 → 安装':
     '手机扫码，用 Safari 或 Chrome 打开';
 }
 export function installPanel(popup){
-  popup('尾巴镇 · 1.1','<div id="installPage">'+
+  popup('尾巴镇 · 1.2','<div id="installPage">'+
     '<img class="townLogo" width="70" height="70" src="./assets/town-192.png" alt="红领巾哈娜">'+
     (!mobile()&&!standalone()?'<img class="joinCode" width="158" height="158" alt="手机安装二维码" src="./assets/town-join.png">':'')+
-    '<p id="installGuide"></p><p id="offlineState" role="status"></p>'+
+    '<p id="installGuide"></p>'+
+    (iOS()&&!standalone()?'<div class="appleSteps" id="appleSteps">'+
+      '<p><b>1</b>在 Safari 里点「共享」</p><p><b>2</b>选「添加到主屏幕」</p>'+
+      '<p><b>3</b>若有「作为网页 App 打开」，开启后点「添加」</p>'+
+      '<small>首次从主屏幕打开时请联网。已有进度先绑定云存档或导出。</small></div>':'')+
+    (iOS()&&!standalone()&&embedded()?'<button class="row" id="copySafari">复制 Safari 安装链接</button>':'')+
+    '<p id="offlineState" role="status"></p>'+
     '<p id="updateState" role="status" hidden>新版已准备好，可以继续玩，方便时再更新。</p>'+
     '<button class="row primary" id="updateTown" hidden>保存并使用新版</button>'+
     '<button class="row primary" id="nativeInstall" hidden>安装尾巴镇</button>'+
     '<button class="row" id="retryOffline" hidden>重新准备离线资源</button>'+
     '<button class="row primary" data-action="close">进入小镇</button>'+
     '<button class="textAction" id="shareTown">分享小镇链接</button></div>');
+  const copy=$('#copySafari');
+  if(copy)copy.onclick=async()=>{
+    const url=join+'?install=1';
+    try{await navigator.clipboard.writeText(url);copy.textContent='已复制 · 在 Safari 粘贴打开';}
+    catch{const input=document.createElement('input');input.readOnly=true;input.value=url;copy.replaceWith(input);input.select();}
+  };
   $('#nativeInstall').onclick=async()=>{
     const event=promptEvent;if(!event)return;
     promptEvent=null;reflect();
@@ -58,7 +70,7 @@ export function installPanel(popup){
   $('#updateTown').onclick=reload;
   $('#shareTown').onclick=async e=>{
     try{
-      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.1',url:join});return;}
+      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.2',url:join});return;}
       await navigator.clipboard.writeText(join);e.target.textContent='已复制小镇链接';
     }catch(err){
       if(err.name!=='AbortError'&&e.target.isConnected){

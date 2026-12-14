@@ -135,9 +135,16 @@ export function livingAction(s,a,date){
     }
   }
 }
-export function invitation(s,reply=false){
+export const postStamps=['paw','bow','shell','ball'];
+export const doorTag=v=>typeof v==='string'&&/^[a-f0-9]{16}$/.test(v)?v:null;
+const postMark=raw=>postStamps.includes(raw)?raw:null;
+const roomCode=raw=>typeof raw==='string'&&/^[a-zA-Z0-9._,~-]{1,90}$/.test(raw)?raw:null;
+export function invitation(s,reply=false,extras={}){
   const dog=pet({...s.life.pet,scarf:s.scarf});
   const data=reply?{dog}:{dog,yard:s.yard};
+  if(doorTag(extras.tag))data.tag=extras.tag;
+  if(roomCode(extras.room))data.room=extras.room;
+  if(reply&&postMark(extras.stamp))data.stamp=extras.stamp;
   const utf=new TextEncoder().encode(JSON.stringify(data));
   return '#'+(reply?'guest':'visit')+'='+btoa(String.fromCharCode(...utf)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 }
@@ -151,7 +158,7 @@ export function parseInvitation(hash,decor){
     const yard=Array.from({length:6},(_,i)=>{
       const v=o.yard?.[i];return typeof v==='string'&&Object.hasOwn(decor,v)?v:null;
     });
-    return {type:match[1],dog:pet(o.dog),yard};
+    return {type:match[1],dog:pet(o.dog),tag:doorTag(o.tag),yard,room:roomCode(o.room),stamp:match[1]==='guest'?postMark(o.stamp):null};
   }catch{return null;}
 }
 

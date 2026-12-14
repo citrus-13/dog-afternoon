@@ -2,11 +2,11 @@ import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,la
 import {drawHouse} from './town-houses.js?v=release10';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {stage,activeSpots,wish} from './town-state.js?v=bay11';
+import {stage,activeSpots,wish} from './town-state.js?v=hearth12';
 import {landscape,precipitation} from './town-weather.js?v=release10';
 
-import {beaconRoute,guides} from './town-story.js?v=bay11';
-import {drawBeacon} from './town-story-art.js?v=bay11';
+import {beaconRoute,guides} from './town-story.js?v=hearth12';
+import {drawBeacon} from './town-story-art.js?v=hearth12';
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;

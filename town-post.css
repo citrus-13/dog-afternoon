@@ -1,0 +1,11 @@
+.pairPhoto{width:100%;height:auto;border-radius:10px;border:3px solid #774b31;box-shadow:0 2px #e6b461}
+.catchIt{border:3px solid var(--ink);border-radius:13px;background:#ffe5a7;box-shadow:0 3px #ab6742;overflow:hidden}
+.catchIt .pairPhoto{border:0;border-bottom:3px solid var(--ink);border-radius:0}
+.catchIt span{display:block;line-height:50px;font-weight:800;font-size:19px}
+.catchIt.ready span{background:#a4d76e;color:#253f2c}
+.catchIt:active{transform:translateY(2px)}
+#installPage .appleSteps{padding:10px 12px;border:2px solid #bb884c;border-radius:12px;background:#fff9dd;text-align:left;display:grid;gap:6px}
+#installPage .appleSteps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#77492d;color:#fff4d9;margin-right:8px}
+#installPage .appleSteps p{margin:0;font-size:14px}
+#installPage .appleSteps small{color:#7b533c;text-align:center}
+@media (max-height:490px){.pairPhoto{width:auto;max-width:100%;height:28dvh;margin:0 auto}.catchIt{background:#fff3cb}}

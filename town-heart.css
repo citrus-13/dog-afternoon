@@ -1,0 +1,16 @@
+.heartBook{display:grid;gap:12px;color:#684635}
+.heartScene{width:100%;height:auto;max-height:34dvh;object-fit:contain;image-rendering:pixelated;background:#f2dcb2;border:2px solid #805640;border-radius:8px}
+.heartCaption{display:grid;gap:4px;text-align:center}.heartCaption strong{font-size:19px}.heartCaption span{font-size:12px;color:#90684a}
+.heartBook p{margin:0 4px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;min-height:3.2em}
+.heartTabs{display:flex;gap:7px;overflow-x:auto;padding:3px 2px 7px;scroll-snap-type:x proximity;max-width:100%;min-width:0}
+.heartTabs button{flex:0 0 auto;min-height:44px;padding:7px 10px;font-size:13px;scroll-snap-align:start;background:#f1ddba}
+.heartTabs button[aria-pressed="true"]{background:#ffcf80;box-shadow:inset 0 -3px #dca35e}
+.heartActions{display:grid;grid-template-columns:1fr 1.2fr;gap:8px}.heartActions .row{justify-content:center;min-height:48px;padding:8px;font-size:14px}
+.heartFoot{font-size:12px;text-align:center;color:#937052;line-height:1.5}.homeMenu{display:grid;grid-template-columns:1fr 1fr;gap:7px}.homeMenu .row{font-size:14px;min-height:46px;padding:7px;justify-content:center}.homeMenu .row canvas{width:24px;height:24px}
+@media(max-height:520px) and (orientation:landscape){.heartBook{grid-template-columns:45% 1fr;gap:8px 12px}.heartScene{grid-column:1;grid-row:1 / span 4;max-height:none}.heartBook>:not(canvas){grid-column:2}.heartBook p{font-size:14px}.heartCaption strong{font-size:16px}.heartFoot{display:none}}
+
+#inside .homeShortcuts{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(var(--top) + 52px);display:flex;gap:7px;pointer-events:auto}
+#inside .homeShortcuts[hidden]{display:none}#inside .homeShortcuts button{display:grid;place-items:center;gap:2px;min-width:48px;min-height:51px;padding:5px 7px;font-size:12px;background:#ffe5ad}#inside .homeShortcuts canvas{width:24px;height:24px}
+@media(max-height:520px){#inside .homeShortcuts{top:calc(var(--top) + 44px)}#inside .homeShortcuts button{min-height:44px;min-width:44px}#inside .homeShortcuts span{display:none}}
+#inside .homeShortcuts button{border:2px solid #6f4329;border-radius:12px;box-shadow:0 2px #4c2c19,inset 0 0 0 2px #fff3cc}
+.heartTabs button{border:2px solid #b98a53;border-radius:10px}

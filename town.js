@@ -1,23 +1,26 @@
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=bay11';
-import {painter,darkness} from './town-art.js?v=bay11';
-import {panel,icons,icon,atlas} from './town-ui.js?v=bay11';
-import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=bay11';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=bay11';
-import {editor,portrait} from './town-portrait.js?v=bay11';
-import {places} from './town-places.js?v=bay11';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=hearth12';
+import {painter,darkness} from './town-art.js?v=hearth12';
+import {panel,icons,icon,atlas} from './town-ui.js?v=hearth12';
+import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=hearth12';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=hearth12';
+import {editor,portrait} from './town-portrait.js?v=hearth12';
+import {places} from './town-places.js?v=hearth12';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=bay11';
-import {localProfile,activeKey} from './town-session.js?v=bay11';
-import {initInstall,installPanel} from './town-install.js?v=bay11';
-import {hiding} from './town-hide.js?v=bay11';
-import {feedback,privacy} from './town-feedback.js?v=bay11';
+import {accounts} from './town-accounts.js?v=hearth12';
+import {localProfile,activeKey} from './town-session.js?v=hearth12';
+import {initInstall,installPanel} from './town-install.js?v=hearth12';
+import {hiding} from './town-hide.js?v=hearth12';
+import {feedback,privacy} from './town-feedback.js?v=hearth12';
 
-import {lights} from './town-lights.js?v=bay11';
-import {page} from './town-story.js?v=bay11';
-import {letterPage,paintLetter,drawMail} from './town-letters.js?v=bay11';
+import {lights} from './town-lights.js?v=hearth12';
+import {page} from './town-story.js?v=hearth12';
+import {letterPage,paintLetter,drawMail} from './town-letters.js?v=hearth12';
+import {porch} from './town-porch.js?v=hearth12';
+import {parseInterior,shareInterior} from './town-furnish.js?v=hearth12';
+import {markName} from './town-post.js?v=hearth12';
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -56,10 +59,13 @@ const args=new URLSearchParams(location.search);
 const dashboard=window.parent!==window&&args.get('home')==='feeder';
 const {signal,toggle,controls}=feedback();
 const hide=hiding({get:()=>state,change,signal,toast});
-const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot,signal});
+const inside=places({get:()=>state,interior:()=>visiting?guestRoom:state.interior,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot,signal});
 const nativeApp=window.__TAIL_TOWN_NATIVE__===true;
 const siteBase=nativeApp?'https://citrus-13.github.io/dog-afternoon/town.html':location.href;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let guestRoom=null;
+const porchUI=porch({get:()=>state,change,popup,body,close,toast,enter,inside,visiting:()=>visiting?letter:null,
+  visit:incoming=>{letter=incoming;acceptLetter();},share:showShare,icon,signal,reduce:reduced.matches});
 let paper=null,bookTime=0,lightTurn=0;
 const glow=lights({root:$('#lights'),get:()=>state,signal,finish(){
   const ok=change('lights',{turn:lightTurn,count:3});
@@ -182,8 +188,16 @@ function save(){
 function syncPosition(){refresh();save();}
 function change(type,params={}){
   refresh();
+  const steps=friends.map(f=>state.neighbors[f.id].step);
   const result=act(state,{type,...params,away:visiting||dashboard},Date.now());
-  if(result){save();signal(type);}
+  if(result){
+    save();signal(type);
+    const changed=friends.filter((f,i)=>steps[i]!==state.neighbors[f.id].step);
+    if(changed.length){
+      const note=changed.map(f=>f.name+' '+state.neighbors[f.id].step+'/2').join(' · ');
+      setTimeout(()=>{if(!dialog.open&&!visiting)toast(note+' · 到朋友里接着聊',3000);},1000);
+    }
+  }
   return result;
 }
 function homeGift(){
@@ -426,17 +440,21 @@ function clickAction(command){
   if(['story','storyGo','storyTurn','otherRoute','bell','archive','stamp','memory','ending','branch','restLights'].includes(type)){
     advanceBook(type,id);return;
   }
-  if(type==='glow'){playLights();return;}
+  if(type==='glow'){if(inside.live())inside.enter('');playLights();return;}
   if(type==='hideExit'){hide.exit();$('#toast').classList.remove('show');return;}
   if(type==='scent'){hide.sniff();return;}
+  if(!dashboard&&porchUI.handle(type,id)){
+    if(type==='forgetPost')company=null;
+    return;
+  }
+  if(inside.live()&&['hide','glow','friends','visit','callGuest'].includes(type))inside.enter('');
   if(inside.perform(type,id))return;
-  if(inside.live()&&(type==='friends'||type==='visit'))inside.enter('');
   switch(type){
     case 'close':close();break;
     case 'cancel':if(game)endBall();else arrange('');break;
     case 'map':case 'today':case 'friends':case 'bag':show(type);break;
     case 'account':if(!dashboard)account?.open();break;
-    case 'privacy':popup('隐私与存档',nativeApp?'<article class="privacy"><p>这份进度保存在本机。照片只在本机取色。卸载前请导出存档副本。</p><p>只有主动分享邀请时，链接才会带上昵称、外观和小院布置。请勿公开存档副本。</p><p>喂食只使用虚拟粮。</p></article><button class="row" data-action="account">返回本机存档</button>':privacy);break;
+    case 'privacy':popup('隐私与存档',nativeApp?'<article class="privacy"><p>这份进度保存在本机。照片只在本机取色。卸载前请导出存档副本。</p><p>只有主动分享邀请时，链接才会带上随机门牌、昵称、外观、布置和所选爪印。请勿公开存档副本。</p><p>喂食只使用虚拟粮。</p></article><button class="row" data-action="account">返回本机存档</button>':privacy);break;
     case 'toggle':toggle(id);weatherPanel();body.querySelector('[data-action="toggle:'+id+'"]')?.focus();break;
     case 'hide':
       stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));break;
@@ -469,7 +487,7 @@ function clickAction(command){
       popup('请谁来串门？','<div class="grid">'+friends.map((f,i)=>'<button class="tile" data-action="host:'+i+'">'+icon(f.id)+f.name+'</button>').join('')+'</div>'+
         (state.life.guest?'<button class="row" data-action="host:guest">邀请'+state.life.guest.name+'</button>':''));break;
     case 'host':enter('home',id==='guest'?state.life.guest:friends[Number(id)]);break;
-    case 'share':showShare();break;
+    case 'share':if(visiting)porchUI.handle('postcard');else showShare();break;
     case 'copy':copyLink();break;
     case 'accept':acceptLetter();break;
     case 'leave':leaveVisit();break;
@@ -698,6 +716,7 @@ function frame(ms){
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
+  if(dialog.open)porchUI.animate(dt,t);
   if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
     paintLetter(paper.canvas,state,paper,t);bookTime=t;
   }
@@ -780,25 +799,29 @@ function weatherPanel(){
     '<button class="tile primary" data-action="season:-1">跟随日期</button></div>'+controls()+
     (dashboard?'':'<div class="pair phoneActions"><button class="row" data-action="install">安装与分享</button><button class="row" data-action="account">账号与存档</button></div>'));
 }
-function shareUrl(reply){
+function shareUrl(reply,stamp){
   const u=new URL('./town.html',siteBase);
-  u.hash=invitation(state,reply);
+  if(!state.door&&globalThis.crypto?.getRandomValues){
+    const tag=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
+    change('openDoor',{tag});
+  }
+  u.hash=invitation(state,reply,{tag:state.door,room:shareInterior(state.interior),stamp});
   return u.href;
 }
-function showShare(){
-  const label=visiting?'把狗狗送去做客':'邀请朋友带狗来';
+function showShare(stamp='paw'){
+  const label=visiting?'回信 · '+markName(stamp):'邀请朋友带狗来';
   popup(label,
     '<p class="detail">'+(visiting?'把回访链接发给主人，对方打开后就能接待你的狗狗。':
-      '朋友打开链接就能带狗游览你的小院，再发回访链接给你。')+'</p>'+
+      '朋友可以带狗来家里玩，接力传球，再给你寄回一张合照。')+'</p>'+
     '<textarea id="invite" readonly rows="2" aria-label="做客链接"></textarea>'+
     (navigator.share||nativeApp?'<button class="row primary" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':'')+
     '<button class="row primary" data-action="copy">'+icon('bow')+'复制'+(visiting?'回访':'邀请')+'链接</button>'+
-    '<p class="detail">异步串门 · 链接含昵称、外观'+(visiting?'':'和小院布置')+'，不含照片</p>'+
-    '<button class="row" data-action="coast">'+icon('shell')+'一起去海边</button>'+
+    '<p class="detail">异步串门 · 链接含随机门牌、昵称、外观、客厅'+(visiting?'和爪印':'和小院布置')+'，不含照片</p>'+
+    (visiting?'<button class="row" data-action="postcard">换一枚爪印</button>':'<button class="row" data-action="post">打开好友册</button>')+
     (!dashboard?'<button class="row" data-action="pasteInvite">'+icon('diary')+'粘贴朋友的邀请</button>':'')+
     (visiting?'<button class="row" data-action="leave">返回自己的镇</button>':
     state.life.guest?'<button class="row" data-action="removeGuest">送别'+state.life.guest.name+'</button>':''));
-  $('#invite').value=shareUrl(visiting);
+  $('#invite').value=shareUrl(visiting,stamp);
 }
 async function nativeShare(){
   const url=$('#invite')?.value;
@@ -821,6 +844,7 @@ function joinInvite(){
       incoming=parseInvitation(url.hash,decor);
   }catch{}
   if(!incoming){$('#inviteError').textContent='链接不完整，请复制完整的小镇链接';return;}
+  if(inside.live())inside.enter('');
   visiting=false;company=null;letter=incoming;hud();openLetter();
 }
 async function copyLink(){
@@ -832,22 +856,25 @@ async function copyLink(){
 function openLetter(){
   const {type,dog}=letter;
   popup(type==='visit'?dog.name+'邀请你来玩':dog.name+'来串门啦',
-    '<div class="face"><canvas id="guestPic"></canvas></div>'+
+    (letter.stamp?'<canvas class="pairPhoto" width="180" height="102" aria-label="回信合照"></canvas><p class="detail">'+markName(letter.stamp)+'</p>':'<div class="face"><canvas id="guestPic"></canvas></div>')+
     '<button class="row primary" data-action="accept">'+(type==='visit'?'带'+state.life.pet.name+'去做客':'接到我的小镇')+'</button>'+
-    '<p class="detail">'+(type==='visit'?'游览对方分享的小院，点右上角可以回访':'接待后它会留在小镇，替换上次的来客')+'</p>');
-  portrait($('#guestPic'),dog,dog.scarf);
+    '<p class="detail">'+(type==='visit'?'见见它的家，一起玩接球。接受后加入好友册。':'接待后加入好友册，和你一起散步。')+'</p>');
+  if(letter.stamp)porchUI.photo(dog,letter.stamp);else portrait($('#guestPic'),dog,dog.scarf);
 }
 function acceptLetter(){
   if(!letter||dashboard)return;
   const {type,dog}=letter;
-  if(type==='visit')visiting=true;
+  change('filePost',{entry:letter});
+  if(type==='visit'){visiting=true;guestRoom=parseInterior(letter.room);}
   else change('visitor',{pet:dog});
   company=null;close();hero.x=spawn.x;hero.y=spawn.y;hud();followCamera(true);
   history.replaceState(null,'',location.pathname);
-  toast((visiting?'来到'+dog.name+'的小院':dog.name+'加入散步啦'));
+  if(visiting)enter('home');
+  toast(visiting?'来到'+dog.name+'家 · 试试双狗接力':dog.name+'加入散步啦');
 }
 function leaveVisit(){
-  visiting=false;company=letter=null;close();hud();toast('回到自己的小镇');
+  if(inside.live())inside.enter('');
+  guestRoom=null;visiting=false;company=letter=null;close();hud();toast('回到自己的小镇');
 }
 function followGuest(dt){
   const pet=visiting?letter.dog:state.life.guest;
