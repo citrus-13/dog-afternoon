@@ -1,0 +1,20 @@
+.rambleGame{--ramble-ink:#536b48;--ramble-line:#9cac77;--ramble-soft:#edf0d4;--ramble-button:#dce7b7;--ramble-shadow:#a5b382;width:100%;max-width:330px;min-width:0;margin:0 auto;color:var(--ramble-ink);font-family:inherit;box-sizing:border-box}
+.rambleGame *{box-sizing:border-box}
+.rambleGame[data-kind=sea]{--ramble-ink:#476f70;--ramble-line:#9bbfba;--ramble-soft:#e2eee0;--ramble-button:#c9e7d8;--ramble-shadow:#91b8ab}
+.rambleGame[data-kind=firefly]{--ramble-ink:#3b6258;--ramble-line:#86a889;--ramble-soft:#dfead0;--ramble-button:#d5e6ae;--ramble-shadow:#8ba477}
+.rambleGame[data-kind=rain]{--ramble-ink:#476f6b;--ramble-line:#9bb6af;--ramble-soft:#e3eae0;--ramble-button:#cfe2d7;--ramble-shadow:#91b1a3}
+.rambleGame[data-kind=snow]{--ramble-ink:#586b82;--ramble-line:#adbacb;--ramble-soft:#e6eaf0;--ramble-button:#d6e0ed;--ramble-shadow:#a4b6ca}
+.rambleGame[data-kind=party]{--ramble-ink:#805e67;--ramble-line:#c7a19e;--ramble-soft:#f5e3d5;--ramble-button:#f0d4c6;--ramble-shadow:#caa29b}
+.rambleTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 3px;font-size:13px;font-weight:700}
+.rambleProgress{padding:3px 9px;border:1px solid var(--ramble-line);border-radius:16px;background:var(--ramble-soft);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rambleGame .ramblePartners{margin:0 0 7px!important;color:var(--ramble-ink)!important;font-size:10px!important;line-height:1.4!important;opacity:.8;overflow-wrap:anywhere}
+.rambleGame .rambleCanvas{display:block;width:100%;height:auto;max-height:none;aspect-ratio:168/104;object-fit:contain;background:var(--ramble-soft);image-rendering:pixelated;border:1px solid var(--ramble-line);border-radius:12px;pointer-events:auto;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rambleGame .rambleCanvas[aria-disabled=true]{cursor:default}
+.rambleGame .rambleMessage{min-height:21px;margin:7px 0!important;text-align:center;color:var(--ramble-ink)!important;font-size:12px!important;line-height:1.5!important;overflow-wrap:anywhere}
+.rambleGame .rambleAction{display:block;width:100%;min-height:44px;margin:0;padding:9px 10px;border:1px solid var(--ramble-line);border-radius:12px;background:var(--ramble-button);color:var(--ramble-ink);box-shadow:0 3px 0 var(--ramble-shadow);font-family:inherit;font-size:14px;font-weight:700;line-height:1.4;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rambleGame .rambleAction:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--ramble-shadow)}
+.rambleGame .rambleAction:disabled{background:var(--ramble-soft);opacity:.85;box-shadow:none;cursor:default}
+.rambleGame .rambleHint{margin:7px 0 0!important;text-align:center;color:var(--ramble-ink)!important;font-size:10px!important;line-height:1.4!important;opacity:.78}
+.rambleGame .rambleCanvas:focus-visible,.rambleGame .rambleAction:focus-visible{outline:3px solid var(--ramble-ink);outline-offset:3px}
+@media(max-height:540px) and (orientation:landscape){.rambleGame{max-width:280px}.rambleGame .ramblePartners{margin-bottom:4px!important}.rambleGame .rambleMessage{margin:5px 0!important}.rambleGame .rambleHint{margin-top:5px!important}}
+@media(prefers-reduced-motion:reduce){.rambleGame *{animation:none!important;transition:none!important}.rambleGame .rambleAction:active:not(:disabled){transform:none}}

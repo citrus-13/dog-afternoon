@@ -1,10 +1,10 @@
-import {bond} from './town-growing.js?v=garden13';
-import {heartPanel,paintHeart} from './town-heart.js?v=hearth12';
+import {bond} from './town-growing.js?v=snout14';
+import {heartPanel,paintHeart} from './town-heart.js?v=snout14';
 import {neighborPanel,paintNeighbor} from './town-neighbors.js?v=hearth12';
-import {furnishAction,furnishPanel,paintFurnishPreview} from './town-furnish.js?v=hearth12';
-import {postStamps} from './town-life.js?v=hearth12';
-import {sameHome,markName,paintPost,relay} from './town-post.js?v=garden13';
-import {portrait} from './town-portrait.js?v=hearth12';
+import {furnishAction,furnishPanel,paintFurnishPreview} from './town-furnish.js?v=snout14';
+import {postStamps} from './town-life.js?v=snout14';
+import {sameHome,markName,paintPost,relay} from './town-post.js?v=snout14';
+import {portrait} from './town-portrait.js?v=snout14';
 import {friends} from './town-world.js?v=release10';
 
 const row=(cmd,label,primary=false)=>'<button class="row'+(primary?' primary':'')+'" data-action="'+cmd+'">'+label+'</button>';

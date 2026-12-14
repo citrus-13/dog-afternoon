@@ -1,9 +1,9 @@
-import {pet,petName,breeds,postStamps,doorTag} from './town-life.js?v=hearth12';
-import {parseInterior} from './town-furnish.js?v=hearth12';
+import {pet,petName,breeds,postStamps,doorTag} from './town-life.js?v=snout14';
+import {parseInterior} from './town-furnish.js?v=snout14';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
 
-import {readTeam,gardenStage} from './town-growing.js?v=garden13';
+import {readTeam,gardenStage} from './town-growing.js?v=snout14';
 const marks=['碰个爪','小礼物','海边见','接球搭档'];
 export const markName=stamp=>marks[postStamps.indexOf(stamp)]||'一起散步';
 const limit=12;

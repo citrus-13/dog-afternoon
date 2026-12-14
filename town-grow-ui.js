@@ -1,11 +1,12 @@
+import {seasonPages} from './town-seasons-ui.js?v=snout14';
 import {drawReed} from './town-reed-art.js?v=garden13';
 import {chapterText,epilogue} from './town-grow-book.js?v=garden13';
 import {mountTrail} from './town-trail.js?v=garden13';
 import {mountDew} from './town-dew.js?v=garden13';
 import {mountDuet} from './town-duet.js?v=garden13';
-import {sameHome,paintPost} from './town-post.js?v=garden13';
+import {sameHome,paintPost} from './town-post.js?v=snout14';
 import {friends} from './town-world.js?v=release10';
-import {bond,checkTeam,countBits,daily,randomTag,returning,souvenirs,teamLink,themes,todayMask,trails,treasures} from './town-growing.js?v=garden13';
+import {bond,checkTeam,countBits,daily,randomTag,returning,souvenirs,teamLink,themes,todayMask,trails,treasures} from './town-growing.js?v=snout14';
 
 const taskNames=['双狗寻宝','小狗带路','水花小队'];
 const lead=['跟着搭档找三样东西','跟着鼻尖过三个路口','抖抖毛，浇三棵苗'];
@@ -32,7 +33,7 @@ function nextTrick(n){
   return next?'再玩 '+(next-n)+' 局学会「'+teamTitle(next)+'」':'会一起跳星光舞了';
 }
 
-export function growing({get,change,popup,body,signal,reduce,siteBase,icon,shareButtons}){
+export function growing({get,change,popup,body,signal,reduce,siteBase,icon,shareButtons,weather,editDog}){
   let cleanup,animation=0,live=0;
   const mine=()=>({...get().life.pet,scarf:get().scarf,crown:get().life.crown});
   const match=entry=>entry&&get().post.find(p=>sameHome(p,entry));
@@ -72,9 +73,10 @@ export function growing({get,change,popup,body,signal,reduce,siteBase,icon,share
     const s=get(),g=s.grow,c=chapterText(g,mine().name),{chapter,step}=g;
     if(chapter===6){
       page('等我一下 · 后记',scene+note(epilogue(g))+hint('结局 '+countBits(g.ends)+' / 2　·　默契 '+countBits(g.perfect)+' / 6')+
-        main('team','带朋友去寻宝')+pair(act('album','翻看绘本'),act('restart','再长大一次')),id=>{
+        main('year','下一本 · 明年也坐这里')+act('team','带朋友去寻宝')+pair(act('album','翻看绘本'),act('restart','再长大一次')),id=>{
           if(id==='team')choose();
           if(id==='album')album();
+          if(id==='year')return seasons.year();
           if(id==='restart'){change('growthPage',{chapter,step,restart:true});book();}
         });
       albumArt(g,true);return;
@@ -175,8 +177,11 @@ export function growing({get,change,popup,body,signal,reduce,siteBase,icon,share
     page(p?friend.name+' · '+bond(t.rounds):'第一棒',picture+
       (p?hint(nextTrick(t.rounds)):hint('和邻居找宝贝，再把下一棒交给朋友'))+
       (t?.pending?main('reply','接棒 · '+returning[t.pending.theme]):'')+garden+jobs+
+      pair(act('nose','闻见你'),act('walk','一起去玩'))+
       (t?.last?act('resend','再寄一次合照'):'')+back('back','换个搭档'),(id,arg)=>{
         if(id==='back')return choose();
+        if(id==='walk')return seasons.walk(p?.tag);
+        if(id==='nose')return seasons.nose();
         if(id==='garden')return showGarden(p);
         if(id==='resend')return share(t.last,true);
         if(id==='reply')return startTeam(p,t.pending.theme,t.pending);
@@ -285,5 +290,16 @@ export function growing({get,change,popup,body,signal,reduce,siteBase,icon,share
       });
     photo(entry.dog,0,treasures[entry.job.theme]);
   }
-  return {leave,book,board,choose,team,incoming};
+  function host(root,mount,opts,onFinish,dew=false){
+    const id=live;
+    let done=false;
+    const stop=mount(root,{...opts,pet:mine(),scarf:get().scarf,reduce:reduce.matches,feedback:signal,
+      signal:dew?undefined:signal,finish(result){
+        if(!done&&live===id){done=true;onFinish(result);}
+      }});
+    if(live===id)cleanup=stop;else stop();
+  }
+  const seasons=seasonPages({get,change,page,host,animate,mine,photo,signal,siteBase,shareButtons,door,icon,weather,editDog,
+    picture,scene,act,main,back,hint,stamp,note,dots,pair,team});
+  return {leave,book,board,choose,team,incoming,...seasons};
 }

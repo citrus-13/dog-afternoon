@@ -1,12 +1,13 @@
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
-import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=hearth12';
+import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=snout14';
 
 import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
-import {readHeart,rememberHeart} from './town-heart.js?v=hearth12';
+import {readHeart,rememberHeart} from './town-heart.js?v=snout14';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
-import {readInterior,furnishAction} from './town-furnish.js?v=hearth12';
-import {readPost,postAction} from './town-post.js?v=garden13';
-import {readGrowth,growthAction} from './town-growing.js?v=garden13';
+import {readInterior,furnishAction} from './town-furnish.js?v=snout14';
+import {readDays,daysAction,forgetScent} from './town-days.js?v=snout14';
+import {readPost,postAction} from './town-post.js?v=snout14';
+import {readGrowth,growthAction} from './town-growing.js?v=snout14';
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};
 export const decor={planter:6,duck:9,mat:12,lamp:15,kennel:22,windmill:32};
@@ -28,7 +29,7 @@ function resetDay(s,day){
   s.day=day;s.done={};s.given={};s.met={};s.games={};s.visits++;
 }
 export function fresh(t){
-  const s={pos:{...spawn},door:null,heart:readHeart(),neighbors:readNeighbors(),interior:readInterior(),post:[],
+  const s={pos:{...spawn},door:null,heart:readHeart(),neighbors:readNeighbors(),interior:readInterior(),post:[],days:[],
     life:restoreLife(),grow:readGrowth(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
     bonds:table(friends.map(f=>f.id),()=>0),owned:[],yard:slots.map(()=>null),buddy:null,dug:0,lanes:[0,0,0]};
   s.plots[0]={id:'carrot',ready:t,watered:true};
@@ -48,6 +49,7 @@ export function readTown(raw,t){
   s.neighbors=readNeighbors(raw.neighbors);
   s.interior=readInterior(raw.interior);
   s.post=readPost(raw.post,decor);
+  s.days=readDays(raw.days);
   if(Number.isFinite(raw.pos?.x)&&Number.isFinite(raw.pos?.y))s.pos=landing(raw.pos);
   s.bones=count(raw.bones);s.dug=count(raw.dug);s.visits=count(raw.visits)||1;
   s.lanes=s.lanes.map((_,i)=>count(raw.lanes?.[i]));
@@ -115,11 +117,17 @@ function apply(s,a,t){
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
   switch(a.type){
+    case 'hideScent':case 'findScent':case 'walkWin':case 'yearTurn':return daysAction(s,a,postAction,decor);
     case 'growthPage':case 'growthWin':case 'teamAccept':return growthAction(s,a,postAction,decor);
     case 'openDoor':
       if(!s.door&&doorTag(a.tag)){s.door=a.tag;return true;}
       return;
-    case 'filePost':case 'forgetPost':case 'relayWin':return postAction(s,a,decor);
+    case 'forgetPost':{
+      const ok=postAction(s,a,decor);
+      if(ok)forgetScent(s,a.entry.tag);
+      return ok;
+    }
+    case 'filePost':case 'relayWin':return postAction(s,a,decor);
     case 'neighborChoose0':case 'neighborChoose1':case 'neighborFinish':case 'neighborChat':
       if(!a.away)return neighborAction(s,a,t);
       return;

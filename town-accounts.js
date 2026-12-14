@@ -1,8 +1,8 @@
 import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=hearth12';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=garden13';
-import {encodeSave,decodeSave} from './town-backup.js?v=garden13';
-import {key} from './town-state.js?v=garden13';
-import {portrait} from './town-portrait.js?v=hearth12';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=snout14';
+import {encodeSave,decodeSave} from './town-backup.js?v=snout14';
+import {key} from './town-state.js?v=snout14';
+import {portrait} from './town-portrait.js?v=snout14';
 
 const $=q=>document.querySelector(q);
 const button=(id,label,primary=false)=>'<button type="button" class="row'+(primary?' primary':'')+'" data-account="'+id+'">'+label+'</button>';

@@ -1,4 +1,4 @@
-import {drawDen} from './town-den.js?v=hearth12';
+import {drawDen} from './town-den.js?v=snout14';
 // Only these public appearance identifiers may be included in an invitation.
 export const furnishCategories=[['wall','墙纸'],['rug','地毯'],['sofa','沙发'],['bed','小窝'],['shelf','书架']];
 export const furnishings=[

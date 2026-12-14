@@ -1,0 +1,34 @@
+.noseGame{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.noseField{box-sizing:border-box;width:100%;height:auto;border-radius:10px;border:2px solid #674834;touch-action:none;cursor:crosshair;-webkit-touch-callout:none;user-select:none;background:#bad781}
+.noseTime{display:block;width:100%;margin:0;height:24px;accent-color:#658448;cursor:ew-resize}
+.growBook:has(.noseTime) .noseField{max-width:38dvh;justify-self:center;pointer-events:auto;cursor:ew-resize}
+.noseGame .noseGo{justify-content:center;letter-spacing:.08em;background:#b9da98;color:#344a26;border-color:#587538;touch-action:manipulation}
+.noseGame .growHint{min-height:1.55em}
+.noseGame .growBack{display:none}
+.noseGame:only-child .growBack{display:flex}
+.noseGame button:disabled{opacity:.68}
+.growPath i{min-width:0}
+@media(max-height:670px){.noseField{max-width:48dvh;justify-self:center}.noseGame{gap:4px}}
+#avatar{display:flex;align-items:center;gap:3px;padding:0 10px 0 2px}
+#avatar span{max-width:min(23vw,106px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+.studio .studioTabs,.studio .dogCompare,.studio .dogLooks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.studio>*+*{margin-top:9px}
+.studio .studioTabs{background:#d59c5f;border:2px solid #aa693e;border-radius:12px;padding:3px}
+.studioTabs button{border-radius:8px;min-height:37px;font-size:14px}
+.studioTabs button[aria-pressed=true]{background:#fff1bc;box-shadow:0 2px #a16538}
+.studio .dogCompare{grid-template-columns:minmax(0,1fr)}
+.studio .dogCompare.compare{grid-template-columns:repeat(2,minmax(0,1fr))}
+.petStage{border-radius:10px;width:100%;height:clamp(96px,17dvh,155px);min-height:96px;object-fit:cover;object-position:center 65%;border:2px solid #955431}
+.dogCompare.compare .petStage{aspect-ratio:1;height:auto;max-height:none;min-height:0}
+.dogCompare .photo{min-width:0}
+.photo:focus-within{outline:2px solid #764324}
+.studio .dogLooks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dogLooks button{background:#ffefc1;display:grid;position:relative;place-items:center;padding:1px 3px 4px;line-height:1.2;font-size:13px;min-height:62px;border:2px solid #ca8b51;border-radius:11px;box-shadow:0 2px #ba7d47}
+.dogLooks canvas{width:clamp(42px,6.6dvh,60px);height:auto}
+.dogLooks [aria-pressed=true]{border-color:#627c3c;background:#d9ec9e;box-shadow:0 2px #607c36}
+.dogLooks [aria-pressed=true]::after{content:"✓";position:absolute;top:3px;right:5px;color:#4a6b27}
+.studio summary{font-size:13px;line-height:38px;cursor:pointer}
+.studio .fields label:first-child{flex:1.45}
+.studio .fields input{margin-top:3px;user-select:text;-webkit-user-select:text}
+.studio #keepPet{width:100%;justify-content:center;min-height:48px;margin-top:3px}
+@media(max-height:700px){.studio>*+*{margin-top:6px}.studio .dogCompare:not(.compare) .petStage{max-height:14dvh;min-height:78px;object-fit:cover;background:#acdade}.dogLooks button{min-height:48px}.dogLooks canvas{width:37px}.studio summary{line-height:32px}.studio .fields input{padding:6px}.studio .dogLooks{gap:5px}}

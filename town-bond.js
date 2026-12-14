@@ -5,9 +5,12 @@ const partOf=id=>id==='earL'||id==='earR'?'ear':id;
 const capacity=8;
 const notes={head:'喜欢把脑袋送到手心',ear:'喜欢揉耳朵',back:'喜欢你顺着背毛摸',tail:'喜欢和你玩尾巴',ball:'最爱叼球找你玩',nap:'喜欢打盹',paw:'一见你就想击掌'};
 
-// The avatar editor has no persistent IDs. Use its stable identifying fields,
-// excluding outfits. No additional copy of the name, original photo or pixels.
-function identity(pet){
+// Old saves partitioned memories by appearance. Pin that same key when
+// editing a pet, so a haircut or a new name never starts an empty history.
+export function memoryKey(life){
+  return typeof life?.memoryId==='string'&&/^[a-f0-9]{8}$/.test(life.memoryId)?life.memoryId:identity(life?.pet);
+}
+function identity(pet={}){
   const value=[pet.name,pet.breed,...(pet.colors||[]),Number(pet.blaze)].join('|').toLowerCase();
   let hash=2166136261;
   for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
@@ -24,13 +27,13 @@ export function readHabits(raw){
 }
 export function learn(life,gesture){
   if(!gestures.includes(gesture))return;
-  const id=identity(life.pet),slots=life.habits;
+  const id=memoryKey(life),slots=life.habits;
   const recent=[...(slots.find(s=>s.id===id)?.recent||[]),gesture].slice(-8);
   life.habits=[{id,recent},...slots.filter(s=>s.id!==id)].slice(0,capacity);
   return true;
 }
 export function preference(life){
-  const id=identity(life.pet),recent=life.habits.find(s=>s.id===id)?.recent||[];
+  const id=memoryKey(life),recent=life.habits.find(s=>s.id===id)?.recent||[];
   const counts={},scores={};
   let best='',touch='',lean=0;
   // Recent interactions count more. Two matching strokes can start a habit,

@@ -1,4 +1,5 @@
 import {drawDog} from './town-dogs.js?v=release10';
+import {preference,memoryKey} from './town-bond.js?v=snout14';
 
 // Only completed, deliberate actions are memories. Time away never erases them.
 // Appearance hashes keep dogs separate without storing names or photos twice.
@@ -22,12 +23,6 @@ const kinds={
 const own=(o,k)=>Object.hasOwn(o,k);
 const cap=(v,n)=>Number.isSafeInteger(v)&&v>=0?Math.min(v,n):0;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function dogId(p={}){
-  const value=[p.name,p.breed,...(p.colors||[]),Number(p.blaze)].join('|').toLowerCase();
-  let hash=2166136261;
-  for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
-  return (hash>>>0).toString(16).padStart(8,'0');
-}
 export function readHeart(raw){
   const dogs=[];
   if(Array.isArray(raw?.dogs))for(const d of raw.dogs.slice(0,8)){
@@ -48,7 +43,7 @@ export function rememberHeart(s,a,t,result){
   const kind=a.type==='learn'?a.gesture:a.type;
   if(typeof kind!=='string'||!own(kinds,kind))return false;
   const day=cap(s.day,9999999);if(!day)return false;
-  const heart=readHeart(s.heart),id=dogId(s.life.pet);
+  const heart=readHeart(s.heart),id=memoryKey(s.life);
   const dog=heart.dogs.find(d=>d.id===id)||{id,memories:[]};
   let m=dog.memories.find(m=>m.kind===kind);
   if(m&&(day<m.last||t<m.at||t-m.at<600))return false;
@@ -58,12 +53,27 @@ export function rememberHeart(s,a,t,result){
   s.heart={dogs:[dog,...heart.dogs.filter(d=>d.id!==id)].slice(0,8)};
   return true;
 }
-export function heartMemories(s){return readHeart(s.heart).dogs.find(d=>d.id===dogId(s.life?.pet))?.memories||[];}
+export function heartMemories(s){return readHeart(s.heart).dogs.find(d=>d.id===memoryKey(s.life))?.memories||[];}
 export function heartCue(s){
   const memories=heartMemories(s),m=memories.find(m=>m.last<s.day);
   if(!m)return null;
   const spec=kinds[m.kind];
   return {kind:m.kind,gesture:spec[3],lean:m.kind==='earL'?-1:m.kind==='earR'?1:0,text:spec[2],days:s.day-m.last};
+}
+// Familiarity is derived from completed memories, never from time spent in the
+// room. The recent preference chooses the part; its own day/count history sets
+// the response. A long absence neither promotes nor erases a relationship.
+export function touchCue(s){
+  const memories=heartMemories(s).filter(m=>['head','earL','earR','back','tail'].includes(m.kind)&&m.last<=s.day);
+  if(!memories.length)return null;
+  const favorite=Array.isArray(s.life?.habits)?preference(s.life):null;
+  const wanted=favorite?.touch==='ear'?(favorite.lean<0?'earL':'earR'):favorite?.touch;
+  const m=(favorite?.best&&memories.find(m=>m.kind===wanted))||memories.sort((a,b)=>b.days-a.days||b.count-a.count||b.at-a.at)[0];
+  const level=m.days>=4&&m.count>=6?3:m.days>=2&&m.count>=3?2:1;
+  return {key:memoryKey(s.life)+':'+s.day,kind:m.kind,gesture:kinds[m.kind][3],
+    lean:m.kind==='earL'?-1:m.kind==='earR'?1:0,text:kinds[m.kind][2],
+    level,count:m.count,days:m.days,returning:m.last<s.day,
+    response:m.kind==='back'?'settle':m.kind==='tail'?'paw':'nuzzle'};
 }
 function description(m,s){
   if(!m)return '摸摸、击掌、把球叼回来……做完的一件小事，会留在这里。';

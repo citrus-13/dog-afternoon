@@ -1,4 +1,4 @@
-import {keepsakeCollection,drawKeepsake} from './town-life.js?v=hearth12';
+import {keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 /** Original cottage interior, 480 x 520 logical pixels. Main furnishings fit
  * x=122..358, y=145..375. Anchors: bowl (174,321), bed (305,222),
  * toy (307,322), open rug (240,285), birthday cake (240,216).

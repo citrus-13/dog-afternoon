@@ -1,4 +1,4 @@
-import {readTown,key as townKey} from './town-state.js?v=garden13';
+import {readTown,key as townKey} from './town-state.js?v=snout14';
 import {STORAGE_KEY as careKey} from './care.js?v=match-1';
 
 const MAX_BYTES=60000, dogIds=['sheepdog','town_pet'];
@@ -27,8 +27,8 @@ function town(raw,now){
   try{state=readTown(raw,now);}catch{fail('INVALID_SAVE');}
   const l=state.life;
   // Explicit lists keep future local/device fields out of portable saves.
-  return {pos:state.pos,grow:state.grow,story:state.story,heart:state.heart,neighbors:state.neighbors,
-    interior:state.interior,post:state.post,door:state.door,life:{pet:l.pet,habits:l.habits,cards:l.cards,wishes:l.wishes,wishDay:l.wishDay,
+  return {pos:state.pos,days:state.days,grow:state.grow,story:state.story,heart:state.heart,neighbors:state.neighbors,
+    interior:state.interior,post:state.post,door:state.door,life:{pet:l.pet,memoryId:l.memoryId,habits:l.habits,cards:l.cards,wishes:l.wishes,wishDay:l.wishDay,
     crown:l.crown,birthday:l.birthday,shells:l.shells,excavated:l.excavated,best:l.best,
     ribbons:l.ribbons,parties:l.parties,partyDay:l.partyDay,raceDay:l.raceDay,visitDay:l.visitDay,
     seekDay:l.seekDay,seekWins:l.seekWins},

@@ -1,4 +1,4 @@
-import {pet,petName,breeds,doorTag} from './town-life.js?v=hearth12';
+import {pet,petName,breeds,doorTag} from './town-life.js?v=snout14';
 
 const bounded=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0;
 const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;

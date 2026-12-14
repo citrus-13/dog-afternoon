@@ -1,20 +1,20 @@
-import {treasures} from './town-growing.js?v=garden13';
-import {drawDen,drawToy} from './town-den.js?v=hearth12';
-import {heartCue} from './town-heart.js?v=hearth12';
-import {preference} from './town-bond.js?v=release10';
+import {treasures} from './town-growing.js?v=snout14';
+import {drawDen,drawToy} from './town-den.js?v=snout14';
+import {heartCue,touchCue} from './town-heart.js?v=snout14';
+import {preference} from './town-bond.js?v=snout14';
 import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
 import {beaconRoute} from './town-story.js?v=hearth12';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=garden13';
+import {heart} from './town-art.js?v=snout14';
 import {precipitation} from './town-weather.js?v=release10';
-import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=hearth12';
+import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=snout14';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=garden13';
+import {icons,icon} from './town-ui.js?v=snout14';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -36,6 +36,16 @@ export function touchRegion(point,dog,scale=1.35){
   if(Math.abs(x)>8 && y < -17)return 'ear';
   if(x > 8 && y < -7)return 'tail';
   return y < -19?'head':'back';
+}
+// The invitation points to the same scaled region the pointer can actually hit.
+export function touchAnchor(kind,dog,scale=homeScale){
+  const offsets={head:[0,-27],earL:[-12,-24],earR:[12,-24],back:[-5,-13],tail:[-15,-15]};
+  const side=dog.dir==='left'||dog.dir==='right';
+  let [x,y]=offsets[kind]||offsets.head;
+  if(side&&kind==='head')[x,y]=[10,-25];
+  if(side&&kind.startsWith('ear'))[x,y]=[-2,-25];
+  if(!side&&kind==='tail')[x,y]=[12,-13];
+  return {x:dog.x+x*scale*(dog.dir==='left'?-1:1),y:dog.y+y*scale};
 }
 // Use the canvas bounds rather than the window: browser chrome and landscape
 // layouts can give the drawing surface a different origin or size.
@@ -76,11 +86,19 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   let w=0,h=0,loading=false,token=0,digId=-1;
   let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1,heartCueDay=-1,recall=null;
   let ball={...toyStart},contact=null,focus=null;
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const quietMotion=()=>reduced?.matches===true;
   const scale=()=>party||guest?1.35:homeScale;
   const likes=()=>preference(get().life);
-  const learn=gesture=>{if(!visiting())change('learn',{gesture});};
+  const learn=gesture=>!visiting()&&change('learn',{gesture});
   const live=()=>!!zone;
+  function cancelRecall(){
+    recall=null;
+    if(target?.cue){target=null;d.pose='idle';}
+    if(motion?.cue){motion=null;contact=null;d.pose='idle';d.look=d.lean=0;d.pressure=undefined;}
+  }
   function clearContact(){
+    cancelRecall();
     if(pressed?.kind==='throw'){
       d.pose='idle';d.look=d.lean=0;idleAt=t+9;
     }
@@ -156,19 +174,77 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     play(poses[part]||'paw',2.4);ambient=true;
   }
   function greet(){
-    const state=get(),cue=heartCue(state);
-    if(cue&&heartCueDay!==state.day){
+    const state=get(),cue=heartCue(state),familiar=touchCue(state),{best}=likes();
+    const remembersTouch=familiar?.returning&&!['ball','nap','paw'].includes(best);
+    if(remembersTouch&&heartCueDay!==familiar.key){
+      heartCueDay=familiar.key;welcomeTouch(familiar);return;
+    }
+    if(cue&&!remembersTouch&&heartCueDay!==state.day){
       heartCueDay=state.day;recall={text:cue.text,until:t+5};invite(cue.gesture);
       if(cue.gesture==='ear')d.lean=cue.lean;
       return;
     }
-    const {best}=likes();
     if(best==='ball'){
       play('bow',.75,()=>invite('ball'));ambient=true;
     }else if(best==='head'){
       go({x:240,y:310},()=>invite('head'),55);ambient=true;
     }else if(best==='nap'){play('paw',1.2,()=>invite('nap'));ambient=true;}
     else invite(best);
+  }
+  function inviteTouch(cue){
+    d.dir=cue.gesture==='back'||cue.gesture==='tail'?'right':'down';
+    d.lean=cue.lean;d.look=cue.lean;d.pressure=.35;
+    play(cue.gesture==='ear'?'offer-ear':'pet-'+cue.gesture,4.2);
+    motion.cue=true;ambient=true;
+    recall={text:cue.text,until:t+4.2,phase:'invite',cue};
+  }
+  function welcomeTouch(cue){
+    if(cue.level===1||quietMotion()){inviteTouch(cue);return;}
+    recall={text:'你来啦',until:t+1.6,phase:'welcome',cue};
+    go({x:240+cue.lean*4,y:cue.level===3?314:304},()=>inviteTouch(cue),62);
+    target.cue=true;ambient=true;
+  }
+  function answerTouch(cue,point){
+    if(zone!=='home'||loading||party||guest||visiting()||pressed||toy||aim)return;
+    contact=null;
+    const side=cue.lean||(point.x<d.x?-1:1),length=cue.level===3?2.8:1.9;
+    recall={text:cue.response==='settle'?'靠着你歇会儿':cue.response==='paw'?'碰一下手':'蹭蹭你的手',
+      until:t+length+.6,phase:'reply',cue,point};
+    const settle=()=>{
+      d.dir=cue.response==='settle'?(side<0?'left':'right'):'down';
+      d.look=d.lean=side;d.pressure=.45;
+      play(cue.response==='settle'?'sleep':cue.response==='paw'?'paw':'pet-head',length);
+      motion.cue=true;
+      if(cue.response==='paw')motion.paw={side,active:false,reply:true};
+      ambient=true;
+    };
+    if(quietMotion()){settle();return;}
+    const reach=4+cue.level*3;
+    const paw=cue.response==='paw';
+    go({x:d.x+clamp(point.x-(paw?side*10.5*scale():0)-d.x,-reach,reach),
+      y:d.y+(paw?clamp(point.y+10.5*scale()-d.y,-12,6):cue.response==='nuzzle'?clamp(point.y+34-d.y,-8,4):4)},settle,45);
+    target.cue=true;ambient=true;
+  }
+  function paintRecall(){
+    if(!recall||t>=recall.until||loading||party||guest||visiting()||toy||aim)return;
+    if(recall.phase==='invite'&&!pressed){
+      const point=touchAnchor(recall.cue.kind,d,scale()),x=Math.round(point.x),y=Math.round(point.y);
+      p.fillStyle='#ffecac';
+      for(const side of [-1,1]){
+        p.fillRect(x+side*11-1,y-6,3,2);p.fillRect(x+side*11,y-5,2,3);
+        p.fillRect(x+side*11-1,y+5,3,2);
+      }
+    }else if(recall.phase==='reply'){
+      // A small still hand marks the user's last contact, while the intact dog
+      // sprite moves or settles beside it. It is not a new interactive target.
+      const x=Math.round(recall.point.x),y=Math.round(recall.point.y);
+      p.fillStyle='#a66f4c';p.fillRect(x-4,y-5,8,11);p.fillRect(x-7,y-1,4,5);
+      p.fillStyle='#f3c79c';p.fillRect(x-3,y-4,6,9);p.fillRect(x-6,y,3,3);
+      p.fillStyle='#fff0ce';p.fillRect(x-2,y-4,1,4);p.fillRect(x+1,y-4,1,4);
+    }
+    const x=Math.round(d.x),y=Math.round(d.y-39*scale()-21);
+    p.fillStyle='#fff0c8';p.fillRect(x-48,y-11,96,23);p.fillRect(x-3,y+12,6,3);
+    p.fillStyle='#79523d';p.font='12px sans-serif';p.textAlign='center';p.fillText(recall.text,x,y+5);p.textAlign='start';
   }
   function offerPaw(round=1,side=-1,active=true){
     d.dir='down';d.lean=side;d.look=side;d.pressure=undefined;
@@ -188,6 +264,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       if(active&&dist(pt,pad(-side))<=reach){d.look=-side;return true;}
       return false;
     }
+    cancelRecall();
     signal('paw',feedback);
     fx.push({id:'heart',start:t,...goal});
     if(round===3){
@@ -201,7 +278,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   function paintPaw(){
     if(d.pose!=='paw'||d.dir!=='down')return;
     const {side=1,round,active}=motion?.paw||{},pt=pad(side);
-    const x=Math.round(pt.x),y=Math.round(pt.y),r=Math.round(12+1.6*Math.sin(t*7));
+    const x=Math.round(pt.x),y=Math.round(pt.y),r=quietMotion()&&motion?.cue?12:Math.round(12+1.6*Math.sin(t*7));
     p.fillStyle='#ffef9a';
     for(let i=-1;i<=1;i++){
       const left=x+side*(r-3*Math.abs(i)),top=y+i*9;
@@ -215,6 +292,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   }
   function stroke(part,point=null,reward=true){
     if(loading||party)return false;
+    cancelRecall();
     if(toy)stopFetch();
     if(!part)part=likes().touch;
     if(part==='pet')part='head';
@@ -447,12 +525,13 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     }
     if(party){if(dist(pt,{x:240,y:212})<27)celebrate();return;}
     if(!toy&&dist(pt,ball)<16){
+      cancelRecall();
       target=motion=contact=null;ambient=false;d.dir='down';d.pose='bow';d.lean=d.look=0;
       scene.setPointerCapture?.(e.pointerId);
       pressed={id:e.pointerId,kind:'throw',...pt};
       return;
     }
-    if(aim){fetchBall(true,pt);return;}
+    if(aim){cancelRecall();fetchBall(true,pt);return;}
     if(highFive(pt,e.pointerType==='touch'))return;
     const invitation=fx.find(a=>a.id==='wish'&&t-a.start<4&&dist(pt,a)<15);
     if(invitation){
@@ -461,17 +540,19 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     }
     const region=touchRegion(pt,d,scale());
     if(region){
+      const cue=!guest&&!visiting()&&!toy?touchCue(get()):null;
       if(!stroke(region,pt))return;
       scene.setPointerCapture?.(e.pointerId);
       contact=pressed={id:e.pointerId,kind:'pet',...pt,part:region,since:t,at:t,
         hit:true,force:force(e),durations:{},first:gesture(region,pt),
-        tactile:e.pointerType!=='mouse',lastCue:t};
+        tactile:e.pointerType!=='mouse',lastCue:t,cue};
       signal('stroke',pressed.tactile);
       return;
     }
     if(dist(pt,{x:174,y:321})<20){perform('meal');return;}
     if(dist(pt,{x:305,y:222})<23){perform('nap');return;}
     if(toy)return;
+    cancelRecall();
     go({x:clamp(pt.x,144,336),y:clamp(pt.y,251,362)});
   };
   function gesture(part,pt){return part==='ear'?(pt.x<d.x?'earL':'earR'):part;}
@@ -503,12 +584,20 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       const pt=pos(e);
       if(dist(input,pt)>8)fetchBall(true,pt);else perform('toy');
     }else{
+      let reply=null;
       if(!cancel){
         const dominant=Object.keys(input.durations).sort((a,b)=>input.durations[b]-input.durations[a])[0];
-        learn(dominant||input.first);
+        const cue=input.cue;
+        const matched=cue?.returning&&cue.kind===dominant&&input.durations[dominant]>=.32&&
+          input.hit&&touchRegion(pos(e),d,scale())&&touchCue(get())?.key===cue.key;
+        if(learn(dominant||input.first)&&matched)reply=cue;
       }
       if(contact)contact.release=t;
       if(motion)motion.until=t+.36;
+      if(reply&&motion){
+        const point={x:input.x,y:input.y};
+        motion.done=()=>answerTouch(reply,point);motion.cue=true;
+      }
     }
   }
   scene.onpointerleave=()=>{focus=null;};
@@ -611,6 +700,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
           const a=(t*3+i*.2)%1;p.fillStyle='#be7d4a';p.fillRect(Math.round(d.x-a*19),Math.round(d.y-16*Math.sin(a*Math.PI)),3,2);
         }
       }
+      if(target?.cue&&dt&&quietMotion()){
+        const fn=target.done;target=null;fn?.();
+      }
       if(target&&dt&&move(d,target,dt,target.speed)){
         const fn=target.done;target=null;fn?.();
       }
@@ -620,16 +712,12 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       if(dt){gaze(dt);idle();}
       const behind=zone==='home'&&!toy&&ball.y<d.y-3&&pressed?.kind!=='throw';
       if(behind)paintBall();
-      pup(p,{...d,pet:dressed(),scarf:get().scarf},t,0,zone==='home'?scale():1);
+      pup(p,{...d,pet:dressed(),scarf:get().scarf},quietMotion()&&motion?.cue?0:t,0,zone==='home'?scale():1);
       if(zone==='home'){
         if(!behind)paintBall();
         paintPaw();
         paintContact();
-        if(recall&&t<recall.until){
-          const x=Math.round(d.x),y=Math.round(d.y-39*scale()-21);
-          p.fillStyle='#fff0c8';p.fillRect(x-48,y-11,96,23);p.fillRect(x-3,y+12,6,3);
-          p.fillStyle='#79523d';p.font='12px sans-serif';p.textAlign='center';p.fillText(recall.text,x,y+5);p.textAlign='start';
-        }
+        paintRecall();
       }
     }
     if(zone!=='home')precipitation(p,480,520,t,climate.weather);
@@ -662,5 +750,5 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       g.drawImage(c,448,0,32,520,left+480,top,left+1,520);
     }
   }
-  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;}};
+  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;if(v)cancelRecall();}};
 }
