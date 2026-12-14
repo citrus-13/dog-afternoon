@@ -39,42 +39,51 @@ device shell settings get global airplane_mode_on | grep -q 1
 device install -t tailtown/TailTown-1.2.0-debug.apk
 app=io.github.citrus13.tailtown
 device shell am start -W -n "$app/.MainActivity"
-sleep 9
-device shell pidof "$app"
-device exec-out screencap -p > screens/android-home.png
-# Target the accessible WebView button, falling back to the known Pixel 6 layout.
-device shell uiautomator dump /sdcard/window.xml || true
-device exec-out cat /sdcard/window.xml > tree.xml || true
-pos=$(python3 - <<'PY'
-import re
-from pathlib import Path
-for item in Path('tree.xml').read_text().split('<node '):
-    if '灯塔来信' not in item:continue
-    match=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',item)
-    if match:
-        x,y,a,b=map(int,match.groups())
-        if a-x < 360:print((x+a)//2,(y+b)//2);break
-else: print(970,345)
-PY
-)
-read -r x y <<<"$pos"
-device shell input tap "$x" "$y"
-sleep 2
-device exec-out screencap -p > screens/android-letter.png
-device shell pidof "$app"
-# Finish the first activity on a clean Pixel 6, then verify the persisted branch choice.
-device shell input tap 540 1620
-sleep 2
-device exec-out screencap -p > screens/android-bay.png
+# On a busy hosted emulator the WebView can take longer than the splash.
+# Require a rendered game frame before tapping. All thresholds and the
+# fallback positions are specific to this workflow's fixed 1080 x 2400 AVD.
+picture(){
+  device shell pidof "$app" >/dev/null
+  device exec-out screencap -p > "screens/android-$1.png"
+}
+wait_for_game(){
+  for n in {1..25}; do
+    sleep 2
+    picture "$1"
+    if [[ $(wc -c < "screens/android-$1.png") -gt 140000 ]]; then
+      sleep 2
+      picture "$1"
+      return 0
+    fi
+  done
+  echo "Timed out before the first game frame" >&2
+  return 1
+}
+tap(){
+  device shell input tap "$1" "$2"
+  sleep 3
+  picture "$3"
+}
+wait_for_game home
+tap 970 360 letter
+tap 540 1620 bay
+# The coast has a sparse background. A full-size town shot here usually
+# indicates a missed button. Retain the frame even on failed runs.
+[[ $(wc -c < screens/android-bay.png) -lt 180000 ]] || { echo "Check coast transition";exit 1; }
 device shell input tap 380 2210
 sleep 9
-device exec-out screencap -p > screens/android-bottle.png
+picture bottle
 device shell am force-stop "$app"
 device shell am start -W -n "$app/.MainActivity"
-sleep 6
-device shell input tap "$x" "$y"
-sleep 2
-device exec-out screencap -p > screens/android-reopened.png
+wait_for_game restored
+tap 970 360 reopened
+# Exercise the new room controls after restoring the story.
+device shell am force-stop "$app"
+device shell am start -W -n "$app/.MainActivity"
+wait_for_game return
+tap 975 224 room
+tap 180 2200 stroke
+tap 108 386 heart
 device shell pidof "$app"
 device logcat -d -s Capacitor/Console:E AndroidRuntime:E | tail -15
 if device logcat -d -s Capacitor/Console:E | grep -F 'Error injecting safe area CSS'; then exit 1;fi
