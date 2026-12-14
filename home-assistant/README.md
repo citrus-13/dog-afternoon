@@ -1,4 +1,17 @@
-# 家庭面板：出粮记录与可选实体喂食
+# 尾巴镇家庭面板与通用喂食器接口
+
+在家庭面板内打开尾巴镇，点客厅的「饭碗」再选「家里的喂食器」。虚拟喂食、生日会和游戏奖励都不会触发实体出粮。普通网页和做客链接没有实体控制权限。更换狗狗照片只改变游戏角色，实体设备绑定始终由面板管理员配置，确认时请核对面板显示的宠物及克数。
+
+对接新品牌时，先在 Home Assistant 提供以下四项。面板可以先只读运行。
+
+| 接口 | 设备适配器需要提供的内容 |
+| --- | --- |
+| `feeder_button` | 执行一次已校准的固定份量，禁止自动重试 |
+| `online` | 设备和中间网关实际可用时为开 |
+| `last_dispensed` | 最新的一次设备出粮报告时间，含时区 |
+| `daily_grams` | 设备当日累计出粮克数，含手动与定时出粮。按份估算需标注来源 |
+
+没有设备时可以先运行仓库里的测试。`node --test tests/town-life.test.mjs` 验证页面消息和回报流程，`python3 -m unittest discover -s tests -p 'test_*.py'` 验证本地出粮账本。两者都不连接真实设备。
 
 普通游戏仍可以独立使用。默认卡片只读实体喂食记录；只有管理员明确配置狗狗与喂食器对应关系、安装本目录后端并通过设备验收后，游戏才能提出实体出粮请求。游戏不能指定克数、服务、设备地址或凭据。实体指令必须在 **Home Assistant 家庭面板** 内再次确认。
 
@@ -6,7 +19,7 @@
 
 ## 只读卡片（兼容原有配置）
 
-把 [dog-afternoon-card.js](./dog-afternoon-card.js) 放入 HA 配置目录的 `www/`，添加 JavaScript 模块资源 `/local/dog-afternoon-card.js?v=2`。[HA 资源注册说明](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/)
+把 [dog-afternoon-card.js](./dog-afternoon-card.js) 放入 HA 配置目录的 `www/`，添加 JavaScript 模块资源 `/local/dog-afternoon-card.js?v=3`。[HA 资源注册说明](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/)
 
 ```yaml
 type: custom:dog-afternoon-card
@@ -98,6 +111,7 @@ data:
 HA 登录信息和设备凭据留在 HA。公共网页仅接收当前绑定 dog ID、请求 ID 和状态，不接收家庭克数、饮食资料、传感器实体 ID 或令牌。父卡片检查消息的固定游戏 origin 与实际 iframe `contentWindow`；服务器再次检查已登录用户具有目标喂食按钮控制权限。游戏不能自动点击父页面确认。
 
 - 游戏发送 `{type:'dog-afternoon:home-hello'}`；卡片回应 `{type:'dog-afternoon:home-ready', dogId}`，无绑定时 `dogId:null`。
+- 卡片发送 `{type:'dog-afternoon:availability', dogId, available}`。当前设备不可用、额度不足或已有待确认的请求时，像素客厅会禁用申请按钮。父卡片仍在确认前重新检查设备状态。
 - 游戏发送 `{type:'dog-afternoon:request-meal', dogId, requestId}`；ID 为每次有意请求生成的稳定 16–80 字符字母数字、下划线或连字符串。
 - 卡片返回 `{type:'dog-afternoon:home-status', dogId, requestId, status}`，其中 `status` 为 `confirm / sent / reported / cancelled / blocked / unknown`。
 - 游戏发送匹配的 `dog-afternoon:withdraw-meal` 可撤销尚未提交的确认；已提交的硬件指令无法从游戏撤回。

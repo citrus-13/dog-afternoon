@@ -1,4 +1,5 @@
-import {beds,slots,spots,friends,spawn,landing} from './town-world.js';
+import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=world2';
+import {restoreLife,livingAction,remember} from './town-life.js?v=world2';
 
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};
@@ -21,7 +22,7 @@ function resetDay(s,day){
   s.day=day;s.done={};s.given={};s.met={};s.games={};s.visits++;
 }
 export function fresh(t){
-  const s={pos:{...spawn},visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
+  const s={pos:{...spawn},life:restoreLife(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
     bonds:table(friends.map(f=>f.id),()=>0),owned:[],yard:slots.map(()=>null),buddy:null,dug:0,lanes:[0,0,0]};
   s.plots[0]={id:'carrot',ready:t,watered:true};
   s.plots[2]={id:'pumpkin',ready:t+52000,watered:false};
@@ -32,6 +33,7 @@ export function fresh(t){
 export function readTown(raw,t){
   if(!raw||typeof raw!=='object'||!Array.isArray(raw.plots))return fresh(t);
   const s=fresh(t);
+  s.life=restoreLife(raw.life);
   if(Number.isFinite(raw.pos?.x)&&Number.isFinite(raw.pos?.y))s.pos=landing(raw.pos);
   s.bones=count(raw.bones);s.dug=count(raw.dug);s.visits=count(raw.visits)||1;
   s.lanes=s.lanes.map((_,i)=>count(raw.lanes?.[i]));
@@ -71,7 +73,7 @@ export function activeSpots(s){
   return s.lanes.map((n,i)=>(n*3+i)%spots.length);
 }
 export function wish(s,f){
-  return s.visits===1?f.likes:Object.keys(crops)[(s.day+friends.indexOf(f))%3];
+  return s.visits===1?f.likes:Object.keys(crops)[(s.day+friends.findIndex(v=>v.id===f.id))%3];
 }
 export function complete(s,id){
   if(!own(tasks,id)||s.done[id])return 0;
@@ -83,6 +85,11 @@ export function complete(s,id){
 // Every action rechecks its preconditions against the latest save, even when
 // the panel or the walking animation started on a different day.
 export function act(s,a,t){
+  const result=apply(s,a,t);
+  if(result)remember(s,a.type,a);
+  return result;
+}
+function apply(s,a,t){
   const {id,i}=a;
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
@@ -137,5 +144,6 @@ export function act(s,a,t){
       if(!f||s.bonds[id]<2)return;
       s.buddy=s.buddy===id?null:id;return 'paw';
     case 'room':return complete(s,'room')||undefined;
+    default:return livingAction(s,a,new Date(t));
   }
 }

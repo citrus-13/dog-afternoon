@@ -1,6 +1,6 @@
 // Household-owned bridge. Game messages contain intent and identifiers only.
 // Quantities, native confirmation and HA credentials remain in this parent.
-const gameURL = new URL('https://citrus-13.github.io/dog-afternoon/?home=feeder');
+const gameURL = new URL('https://citrus-13.github.io/dog-afternoon/town.html?home=feeder');
 const sensorId = /^sensor\.[a-z0-9_]+$/;
 const formatTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -15,7 +15,7 @@ class DogAfternoonCard extends HTMLElement {
       p { margin:0; font-size:14px; line-height:1.5 }
       iframe { display:block; width:100%; height:clamp(530px,77vh,800px); border:0 }
     </style><ha-card><section><h2>家里的喂食器</h2>
-      <p role="status"></p></section><iframe title="狗狗午后" referrerpolicy="origin" allow="fullscreen"></iframe></ha-card>`;
+      <p role="status"></p></section><iframe title="尾巴镇" referrerpolicy="origin" allow="fullscreen"></iframe></ha-card>`;
     this.frame = root.querySelector('iframe');
     this.label = root.querySelector('p');
     this.lastTime = null;
@@ -94,6 +94,7 @@ class DogAfternoonCard extends HTMLElement {
   }
   renderReport() {
     this.refreshMeal();
+    this.sendAvailability();
     this.refreshDiet();
     if (!this.home || !this.config) return;
     const sensor = this.home.states[this.config.last_dispensed];
@@ -136,6 +137,14 @@ class DogAfternoonCard extends HTMLElement {
   }
   sendReady() {
     this.post({ type: 'dog-afternoon:home-ready', dogId: this.config?.dog_id ?? null });
+    this.sendAvailability();
+  }
+  sendAvailability() {
+    if(!this.config?.dog_id)return;
+    const state=this.snapshot();
+    const available=!!state && !this.pending && state.portion_grams>0 &&
+      ['ready','reported'].includes(state.sensor.state) && state.remaining_grams>=state.portion_grams;
+    this.post({ type:'dog-afternoon:availability', dogId:this.config.dog_id, available });
   }
   status(status, request = this.pending) {
     if (request) {
@@ -174,7 +183,7 @@ class DogAfternoonCard extends HTMLElement {
       this.status('blocked', request); return;
     }
     const state = this.snapshot();
-    if (!state || !['ready', 'reported'].includes(state.sensor.state) || state.remaining_grams < state.portion_grams) {
+    if (!state || state.portion_grams<=0 || !['ready', 'reported'].includes(state.sensor.state) || state.remaining_grams < state.portion_grams) {
       this.status('blocked', request); return;
     }
     this.pending = request;
@@ -207,6 +216,7 @@ class DogAfternoonCard extends HTMLElement {
       this.pending = null;
     }
     if (this.confirmation) this.confirmation.hidden = true;
+    this.sendAvailability();
   }
   async submitMeal(request) {
     if (request !== this.pending || request.submitted) return;

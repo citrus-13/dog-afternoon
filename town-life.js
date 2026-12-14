@@ -1,0 +1,145 @@
+// Only small, public appearance fields can travel with a guest. The full save,
+// birthday, food history, home device identifiers and photos never travel.
+export const breeds=['hana','puff','corgi','bear'];
+export const defaultDog={name:'哈娜',breed:'hana',colors:null,blaze:false};
+export const shells=['starfish','conch','pearl','bottle','crab','coral'];
+export const shellName=['海星','海螺','珍珠','漂流瓶','小螃蟹','红珊瑚'];
+export const seasons=['春','夏','秋','冬'];
+const climate=[['花雨','晴','小雨','花雨'],['晴','阵雨','晴','晴'],['落叶','晴','落叶','小雨'],['飘雪','晴','飘雪','飘雪']];
+export function forecast(date,preview=-1){
+  const month=date.getMonth();
+  const season=preview<0?Math.floor(((month+10)%12)/3):preview;
+  const slot=Math.floor(date.getHours()/3);
+  const weather=climate[season][preview<0?(date.getDate()*3+month+slot)%4:0];
+  return {season,weather,rain:weather.includes('雨')&&weather!=='花雨'};
+}
+export function petName(name){
+  return typeof name==='string'?[...name.replace(/[^\p{L}\p{M}\p{N} ·_-]/gu,'').trim()].slice(0,10).join(''):'';
+}
+export function pet(raw){
+  const colors=Array.isArray(raw?.colors)&&raw.colors.length===3&&
+    raw.colors.every(c=>typeof c==='string'&&/^#[a-fA-F0-9]{6}$/.test(c))?raw.colors.slice():null;
+  return {name:petName(raw?.name)||'哈娜',breed:breeds.includes(raw?.breed)?raw.breed:'hana',
+    colors,blaze:!!raw?.blaze,scarf:breeds.includes(raw?.scarf)?raw.scarf:'hana'};
+}
+export function birthday(value){
+  if(typeof value!=='string'||!/^\d\d-\d\d$/.test(value))return '';
+  const d=new Date('2000-'+value+'T12:00Z');
+  return Number.isFinite(+d)&&d.toISOString().slice(5,10)===value?value:'';
+}
+export function birthdayToday(s,date){
+  const day=[date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+  return s.life.birthday===day;
+}
+const safe=v=>Number.isSafeInteger(v)&&v>0?Math.min(v,9999999):0;
+export const stamps={room:['第一次陪伴','room','回家摸摸我'],shore:['海边的小脚印','coast','去沙滩挖宝'],celebrate:['烛光下的愿望','birthday','和我吹蜡烛'],
+  host:['客人来啦','callGuest','请朋友到家里'],race:['第一次完赛','park','陪我跑完跨栏'],gift:['送给好朋友','friends','送邻居一份礼物']};
+export const dailyWish=s=>Object.keys(stamps)[s.day%Object.keys(stamps).length];
+export function remember(s,type,params){
+  if(!Object.hasOwn(stamps,type))return;
+  const l=s.life;
+  if(!l.cards[type])l.cards[type]={pet:pet({...l.pet,scarf:s.scarf}),day:s.day,
+    pal:params.pal?pet(params.pal):null};
+  if(dailyWish(s)===type&&l.wishDay!==s.day){
+    l.wishDay=s.day;l.wishes++;s.bones+=3;
+  }
+}
+export function restoreLife(raw){
+  const cards={};
+  for(const k of Object.keys(stamps)){
+    const item=raw?.cards?.[k];
+    if(item&&safe(item.day))cards[k]={day:safe(item.day),pet:pet(item.pet),pal:item.pal?pet(item.pal):null};
+  }
+  return {pet:pet(raw?.pet),cards,wishes:safe(raw?.wishes),wishDay:safe(raw?.wishDay),
+    crown:raw?.crown===true&&Object.keys(cards).length>=3,birthday:birthday(raw?.birthday),guest:raw?.guest?.name?pet(raw.guest):null,
+    shells:shells.filter(id=>raw?.shells?.includes?.(id)),excavated:safe(raw?.excavated),
+    best:Math.min(6,safe(raw?.best)),ribbons:safe(raw?.ribbons),parties:safe(raw?.parties),
+    partyDay:safe(raw?.partyDay),raceDay:safe(raw?.raceDay),visitDay:safe(raw?.visitDay)};
+}
+export function livingAction(s,a,date){
+  const l=s.life;
+  switch(a.type){
+    case 'crown':
+      if(Object.keys(l.cards).length<3)return;
+      l.crown=!l.crown;return true;
+    case 'avatar':
+      l.pet=pet(a.pet);l.birthday=birthday(a.birthday);return true;
+    case 'visitor':
+      l.guest=a.pet?pet(a.pet):null;return true;
+    case 'celebrate':{
+      if(l.partyDay===s.day)return;
+      l.partyDay=s.day;l.parties++;
+      const amount=birthdayToday(s,date)?20:5;
+      s.bones+=amount;return amount;
+    }
+    case 'host':
+      if(l.visitDay===s.day)return;
+      l.visitDay=s.day;s.bones+=2;return 2;
+    case 'shore':{
+      if(l.excavated!==a.turn||!Number.isInteger(a.i)||a.i<0||a.i>4)return;
+      // Complete a set in at most six successful digs, even for one-tap play.
+      const missing=shells.filter(id=>!l.shells.includes(id));
+      const pool=missing.length?missing:shells;
+      const id=pool[(s.day+l.excavated+a.i*2)%pool.length];
+      l.excavated++;
+      if(!l.shells.includes(id)){
+        l.shells.push(id);if(l.shells.length===6)s.bones+=15;
+      }
+      s.bones+=2;return id;
+    }
+    case 'race':{
+      if(!Number.isInteger(a.hits)||a.hits<0||a.hits>6)return;
+      l.best=Math.max(l.best,a.hits);
+      if(a.hits>=4&&l.raceDay!==s.day){
+        l.raceDay=s.day;l.ribbons++;s.bones+=8;return 8;
+      }
+      return true;
+    }
+  }
+}
+export function invitation(s,reply=false){
+  const dog=pet({...s.life.pet,scarf:s.scarf});
+  const data=reply?{dog}:{dog,yard:s.yard};
+  const utf=new TextEncoder().encode(JSON.stringify(data));
+  return '#'+(reply?'guest':'visit')+'='+btoa(String.fromCharCode(...utf)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+}
+export function parseInvitation(hash,decor){
+  const match=typeof hash==='string'&&hash.match(/^#(visit|guest)=([A-Za-z0-9_-]{1,1200})$/);
+  if(!match)return null;
+  try{
+    const raw=atob(match[2].replaceAll('-','+').replaceAll('_','/'));
+    const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+    if(!petName(o?.dog?.name)||!breeds.includes(o.dog.breed))return null;
+    const yard=Array.from({length:6},(_,i)=>{
+      const v=o.yard?.[i];return typeof v==='string'&&Object.hasOwn(decor,v)?v:null;
+    });
+    return {type:match[1],dog:pet(o.dog),yard};
+  }catch{return null;}
+}
+
+// The hue comes from the actual coat, not an average of the entire photo.
+// A median over several small patches makes single eyes and highlights less dominant.
+export function sampleCoat(data,size=144){
+  function area(cx,cy,rad=.075){
+    const rgb=[[],[],[]];
+    for(let y=Math.floor((cy-rad)*size);y<(cy+rad)*size;y++)
+      for(let x=Math.floor((cx-rad)*size);x<(cx+rad)*size;x++){
+        const i=(y*size+x)*4;
+        if(data[i+3]<120)continue;
+        for(let c=0;c<3;c++)rgb[c].push(data[i+c]);
+      }
+    return rgb.map(ns=>ns.sort((a,b)=>a-b)[Math.floor(ns.length*.5)]??210);
+  }
+  const combine=(a,b)=>a.map((v,i)=>Math.round((v+b[i])/2));
+  const dist=(a,b)=>a.reduce((sum,n,i)=>sum+Math.abs(n-b[i]),0)/3;
+  const light=c=>c[0]*.3+c[1]*.6+c[2]*.1;
+  const hex=c=>'#'+c.map(n=>Math.max(28,Math.min(247,n)).toString(16).padStart(2,'0')).join('');
+  const head=combine(area(.35,.34),area(.65,.34)),ear=combine(area(.19,.46),area(.81,.46));
+  const center=area(.5,.32,.052),chest=area(.5,.86),muzzle=combine(area(.395,.66,.055),area(.605,.66,.055));
+  const tip=combine(area(.24,.18,.052),area(.76,.18,.052)),corner=combine(area(.075,.085,.05),area(.925,.085,.05));
+  const pointed=dist(tip,corner)>29&&dist(tip,ear)<dist(tip,corner);
+  const breed=pointed?'corgi':light(ear)<72&&light(head)<112&&light(muzzle)>122?'bear':
+    light(head)>155&&dist(head,ear)>40?'hana':'puff';
+  const blaze=light(center)>light(head)+19||light(muzzle)>light(head)+50;
+  return {breed,blaze,colors:[hex(head),hex(ear),hex(light(muzzle)>light(chest)-25?muzzle:chest)]};
+}

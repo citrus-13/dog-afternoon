@@ -20,12 +20,12 @@ function newRequestId() {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export function bindHouseholdMeals({panel, button, status, onBowl}) {
+export function bindHouseholdMeals({panel, button, status, onBowl, onLink, requireReady=false}) {
   const embedded = window.parent !== window && new URLSearchParams(location.search).get('home') === 'feeder';
   if (!embedded || !document.referrer) return { selectDog() {}, request() {} };
   const origin = new URL(document.referrer).origin;
   if (origin === 'null') return { selectDog() {}, request() {} };
-  let selected = null, connectedDog = null, pending = null, timer;
+  let selected = null, connectedDog = null, pending = null, timer,available=false;
   let message = pairedHint;
 
   function send(type, data = {}) {
@@ -33,7 +33,8 @@ export function bindHouseholdMeals({panel, button, status, onBowl}) {
   }
   function render() {
     panel.hidden = !selected || selected !== connectedDog;
-    button.disabled = Boolean(pending);
+    button.disabled = Boolean(pending) || (requireReady && !available);
+    onLink?.(!panel.hidden,available);
     status.textContent = panel.hidden ? '' : message;
   }
   function endRequest(note) {
@@ -53,7 +54,7 @@ export function bindHouseholdMeals({panel, button, status, onBowl}) {
     endRequest(pairedHint);
   }
   function request(id) {
-    if (!id || id !== selected || id !== connectedDog || pending || document.hidden) return;
+    if (!id || id !== selected || id !== connectedDog || pending || document.hidden || (requireReady&&!available)) return;
     pending = {dogId: id, requestId: newRequestId()};
     message = '正在打开家庭面板确认…';
     render();
@@ -63,6 +64,9 @@ export function bindHouseholdMeals({panel, button, status, onBowl}) {
   window.addEventListener('message', event => {
     if (event.source !== window.parent || event.origin !== origin) return;
     const data = event.data;
+    if (data?.type===topic+'availability' && connectedDog && connectedDog===data.dogId) {
+      available=data.available===true;render();return;
+    }
     if (data?.type === topic + 'bowl-sound') {
       if (!connectedDog || connectedDog === selected) onBowl();
       return;
@@ -71,6 +75,7 @@ export function bindHouseholdMeals({panel, button, status, onBowl}) {
       const id = typeof data.dogId === 'string' && /^[a-z0-9][a-z0-9_-]{0,47}$/i.test(data.dogId) ? data.dogId : null;
       if (id !== connectedDog) {
         connectedDog = id;
+        available = false;
         endRequest(pairedHint);
       }
       return;

@@ -1,0 +1,335 @@
+import {drawDen} from './town-den.js?v=world2';
+import {drawPark,drawObstacle} from './town-park.js?v=world2';
+import {drawCoast,drawBeachItem} from './town-coast.js?v=world2';
+import {drawDog} from './town-dogs.js?v=world2';
+import {drawItem} from './town-items.js?v=world2';
+import {heart} from './town-art.js?v=world2';
+import {precipitation} from './town-weather.js?v=world2';
+import {birthdayToday,shellName,shells} from './town-life.js?v=world2';
+import {friends} from './town-world.js?v=world2';
+import {YardMeals} from './yard-meal.js?v=world2';
+import {DogCare} from './care.js?v=match-1';
+import {icons,icon} from './town-ui.js?v=world2';
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mounds=[[163,267],[238,251],[312,279],[191,338],[287,347]].map(([x,y])=>({x,y}));
+const lanes=[273,336],startX=177;
+export const hurdleTimes=[2.6,4.35,6.1,7.6,9.1,10.55];
+export function jumpHeight(age){return age>=0&&age<.86?47*Math.sin(Math.PI*age/.86):0;}
+export function raceMark(when,jump){return jumpHeight(when-jump)>=24;}
+function move(d,p,dt,speed=114){
+  const n=dist(d,p),dx=p.x-d.x,dy=p.y-d.y;
+  if(n<=speed*dt){d.x=p.x;d.y=p.y;d.pose='idle';return true;}
+  d.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+  d.x+=dx*dt*speed/n;d.y+=dy*dt*speed/n;d.pose='walk';return false;
+}
+function pup(g,d,t,z=0,large=1){
+  g.save();g.translate(Math.round(d.x),Math.round(d.y));g.scale(large,large);
+  g.fillStyle='#452c3040';g.fillRect(-12,-2,25,4);g.fillRect(-9,2,18,1);
+  drawDog(g,d.id||d.pet?.breed,0,-Math.round(z),{time:t,pose:d.pose,dir:d.dir,pet:d.pet,scarf:d.scarf||d.pet?.scarf||d.id});
+  g.restore();
+}
+export function places({get,change,toast,popup,homeGift,close,visiting}){
+  const $=sel=>document.querySelector(sel);
+  const scene=$('#place'),g=scene.getContext('2d',{alpha:false}),tools=$('#inside'),bar=$('#placeNav');
+  const care=new DogCare(),bowls={sheepdog:new YardMeals(),town_pet:new YardMeals({customPet:true})};
+  let meals=bowls.sheepdog;
+  const dogId=()=>get().life.pet.colors?'town_pet':'sheepdog';
+  const player=()=>care.companion(dogId());
+  const dressed=()=>({...get().life.pet,crown:get().life.crown});
+  const c=document.createElement('canvas');c.width=480;c.height=520;
+  const p=c.getContext('2d',{alpha:false});p.imageSmoothingEnabled=false;
+  let zone='',d,guest,party,blown,food=0,aim=false,target=null,toy=null,motion=null,fx=[],t=0,round=null,pressed=null;
+  let w=0,h=0,loading=false,token=0,digId=-1;
+  const live=()=>!!zone;
+  function size(){
+    const a=innerWidth/innerHeight;
+    const k=Math.min(innerWidth/250,innerHeight/356);
+    w=scene.width=Math.round(innerWidth/k);h=scene.height=Math.round(innerHeight/k);
+    scene.dataset.wide=a>1.5?'yes':'no';g.imageSmoothingEnabled=false;
+  }
+  function record(kind,details={}){
+    if(visiting())return;
+    if(care.interact(dogId(),kind,details))homeGift();
+  }
+  function hearts(a=d,id='heart'){
+    for(let i=0;i<3;i++)fx.push({id,start:t+i*.13,x:a.x-10+i*10,y:a.y-39});
+  }
+  function toolsFor(){
+    const items=zone==='home'?
+      [['stroke','paw','摸摸'],['meal','biscuit','饭碗'],['toy','ball',aim?'落点':'玩球'],['nap','mat','小睡'],['party','bow','生日会']]:
+      zone==='coast'?[['seek','shovel','挖沙'],['shells','shell','海岸图鉴']]:
+      [['race','ball',round?.run?'跳跃':round?'再赛一次':'开始比赛'],['records','bell','奖牌']];
+    bar.innerHTML=items.map(([a,id,name])=>'<button data-action="'+a+'">'+icon(id)+name+'</button>').join('');
+    icons(bar);
+  }
+  function enter(name,visitor){
+    close();token++;loading=false;zone=name;guest=visitor;
+    target=motion=toy=round=pressed=null;fx=[];party=false;blown=false;aim=false;digId=-1;
+    d={x:240,y:294,pose:'idle',dir:'down'};
+    scene.hidden=tools.hidden=!name;
+    document.body.classList.toggle('inside',!!name);
+    if(!name)return;
+    size();meals=bowls[dogId()];food=meals.state().inBowl;
+    toolsFor();
+    if(zone==='home'){
+      d.y=288;label();
+      if(visitor){change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visitor.name+'来串门啦');}
+      else if(birthdayToday(get(),new Date()))toast('今天是'+get().life.pet.name+'的生日！');
+    }else if(zone==='coast'){
+      $('#placeLabel').textContent='贝壳湾';toast('点闪光的沙堆，和狗狗一起寻宝');
+    }else{$('#placeLabel').textContent='爪爪运动会';toast('栏杆接近时点屏幕跳跃');}
+  }
+  function label(){
+    $('#placeLabel').textContent=party?(get().life.pet.name+'的生日会'):visiting()?'来做客啦':get().life.pet.name+'的家';
+  }
+  function go(p,done){
+    target={x:p.x,y:p.y,done};motion=null;pressed=null;
+  }
+  function play(pose,length,done){
+    d.pose=pose;motion={until:t+length,done};target=null;
+  }
+  function stroke(zone='pet'){
+    if(loading)return;
+    d.dir='down';play(zone==='back'?'sniff':'happy',1.2);
+    hearts();record('stroke',{zone});
+  }
+  function nap(){
+    go({x:305,y:226},()=>{
+      d.dir='right';play('sleep',3,()=>{record('nap');hearts();});
+    });
+  }
+  function celebrate(){
+    if(!party||blown)return;
+    blown=true;const gain=change('celebrate');
+    d.x=240;d.y=291;d.dir='down';play('happy',2.4);hearts();
+    for(let i=0;i<26;i++)fx.push({id:'confetti',start:t+i*.04,x:139+(i*53)%202,y:162});
+    toast('生日快乐，'+get().life.pet.name+'！'+(gain?'  饼干 +'+gain:''));
+  }
+  function host(a){
+    if(a==='party'){
+      party=true;blown=false;d.dir='down';d.x=240;d.y=291;target=motion=null;d.pose='idle';label();toast('点蛋糕，一起吹蜡烛');
+    }else if(a==='blow')celebrate();
+  }
+  function playBall(pt){
+    aim=false;toolsFor();
+    const end={x:clamp(pt.x,144,335),y:clamp(pt.y,253,358)};
+    toy={start:t,end};
+    go(end,()=>{
+      record('roll',{rally:1});toy=null;hearts(d,'ball');
+      go({x:240,y:288},()=>{d.dir='down';play('happy',1);});
+    });
+  }
+  function meal(){
+    const info=meals.state(),q=player();
+    popup('饭碗','<div class="detail">游戏内 · 饱腹 '+q.fullness+'%　今天吃下 '+info.eaten+' g</div>'+
+      (info.inBowl?'<button class="row primary" data-action="portion:0">吃碗里的 '+info.inBowl+' g</button>':
+        '<div class="grid">'+[10,20,30].map(v=>'<button class="tile" data-action="portion:'+v+'">'+icon('biscuit')+'虚拟 '+v+' g</button>').join('')+'</div>')+
+      '<button class="row" data-action="device">'+icon('home')+'家里的喂食器</button>');
+  }
+  async function portion(grams){
+    if(loading||visiting()||zone!=='home')return;
+    close();loading=true;
+    const order=token,bowl=meals;
+    try{
+      const data=grams?await bowl.serveExclusive(grams):bowl.state();
+      if(order!==token)return;
+      if(!data.servingId){loading=false;return;}
+      food=data.inBowl;
+      go({x:193,y:323},()=>{
+        d.dir='left';play('sniff',1.5,async()=>{
+          if(token!==order)return;
+          try{
+            const after=await bowl.eatExclusive(data.servingId);
+            if(order!==token)return;
+            food=after.inBowl;
+            const last=bowl.lastMeal();
+            if(last&&bowl.dogId===dogId())record('meal',last);
+            if(order===token){hearts();toast('游戏内吃下 '+data.inBowl+' g');d.dir='down';play('happy',1);}
+          }catch{if(order===token)toast('饭碗已变化，请再看一眼');}
+          finally{if(order===token)loading=false;}
+        });
+      });
+    }catch{if(order===token){loading=false;toast('碗里还有粮，先吃完吧');}}
+  }
+  function dig(i){
+    const point=mounds[i],turn=get().life.excavated;
+    go({x:point.x-13,y:point.y+2},()=>{
+      d.dir='right';digId=i;play('dig',.8,()=>{
+        digId=-1;
+        const id=change('shore',{i,turn});
+        if(!id)return;
+        const l=get().life;
+        fx.push({id,x:point.x,y:point.y-13,start:t});
+        toast(shellName[shells.indexOf(id)]+'  ·  海岸图鉴 '+l.shells.length+'/6');
+        d.dir='down';play('happy',1);
+      });
+    });
+  }
+  function shellBook(){
+    const l=get().life;
+    popup('贝壳湾  '+l.shells.length+' / 6','<div class="grid">'+shells.map((id,i)=>
+      '<div class="tile">'+(l.shells.includes(id)?'<canvas width="24" height="24" data-shell="'+id+'"></canvas>'+shellName[i]:'？')+'</div>').join('')+
+      '</div><p class="detail">挖沙 '+l.excavated+' 次 · 集齐奖励 15 块饼干</p>');
+    for(const node of document.querySelectorAll('[data-shell]'))drawBeachItem(node.getContext('2d'),node.dataset.shell,12,12);
+  }
+  function jump(){
+    if(!round?.run){
+      round={run:true,start:t,jump:-5,hits:0,judged:0};toolsFor();
+      toast('靠近跨栏时点一下跳跃',1500);
+    }else if(t-round.start-round.jump>.82)round.jump=t-round.start;
+  }
+  function perform(a,id){
+    if(!live())return false;
+    if(a==='exit'){if(!loading)enter('');else toast('等狗狗吃完这一口');return true;}
+    if(loading)return true;
+    if(a!=='toy'&&aim){aim=false;toolsFor();}
+    switch(a){
+      case 'stroke':stroke();break;
+      case 'nap':nap();break;
+      case 'party':case 'blow':host(a);break;
+      case 'meal':if(visiting())toast('做客时不能操作主人的饭碗');else meal();break;
+      case 'portion':portion(Number(id));break;
+      case 'toy':aim=!aim;toolsFor();if(aim)toast('点地毯，选一个落点');break;
+      case 'seek':dig(get().life.excavated%5);break;
+      case 'shells':shellBook();break;
+      case 'race':jump();break;
+      case 'records':popup('运动会手册','<div class="face">'+icon('bell')+'奖牌 × '+get().life.ribbons+'　最佳 '+get().life.best+' / 6</div><p class="detail">每天首次跨过 4 栏，得奖牌和 8 块饼干</p>');break;
+      case 'stats':{
+        if(zone==='coast'){shellBook();break;}
+        if(zone==='park'){perform('records');break;}
+        if(party&&!blown){celebrate();break;}
+        const dog=player();
+        popup(get().life.pet.name,'<div class="detail">好感 '+dog.affection+'　饱腹 '+dog.fullness+'%　精力 '+dog.energy+'%</div>'+
+          '<button class="row" data-action="callGuest">'+icon('puff')+'请邻居来家里</button>');break;
+      }
+      default:return false;
+    }
+    return true;
+  }
+  function pos(e){return {x:240+(e.clientX/innerWidth-.5)*w,y:260+(e.clientY/innerHeight-.5)*h};}
+  scene.onpointerdown=e=>{
+    if(loading||e.button!==0)return;
+    const pt=pos(e);
+    if(zone==='park'){jump();return;}
+    if(zone==='coast'){
+      const i=mounds.findIndex(m=>dist(m,pt)<23);
+      if(i>=0)dig(i);else go({x:clamp(pt.x,143,336),y:clamp(pt.y,244,369)});
+      return;
+    }
+    if(aim){playBall(pt);return;}
+    if(party&&dist(pt,{x:240,y:212})<27){celebrate();return;}
+    if(dist(pt,{x:d.x,y:d.y-17})<23){
+      scene.setPointerCapture(e.pointerId);
+      stroke(pt.y<d.y-22?'pet':pt.x<d.x-8?'ear':'back');pressed={id:e.pointerId,x:pt.x,y:pt.y,at:t};return;
+    }
+    if(dist(pt,{x:174,y:321})<20){perform('meal');return;}
+    if(dist(pt,{x:307,y:322})<20){perform('toy');return;}
+    if(dist(pt,{x:305,y:222})<23){nap();return;}
+    go({x:clamp(pt.x,144,336),y:clamp(pt.y,251,362)});
+  };
+  scene.onpointermove=e=>{
+    if(!pressed||e.pointerId!==pressed.id)return;
+    const pt=pos(e);
+    if(dist(pt,pressed)>5&&dist(pt,{x:d.x,y:d.y-14})<36&&t-pressed.at>.24){
+      d.dir=pt.x<d.x-6?'left':pt.x>d.x+6?'right':'down';play('happy',1);
+      fx.push({id:'heart',...pt,start:t});Object.assign(pressed,pt,{at:t});
+    }
+  };
+  scene.onpointerup=scene.onpointercancel=()=>{pressed=null;};
+  function track(){
+    const age=round?t-round.start:0,run=round?.run;
+    const opponent=guest||friends[0];
+    const px=run?startX:round?260:startX;
+    let rivalX=run?startX+15:round?220:startX;
+    if(run){
+      for(const [i,when] of hurdleTimes.entries()){
+        const x=startX+(when-age)*111;
+        if(x>0&&x<480)for(const y of lanes)drawObstacle(p,'hurdle',x,y,t);
+        if(when<=age&&round.judged===i){
+          round.judged++;
+          if(raceMark(when,round.jump)){
+            round.hits++;fx.push({id:'heart',start:t,x:px,y:273-45});
+          }else round.miss=t+.36;
+        }
+      }
+      rivalX=startX+7*(round.judged*.72-round.hits);
+      $('#placeLabel').textContent='跨栏  '+round.hits+' / 6';
+      if(age>11.32){
+        round.run=false;const earned=change('race',{hits:round.hits});
+        toolsFor();toast(round.hits+' / 6'+(earned===8?'　奖牌 +1 · 饼干 +8':'　再来一场？'),3200);
+      }
+    }else{
+      drawObstacle(p,'flag',317,273,t);drawObstacle(p,'flag',317,336,t);
+      if(!round)for(const y of lanes)drawObstacle(p,'hurdle',263,y,t);
+      if(round?.hits>=4)drawObstacle(p,'trophy',260,230,t);
+    }
+    pup(p,{x:px,y:273,dir:run?'right':'down',pose:run?round.miss>t?'sniff':'walk':round?'happy':'idle',pet:dressed(),scarf:get().scarf},t,run?jumpHeight(age-round.jump):0);
+    const rivalJump=hurdleTimes.reduce((z,n,i)=>Math.max(z,jumpHeight(age-n+(i===2||i===4?.77:.43))),0);
+    pup(p,{id:opponent.id,pet:opponent.breed?opponent:null,x:rivalX,y:336,dir:run?'right':'down',pose:run?'walk':'idle'},t,run?rivalJump:0);
+  }
+  function frame(dt,night,climate,paused){
+    if(!zone)return;
+    if(!paused)t+=dt;else dt=0;
+    const opts={night,time:t,food,party,blown};
+    if(zone==='park'){drawPark(p,opts);track();}
+    else{
+      if(zone==='home'){
+        drawDen(p,opts);
+        if(guest||party){
+          const attendees=party?(guest?[guest,...friends.filter(f=>f.id!==guest.id)].slice(0,3):friends):[guest];
+          attendees.forEach((f,i)=>{
+            const x=[180,295,240][i],y=[280,281,352][i];
+            pup(p,{id:f.id,pet:f.breed?f:null,x,y,dir:i===2?'up':x<240?'right':'left',pose:blown?'happy':Math.sin(t+i)>.75?'sniff':'idle'},t);
+          });
+        }
+        if(toy){
+          const a=Math.min(1,(t-toy.start)/.41);
+          drawItem(p,'ball',307+(toy.end.x-307)*a,320+(toy.end.y-320)*a-Math.sin(a*Math.PI)*29);
+        }
+      }else{
+        drawCoast(p,opts);
+        mounds.forEach((m,i)=>drawBeachItem(p,'glint',m.x,m.y,t+i));
+        if(guest)pup(p,{id:guest.id,pet:guest.breed?guest:null,x:clamp(d.x-40,140,317),y:d.y+12,dir:d.dir,pose:d.pose},t);
+        if(digId>=0&&motion)for(let i=0;i<5;i++){
+          const a=(t*3+i*.2)%1;p.fillStyle='#be7d4a';p.fillRect(Math.round(d.x-a*19),Math.round(d.y-16*Math.sin(a*Math.PI)),3,2);
+        }
+      }
+      if(target&&dt&&move(d,target,dt)){
+        const fn=target.done;target=null;fn?.();
+      }
+      if(motion&&t>motion.until){
+        const fn=motion.done;motion=null;d.pose='idle';d.dir='down';fn?.();
+      }
+      pup(p,{...d,pet:dressed(),scarf:get().scarf},t,0,zone==='home'?1.35:1);
+    }
+    if(zone!=='home')precipitation(p,480,520,t,climate.weather);
+    fx=fx.filter(a=>t-a.start<1.8);
+    for(const a of fx){
+      const f=t-a.start;
+      if(f<0)continue;
+      if(a.id==='confetti'){
+        p.fillStyle=['#ffe08a','#fa7460','#86bfd1'][Math.round(a.x)%3];
+        p.fillRect(Math.round(a.x+Math.sin(f*9)*5),Math.round(a.y+f*113),3,3);
+      }else if(f<1.3){
+        const y=Math.round(a.y-25*f),x=Math.round(a.x);
+        if(a.id==='heart')heart(p,x,y);
+        else if(shells.includes(a.id))drawBeachItem(p,a.id,x,y,t);
+        else drawItem(p,a.id,x,y);
+      }
+    }
+    const left=Math.round(w/2-240),top=Math.round(h/2-260);
+    g.drawImage(c,left,top);
+    // Extend the distant scenery in landscape and tall portrait windows.
+    if(top>0){
+      g.drawImage(c,0,0,480,32,left,0,480,top);
+      g.drawImage(c,0,488,480,32,left,top+520,480,top+1);
+    }
+    if(left>0){
+      g.drawImage(c,0,0,32,520,0,top,left,520);
+      g.drawImage(c,448,0,32,520,left+480,top,left+1,520);
+    }
+  }
+  return {enter,frame,perform,live,size,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;}};
+}

@@ -108,6 +108,7 @@ const SIDE_HEAD = [
 
 function painter(ctx, x, y, palette, flip = false) {
   return {
+    colors:palette,
     rect(px,py,w,h,color) {
       ctx.fillStyle=palette[color] || color;
       ctx.fillRect(x+(flip?-px-w:px),y+py,w,h);
@@ -164,12 +165,12 @@ function scarf(p,x,y,breed,side=false) {
 }
 function ear(p,breed,x,y,right=false,flop=0) {
   if(breed==='corgi') {
-    p.stamp(['..o....','.omo...','.omhmo.','omhhmmo','omhssmo','ommsmmo','.ommmo.','..ooo..'],x,y);
+    p.stamp(['..o....','.omo...','.omhmo.','omhhmmo','omhssmo','ommsmmo','.ommmo.','..ooo..'],x,y,p.colors.ears);
     p.rect(x+2,y+3,1,2,'#d19a7b');
   } else {
-    const palette=breed==='hana'?{h:COATS.hana.m,l:COATS.hana.s,w:COATS.hana.d}:
+    const palette=p.colors.ears|| (breed==='hana'?{h:COATS.hana.m,l:COATS.hana.s,w:COATS.hana.d}:
       breed==='bear'?{h:COATS.bear.s,l:COATS.bear.d,w:COATS.bear.o}:
-      {h:COATS.puff.m,l:COATS.puff.s,w:COATS.puff.d};
+      {h:COATS.puff.m,l:COATS.puff.s,w:COATS.puff.d});
     p.stamp(['..ooo..','.ohhlo.','ohhlllo','olllllo','ollllwo','ollllwo','olhlwwo','.olwwo.','..ooo..'],x,y+flop,palette);
     if(breed==='puff') { p.rect(x+1,y+2+flop,1,1,'m');p.rect(x+3,y+5+flop,1,1,'m'); }
   }
@@ -192,7 +193,7 @@ function front(p,breed,dir,pose,time,phase) {
   const dip=pose==='sniff'?3+(Math.floor(time*5)%2):pose==='dig'?2+(Math.floor(time*12)%2):0;
   tail(p,breed,false,Math.floor(time*(happy?15:6))%3);
   paw(p,-9,-5+stride,true); paw(p,4,-5-stride,true);
-  const coat=COATS[breed];
+  const coat=p.colors;
   const saddle=breed==='hana'?{m:coat.s,h:coat.m,s:coat.d}:breed==='bear'?{m:coat.d,h:coat.s,s:coat.o}:undefined;
   p.stamp(FRONT_BODY,-8,-16+bob,saddle);
   if(breed==='bear') {p.rect(-3,-16,6,9,'l');p.rect(-2,-17,4,8,'h');}
@@ -205,7 +206,7 @@ function front(p,breed,dir,pose,time,phase) {
   if(back) {
     // The white nape and saddle remain recognisable from behind.
     const rows=breed==='hana'?FLUFF_HEAD:breed==='corgi'?CORGI_HEAD:ROUND_HEAD;
-    p.stamp(rows,breed==='hana'?-11:-9,hy+(breed==='corgi'?5:0),breed==='hana'?undefined:{l:COATS[breed].m,h:COATS[breed].m,w:COATS[breed].s});
+    p.stamp(rows,breed==='hana'?-11:-9,hy+(breed==='corgi'?5:0),breed==='hana'?undefined:{l:coat.m,h:coat.m,w:coat.s});
     if(breed!=='corgi') {ear(p,breed,-13,hy+5,false,flop);ear(p,breed,7,hy+5,true,-flop);}
     scarf(p,-7,hy+15,breed);
     p.rect(-4,hy+8,2,1,breed==='hana'?'h':'m');
@@ -221,11 +222,17 @@ function front(p,breed,dir,pose,time,phase) {
     p.rect(-6,hy+6,3,2,'a');p.rect(4,hy+6,3,2,'a');
   }
   const ey=hy+(breed==='corgi'?10:8);
+  if(coat.ears){
+    if(coat.blaze){
+      p.rect(-1,headY+1,3,ey-headY+2,coat.chest);p.rect(-2,ey-2,5,4,coat.chest);
+    }
+    p.rect(-5,ey+2,11,4,coat.chest);
+  }
   const blink=(time+(breed==='puff'?1.7:breed==='bear'?2.8:.3))%5.3>5.12;
   eye(p,-5,ey,blink,happy); eye(p,3,ey,blink,happy);
   p.rect(-7,ey+3,2,1,'#eaa18b');p.rect(5,ey+3,2,1,'#eaa18b');
   // Two cream cheek pillows sit below the eyes, with a triangular warm nose.
-  p.rect(-5,ey+4,10,3,'h');p.rect(-3,ey+3,6,3,'h');
+  p.rect(-5,ey+4,10,3,coat.chest||'h');p.rect(-3,ey+3,6,3,coat.chest||'h');
   p.rect(-2,ey+3,4,2,'n');p.rect(-1,ey+5,2,1,'n');
   p.rect(-1,ey+3,1,1,'s');
   p.rect(0,ey+6,1,1,'o');
@@ -243,7 +250,7 @@ function side(p,breed,pose,time,phase) {
   const dip=pose==='sniff'?5+(Math.floor(time*5)%2):pose==='dig'?4+(Math.floor(time*12)%2):0;
   tail(p,breed,true,Math.floor(time*(happy?16:6))%3);
   paw(p,-10+stride,-5,true);paw(p,4-stride,-5,true);
-  const coat=COATS[breed];
+  const coat=p.colors;
   const saddle=breed==='hana'?{m:coat.s,h:coat.m,s:coat.d}:breed==='bear'?{m:coat.d,h:coat.s,s:coat.o}:undefined;
   p.stamp(SIDE_BODY,-13,-19+bob,saddle);
   // Three directional tufts break the saddle into soft clumps of fur.
@@ -256,13 +263,13 @@ function side(p,breed,pose,time,phase) {
   const hy=-31+bob+dip+(breed==='corgi'?1:0);
   scarf(p,2,hy+17,breed,true);
   const colors=breed==='hana'?undefined:breed==='bear'?{h:COATS.bear.s,l:COATS.bear.d,w:COATS.bear.s}:
-    {h:COATS[breed].m,l:COATS[breed].m,w:COATS[breed].s};
+    {h:coat.m,l:coat.m,w:coat.s};
   if(breed==='corgi') ear(p,breed,0,hy-1);
   p.stamp(SIDE_HEAD,-3,hy,colors);
   if(breed==='corgi') ear(p,breed,0,hy-1);
   else ear(p,breed,-3,hy+5,false,moving?stride/2:0);
   if(breed==='bear') {p.rect(9,hy+5,3,3,'a');p.rect(13,hy+6,2,4,'l');}
-  p.stamp(['.hhhhhh.','hhhhhllo','hhlllllo','.lllllo.','..www o.'].map(r=>r.replaceAll(' ','')),9,hy+9);
+  p.stamp(['.hhhhhh.','hhhhhllo','hhlllllo','.lllllo.','..wwwo.'],9,hy+9,coat.ears?{h:coat.chest,l:coat.chest}:undefined);
   const blink=(time+(breed==='puff'?1.7:.3))%5.3>5.12;
   eye(p,9,hy+7,blink,happy);
   p.rect(15,hy+9,3,2,'n');p.rect(16,hy+9,1,1,'s');
@@ -291,7 +298,14 @@ function asleep(p,breed,time) {
  * pose: idle | walk | dig | sniff | happy | sleep. `phase` is action progress.
  * The implementation changes only fillStyle and restores it before returning.
  */
-export function drawDog(ctx,breed,x,y,{dir='down',pose='idle',time=0,phase=0,scarf=breed}={}) {
+function shade(c,amount){
+  return '#'+[1,3,5].map(i=>{
+    const n=parseInt(c.slice(i,i+2),16);
+    return Math.round(n+(amount>0?255-n:n)*amount).toString(16).padStart(2,'0');
+  }).join('');
+}
+export function drawDog(ctx,breed,x,y,{dir='down',pose='idle',time=0,phase=0,scarf=breed,pet}={}) {
+  if(pet)breed=pet.breed;
   breed=Object.hasOwn(COATS,breed)?breed:'hana';
   time=Number.isFinite(time)?time:0;
   phase=Math.max(0,Math.min(1,Number.isFinite(phase)?phase:0));
@@ -301,13 +315,25 @@ export function drawDog(ctx,breed,x,y,{dir='down',pose='idle',time=0,phase=0,sca
   const previous=ctx.fillStyle;
   const jump=pose==='happy'?Math.round(Math.max(0,Math.sin(time*8))*2):0;
   let colors=COATS[breed];
-  if(breed==='hana'&&scarf!==breed&&Object.hasOwn(COATS,scarf)){
+  if((pet||breed==='hana')&&scarf!==breed&&Object.hasOwn(COATS,scarf)){
     const {a,b,c}=COATS[scarf];
     colors={...colors,a,b,c};
+  }
+  if(pet?.colors){
+    const [base,ear,chest]=pet.colors;
+    colors={...colors,m:base,l:shade(base,.1),h:shade(base,.22),s:shade(base,-.15),d:shade(base,-.3),
+      o:shade(ear,-.51),w:shade(chest,-.15),e:'#20181b',n:'#291b1c',ears:{l:ear,h:shade(ear,.2),w:shade(ear,-.23)},
+      chest,blaze:pet.blaze};
+    if(breed==='corgi')colors.ears.m=ear;
   }
   const p=painter(ctx,Math.round(x),Math.round(y)-jump,colors,dir==='left');
   if(pose==='sleep') asleep(p,breed,time);
   else if(dir==='left'||dir==='right') side(p,breed,pose,time,phase);
   else front(p,breed,dir,pose,time,phase);
+  if(pet?.crown&&pose!=='sleep'){
+    const y=pose==='sniff'||pose==='dig'?-29:-33;
+    p.stamp(['g...g...g','gg.ggg.gg','ggggggggg','oggrgrggo','ogggggggo','ooooooooo'],
+      dir==='left'||dir==='right'?2:-4,y,{g:'#ffca41',r:'#ed653e',o:'#82422e'});
+  }
   ctx.fillStyle=previous;
 }

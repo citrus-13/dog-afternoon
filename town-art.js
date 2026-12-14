@@ -1,8 +1,9 @@
-import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js';
-import {drawHouse} from './town-houses.js';
-import {drawItem,drawDecor,drawCrop} from './town-items.js';
-import {drawDog} from './town-dogs.js';
-import {stage,activeSpots,wish} from './town-state.js';
+import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=world2';
+import {drawHouse} from './town-houses.js?v=world2';
+import {drawItem,drawDecor,drawCrop} from './town-items.js?v=world2';
+import {drawDog} from './town-dogs.js?v=world2';
+import {stage,activeSpots,wish} from './town-state.js?v=world2';
+import {landscape,precipitation} from './town-weather.js?v=world2';
 
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){
@@ -205,7 +206,7 @@ export function darkness(date){
   return Math.min(1,Math.max(0,Math.abs(h-12.5)-5.8)/1.8);
 }
 export function painter(canvas){
-  const g=canvas.getContext('2d',{alpha:false}),ground=terrain(),grove=leaves.map((_,k)=>canopy(k));
+  const g=canvas.getContext('2d',{alpha:false}),view=landscape(terrain(),leaves.map((_,k)=>canopy(k)));
   const cottage=new Map();
   function house(h,t,night){
     const k=h.id+':'+round(night*6)+':'+(floor(t*2)%4);
@@ -223,7 +224,8 @@ export function painter(canvas){
       g.globalAlpha=1;
     }
   }
-  return ({cam,s,hero,npcs,t,now,night,path,fx,editing,target,ball})=>{
+  return ({cam,s,hero,npcs,t,now,night,path,fx,editing,target,ball,climate,company})=>{
+    const {ground,grove}=view(climate.season);
     const w=canvas.width,h=canvas.height,{x,y}=cam;
     const visible=(item,pad=85)=>item.x>x-pad&&item.x<x+w+pad&&item.y>y-pad&&item.y<y+h+pad;
     g.imageSmoothingEnabled=false;g.setTransform(1,0,0,1,-x,-y);
@@ -296,10 +298,16 @@ export function painter(canvas){
       const u=round(a.x),v=round(a.y);
       add(v,()=>{
         shadow(g,u+1,v,13,4);
-        drawDog(g,a.id,u,v,{time:t,dir:a.dir,pose:a.pose,phase:a.phase,scarf:a===hero?s.scarf:a.id});
+        drawDog(g,a.id,u,v,{time:t,dir:a.dir,pose:a.pose,phase:a.phase,scarf:a===hero?s.scarf:a.id,pet:a===hero?{...s.life.pet,crown:s.life.crown}:null});
       });
       if(a!==hero&&!s.given[a.id]&&s.buddy!==a.id&&!editing&&!ball&&Math.hypot(a.x-hero.x,a.y-hero.y)>34)
         front.push(()=>bubble(g,u,v-48,wish(s,a.friend),t));
+    }
+    if(company){
+      add(company.y,()=>{
+        shadow(g,company.x,company.y,13,4);
+        drawDog(g,company.pet.breed,company.x,company.y,{...company,time:t,scarf:company.pet.scarf});
+      });
     }
     actors.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());
     if(night>0){
@@ -320,11 +328,12 @@ export function painter(canvas){
       if(!visible({x:u,y:v},10))continue;
       const wave=sin(t*3+i);
       if(night>.4&&wave>-.15){glow(g,u,v,6,.4);rect(g,u,v,wave>.7?2:1,2,'#ffffa3');}
-      else if(night<=.4&&i%4===0){
+      else if(night<=.4&&climate.season!==3&&i%4===0){
         const a=wave>0?3:1;
         rect(g,u-a,v-1,a,3,'#ffec9d');rect(g,u+1,v-1,a,3,'#fff8cc');rect(g,u,v,1,2,'#7b583d');
       }
     }
+    g.save();g.translate(x,y);precipitation(g,w,h,t,climate.weather);g.restore();
     for(const a of fx){
       const f=(t-a.start)/a.life;
       if(f<0||f>1)continue;

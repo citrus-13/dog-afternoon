@@ -67,3 +67,47 @@ button:disabled,.muted{opacity:.55;cursor:default}
 button:not(:disabled):active,a:active{filter:brightness(.91)}
 @media(max-width:365px){#hud{gap:4px;left:7px;right:7px}.square{width:43px}#hud #wallet{padding-inline:6px}#clock{min-width:97px;padding-inline:5px}#sky canvas{width:27px;height:27px}}
 @media(max-height:540px){:root{--top:7px;--bottom:10px}nav{width:min(310px,80%);padding:3px 4px 5px}nav button{min-height:42px;font-size:11px}nav canvas{width:24px;height:24px}nav #sniff{height:54px;width:54px;font-size:12px;margin-top:-12px}#toast{bottom:76px}dialog.wood{max-height:96dvh}}
+#avatar,#visitBar{position:absolute;top:calc(var(--top) + 70px);left:max(13px,env(safe-area-inset-left));height:49px;min-width:50px}
+#avatar canvas{width:42px;height:42px;margin:auto}
+#avatar b{position:absolute;right:-5px;bottom:-6px;background:#ffb941;border:2px solid #562d20;border-radius:20px;line-height:16px;width:20px}
+#visitBar{left:auto;right:13px;font-size:13px;padding:0 12px}
+#hud[hidden]~:is(#avatar,#visitBar),.inside :is(#avatar,#hud,#targets,#world,#outdoor,#visitBar){display:none}
+#place{position:absolute;inset:0;width:100%;height:100%;touch-action:none;pointer-events:auto;cursor:pointer}
+#inside{position:absolute;inset:0;pointer-events:none}
+#inside>button{position:absolute;top:var(--top);min-height:44px;padding:0 13px;left:max(12px,env(safe-area-inset-left))}
+#inside #placeLabel{left:auto;right:max(12px,env(safe-area-inset-right));max-width:65%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#placeNav{pointer-events:auto;width:max-content;max-width:96vw}
+#placeNav button{width:clamp(54px,17vw,80px);min-width:0}
+#placeNav button:only-child,#placeNav button:nth-last-child(2):first-child,#placeNav button:first-child:nth-last-child(2)+button{width:120px}
+#toast{z-index:6}
+#machine{font-size:14px;padding:0 12px 12px;line-height:1.55;overflow:auto}
+#real{margin:8px 0;width:100%;background:#ffdf91}
+#feedInfo{margin:5px 0}
+#machine a{text-decoration:underline}
+#content:empty{display:none}
+input,textarea{font:inherit;font-size:16px;color:inherit;min-width:0}
+.pair,.fields,.swatches,.shapes,.crop{display:flex;align-items:center;justify-content:center;gap:8px}
+.pair>*{flex:1}
+.pair button{justify-content:center}
+.studio>*+*{margin-top:12px}
+.studio .detail{font-size:12px}
+.photo,.preview{display:grid;place-items:center;overflow:hidden;background:#fcf4d0;aspect-ratio:1;border:2px dashed #b77c40;border-radius:14px;cursor:pointer;text-align:center;position:relative}
+.preview{border-style:solid;background:linear-gradient(#fff5d8 77%,#d1e49b 77%);cursor:default}
+.photo canvas{width:100%;pointer-events:auto;touch-action:none;image-rendering:auto;cursor:grab}
+.photo input{position:absolute;width:1px;height:1px;opacity:0}
+.preview canvas{width:84%}
+.fields label{flex:1;min-width:0;font-size:13px}
+.fields input,textarea{display:block;width:100%;background:#fffcdf;border:2px solid #bc8447;border-radius:9px;padding:9px}
+.swatches label,.shapes button{display:flex;align-items:center;gap:4px;justify-content:center;min-height:40px;font-size:13px;flex:1;white-space:nowrap}
+.shapes button{background:#fffae5;border:2px solid #d59b5b;border-radius:10px}
+.shapes [aria-pressed=true]{background:#c9e78f;border-color:#5b8336}
+.swatches input{margin:0;width:24px;height:28px;padding:0 1px;border:0;background:transparent}
+.crop label{display:flex;align-items:center;gap:5px;font-size:13px}
+.crop input{width:114px}
+.crop button{min-height:40px}
+@media(max-width:365px){#hud #clock{min-width:90px;padding:5px}#hud #clock b{font-size:13px;letter-spacing:0}.swatches,.shapes{gap:4px}.tile{font-size:12px}.row{font-size:14px}.swatches label{font-size:12px}}
+@media(max-height:520px){#inside>button{font-size:13px;min-height:38px}#avatar{top:67px}#placeNav button{min-height:35px}}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.album button{font-size:13px;border:2px solid #ca9358;border-radius:9px;padding:6px 6px 8px;background:#fffae7;box-shadow:0 2px #e8bc83}
+.album canvas,.memory{width:100%;margin-bottom:5px;border-radius:5px}
+.album b{display:grid;place-items:center;aspect-ratio:224/144;margin-bottom:5px;background:#efdbb4;border-radius:6px;font-size:26px;color:#b78148}

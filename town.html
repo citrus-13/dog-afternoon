@@ -10,23 +10,31 @@
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/town-cover.jpg">
   <meta name="description" content="戴上小红领巾，和哈娜在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
   <link rel="icon" href="./assets/room/hana-icon.png">
-  <link rel="stylesheet" href="./town.css?v=1">
+  <link rel="stylesheet" href="./town.css?v=world2">
 </head>
 <body>
   <main>
-    <canvas id="world" aria-label="尾巴镇。点地面让哈娜走过去，点小狗、作物或闪光处互动。也可以用方向键移动，空格互动。"></canvas>
+    <canvas id="world" aria-label="尾巴镇。点地面走过去，点小狗、作物或闪光处互动。也可以用方向键移动，空格互动。"></canvas>
     <div id="targets" aria-label="附近"></div>
     <div id="hud">
-      <button id="clock" class="wood" data-action="today" aria-label="今天的小事">
+      <button id="clock" class="wood" data-action="weather" aria-label="四季天气">
         <span id="sky"></span><span><b>尾巴镇</b><time></time></span>
       </button>
       <button id="wallet" class="wood" data-action="market" aria-label="去饼干铺"><canvas data-icon="biscuit"></canvas><b></b></button>
       <button class="wood square" data-action="map" aria-label="小镇地图" title="小镇地图"><canvas data-icon="map"></canvas></button>
-      <a class="wood square" href="./room.html" aria-label="回家陪哈娜" title="回家陪哈娜"><canvas data-icon="home"></canvas></a>
+      <button class="wood square" data-action="room" aria-label="回家"><canvas data-icon="home"></canvas></button>
+    </div>
+    <button class="wood" id="avatar" data-action="editor" aria-label="用照片生成我的狗"><canvas></canvas><b>＋</b></button>
+    <button class="wood" id="visitBar" data-action="share" hidden></button>
+    <canvas id="place" hidden aria-label="狗狗活动场景"></canvas>
+    <div id="inside" hidden>
+      <button class="wood" data-action="exit">‹ 小镇</button>
+      <button class="wood" id="placeLabel" data-action="stats"></button>
+      <nav class="wood" id="placeNav" aria-label="场景互动"></nav>
     </div>
     <div id="toast" role="status"></div>
     <div id="pad" hidden><i></i></div>
-    <nav class="wood" aria-label="陪哈娜玩">
+    <nav class="wood" id="outdoor" aria-label="小镇活动">
       <button data-action="bag"><canvas data-icon="bag"></canvas>背包</button>
       <button data-action="yard"><canvas data-icon="planter"></canvas>布置</button>
       <button data-action="sniff" id="sniff"><canvas data-icon="paw"></canvas>闻闻</button>
@@ -37,8 +45,11 @@
     <dialog class="wood" aria-labelledby="heading">
       <header><h1 id="heading"></h1><button data-action="close" aria-label="关闭">×</button></header>
       <section id="content"></section>
+      <section id="machine" hidden><p id="feedInfo"></p>
+        <div id="paired" hidden><button class="row" id="real">申请实体出粮</button><p role="status" id="report"></p></div>
+      </section>
     </dialog>
   </main>
-  <script type="module" src="./town.js?v=1"></script>
+  <script type="module" src="./town.js?v=world2"></script>
 </body>
 </html>

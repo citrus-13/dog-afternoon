@@ -23,7 +23,9 @@ export async function withRoomLock(name, action, locks=defaultLocks()) {
 function id() { return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${++serial}-${Math.random().toString(36).slice(2)}`; }
 
 export class YardMeals {
-  constructor({ storage = defaultStorage(), clock = () => new Date(), locks = defaultLocks() } = {}) {
+  constructor({ storage = defaultStorage(), clock = () => new Date(), locks = defaultLocks(), customPet=false } = {}) {
+    this.prefix=customPet?'dog-afternoon.town.pet.bowl.v1.':YARD_STORAGE_PREFIX;
+    this.dogId=customPet?'town_pet':YARD_DOG_ID;
     this.storage = storage;
     this.clock = clock;
     this.locks = locks;
@@ -46,17 +48,17 @@ export class YardMeals {
       if (!this.storage) throw new Error('Storage unavailable');
       for (let i = 0; i < this.storage.length; i++) {
         const key = this.storage.key(i);
-        if (key?.startsWith(YARD_STORAGE_PREFIX)) entries.set(key, this.storage.getItem(key));
+        if (key?.startsWith(this.prefix)) entries.set(key, this.storage.getItem(key));
       }
     } catch { this.persisted = false; }
     for (const [key, value] of this.volatile) entries.set(key, value);
     const events = [];
     const day = localDay(new Date(this.clock()));
     for (const [key, value] of entries) {
-      if (!key.startsWith(YARD_STORAGE_PREFIX + 'event.')) continue;
+      if (!key.startsWith(this.prefix + 'event.')) continue;
       try {
         const event = JSON.parse(value);
-        if (!event || typeof event.id !== 'string' || key !== YARD_STORAGE_PREFIX + 'event.' + event.id ||
+        if (!event || typeof event.id !== 'string' || key !== this.prefix + 'event.' + event.id ||
           !Number.isSafeInteger(event.order) || event.order < 1 || !validDay(event.day) ||
           !['serve', 'eat'].includes(event.kind)) continue;
         if (event.kind === 'serve' && !YARD_PORTIONS.includes(event.grams)) continue;
@@ -76,7 +78,7 @@ export class YardMeals {
         bowl = null;
       }
     }
-    return { snapshot: { dogId: YARD_DOG_ID, day, served, eaten, inBowl: bowl?.grams ?? 0,
+    return { snapshot: { dogId: this.dogId, day, served, eaten, inBowl: bowl?.grams ?? 0,
       persisted: this.persisted, portion, servingId: bowl?.id ?? null }, bowl,
       lastMeal, order: events.length ? events.at(-1).order : 0 };
   }
@@ -94,7 +96,7 @@ export class YardMeals {
       event.servingId = before.bowl.id;
       event.at = Number(this.clock());
     }
-    this._write(YARD_STORAGE_PREFIX + 'event.' + event.id, JSON.stringify(event));
+    this._write(this.prefix + 'event.' + event.id, JSON.stringify(event));
     return this.state();
   }
   serve(grams = this.state().portion) { return this._change('serve', grams); }
@@ -103,7 +105,7 @@ export class YardMeals {
   // synchronous API also re-reads shared storage and its immutable event keys
   // converge deterministically if simultaneous tabs race without Web Locks.
   _exclusive(action) {
-    return withRoomLock(YARD_STORAGE_PREFIX+'bowl',action,this.locks);
+    return withRoomLock(this.prefix+'bowl',action,this.locks);
   }
   serveExclusive(grams) { return this._exclusive(() => this.serve(grams)); }
   eatExclusive(expectedServingId) { return this._exclusive(() => this.eat(expectedServingId)); }

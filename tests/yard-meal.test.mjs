@@ -133,3 +133,14 @@ test('Hana starts with her own virtual bowl and keeps the previous demo save int
   assert.equal(new YardMeals({storage,clock:noon}).state().inBowl,10);
   assert.equal(storage.getItem(oldKey),oldMeal);
 });
+
+test('the uploaded dog and Hana have separate virtual food bowls and eating histories',()=>{
+  const storage=new Storage();
+  const original=new YardMeals({storage,clock:noon});
+  const custom=new YardMeals({storage,clock:noon,customPet:true});
+  original.serve(10);custom.serve(30);custom.eat();
+  assert.equal(original.state().inBowl,10);
+  assert.equal(original.state().eaten,0);
+  assert.equal(custom.state().eaten,30);
+  assert.equal(custom.state().dogId,'town_pet');
+});
