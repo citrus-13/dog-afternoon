@@ -20,6 +20,8 @@ check('offline configuration and provisional application ID', () => {
   assert.equal(config.server.hostname, 'localhost');
   assert.deepEqual(config.server.allowNavigation, []);
   assert.equal(config.android.allowMixedContent, false);
+  assert.equal(config.plugins.SystemBars.insetsHandling, 'native');
+  assert.equal(config.plugins.SystemBars.initialViewportFitValueHint, 'cover');
 });
 check('local entry and native marker precede every game module', () => {
   assert.match(read('www/index.html'), /location\.replace\('\.\/town\.html\?app=1'\)/);

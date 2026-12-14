@@ -62,4 +62,19 @@ device shell input tap "$x" "$y"
 sleep 2
 device exec-out screencap -p > screens/android-letter.png
 device shell pidof "$app"
+# Finish the first activity on a clean Pixel 6, then verify the persisted branch choice.
+device shell input tap 540 1620
+sleep 2
+device exec-out screencap -p > screens/android-bay.png
+device shell input tap 380 2210
+sleep 9
+device exec-out screencap -p > screens/android-bottle.png
+device shell am force-stop "$app"
+device shell am start -W -n "$app/.MainActivity"
+sleep 6
+device shell input tap "$x" "$y"
+sleep 2
+device exec-out screencap -p > screens/android-reopened.png
+device shell pidof "$app"
 device logcat -d -s Capacitor/Console:E AndroidRuntime:E | tail -15
+if device logcat -d -s Capacitor/Console:E | grep -F 'Error injecting safe area CSS'; then exit 1;fi

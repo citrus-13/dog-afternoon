@@ -4,6 +4,12 @@
   "webDir": "www",
   "backgroundColor": "#344939",
   "loggingBehavior": "debug",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  },
   "server": {
     "hostname": "localhost",
     "iosScheme": "capacitor",

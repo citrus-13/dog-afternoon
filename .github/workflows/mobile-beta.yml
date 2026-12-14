@@ -5,11 +5,16 @@ on:
       ios_runner:
         description: Standard macOS runner for the simulator
         type: choice
-        default: macos-15
+        default: macos-26-intel
         options:
           - macos-15
           - macos-26
           - macos-26-intel
+          - skip
+      android_smoke:
+        description: Launch APK offline on a disposable Android 35 device
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -76,7 +81,32 @@ jobs:
           path: TailTown-1.1.0-debug.apk
           retention-days: 3
           if-no-files-found: error
+  offline:
+    needs: android
+    if: inputs.android_smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: Android-beta
+          path: ${{ runner.temp }}/tailtown
+      - name: Cold start, read letter, dig and restore after a restart
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/scripts/android-smoke.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: Android-emulator
+          path: ${{ runner.temp }}/screens/
+          if-no-files-found: warn
+          retention-days: 3
   ios:
+    if: inputs.ios_runner != 'skip'
     needs: prepare
     runs-on: ${{ inputs.ios_runner }}
     timeout-minutes: 16
