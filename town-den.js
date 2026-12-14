@@ -1,4 +1,4 @@
-import {keepsakeCollection,drawKeepsake} from './town-life.js?v=mobile1';
+import {keepsakeCollection,drawKeepsake} from './town-life.js?v=bond1';
 /** Original cottage interior, 480 x 520 logical pixels. Main furnishings fit
  * x=122..358, y=145..375. Anchors: bowl (174,321), bed (305,222),
  * toy (307,322), open rug (240,285), birthday cake (240,216).
@@ -67,7 +67,6 @@ function scene(g){
   rect(g,77,187,2,40,'#8a6547');oval(g,78,227,10,3,'#926e4e');rect(g,67,177,23,12,'#e5ba79');rect(g,70,173,17,4,'#f7d99d');rect(g,65,188,27,2,'#ad7f51');
   // Earthenware bowl remains empty until the controller supplies food.
   oval(g,174,327,16,4,'#ac7c54');oval(g,174,323,14,6,'#945640');oval(g,174,320,14,6,'#c78459');oval(g,174,318,12,4,'#f1c58a');oval(g,174,319,10,3,'#7b5541');rect(g,166,324,5,1,'#f0b77e');
-  oval(g,307,328,9,3,'#a37553');oval(g,307,322,7,7,'#a94e45');oval(g,306,320,6,6,'#dd7562');rect(g,303,316,3,2,'#ffb08a');rect(g,310,320,1,5,'#b9584b');rect(g,301,323,8,1,'#ef9b76');
   // A threshold and woven runner at the bottom provide depth on tall screens.
   rect(g,201,402,78,67,'#a47b57');rect(g,203,402,74,63,'#7f9580');rect(g,206,403,68,60,'#abb699');for(let y=406;y<463;y+=5)rect(g,208,y,64,1,'#bcc2a1');for(let x=204;x<278;x+=4){rect(g,x,398,1,4,'#ead4a6');rect(g,x,465,1,5,'#ead4a6');}rect(g,0,484,W,8,'#986d4b');rect(g,0,484,W,2,'#ddb37c');
 }
@@ -87,11 +86,18 @@ function celebration(g,time,blown){
   oval(g,240,235,17,4,'#a37b58');rect(g,237,224,6,10,C.wood);oval(g,240,233,10,2,'#c49462');oval(g,240,225,19,4,'#e8c68b');oval(g,240,223,19,4,'#fff0c7');rect(g,226,214,29,8,'#b57753');oval(g,240,219,14,4,'#d09b64');rect(g,226,211,29,7,'#f4d2a0');oval(g,240,211,14,4,'#fff1c8');for(const x of [228,235,246,252])rect(g,x,214,2,4,'#fff1c8');for(const x of [232,240,248]){rect(g,x,203,2,7,x===240?'#8aa79b':'#d28478');rect(g,x,201,1,2,'#715139');if(blown)continue;const h=3+Math.round(Math.sin(time*7+x));rect(g,x,201-h,2,h,'#f3b84e');rect(g,x,201-h+1,1,h-1,'#fff6c4');}for(const [x,y] of [[230,211],[250,211],[235,214],[245,214]])rect(g,x,y,2,2,'#c27563');
   for(let i=0;i<44;i++){const x=129+(i*67%222),y=242+(i*37%112);if(Math.abs(x-240)<42&&Math.abs(y-285)<29)continue;rect(g,x,y,2+(i%2),1+(i%3===0?1:0),cols[i%4]);}
 }
-export function drawDen(ctx,{night=0,time=0,party=false,food=0,blown=false,wishes=0}={}){
+export function drawToy(g,x,y,lift=0){
+  oval(g,x,y+6,Math.max(3,8-Math.round(lift/7)),2,'#79543e66');
+  y-=lift;
+  oval(g,x,y,7,7,'#a94e45');oval(g,x-1,y-2,6,6,'#dd7562');
+  rect(g,x-4,y-6,3,2,'#ffb08a');rect(g,x+3,y-2,1,5,'#b9584b');rect(g,x-6,y+1,8,1,'#ef9b76');
+}
+export function drawDen(ctx,{night=0,time=0,party=false,food=0,blown=false,wishes=0,showBall=true}={}){
   const dusk=Math.max(0,Math.min(1,Number(night)||0)),t=Number.isFinite(time)?time:0;
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(!roomCache){const c=surface(ctx);if(c){const g=c.getContext('2d');g.imageSmoothingEnabled=false;scene(g);roomCache=c;}}
   if(roomCache)ctx.drawImage(roomCache,0,0);else scene(ctx);
+  if(showBall)drawToy(ctx,307,322);
   windowView(ctx,dusk);
   const souvenirs=keepsakeCollection(wishes).filter(a=>a.count);
   if(souvenirs.length){

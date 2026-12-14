@@ -1,5 +1,5 @@
-import {drawDog} from './town-dogs.js?v=mobile1';
-import {sampleCoat,breeds,defaultDog,pet,petName,birthday} from './town-life.js?v=mobile1';
+import {drawDog} from './town-dogs.js?v=bond1';
+import {sampleCoat,breeds,defaultDog,pet,petName,birthday} from './town-life.js?v=bond1';
 
 export function portrait(canvas,dog,scarf,pose='idle',time=.2,dir='down'){
   canvas.width=canvas.height=40;

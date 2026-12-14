@@ -1,3 +1,4 @@
+import {learn,readHabits} from './town-bond.js?v=bond1';
 // Only small, public appearance fields can travel with a guest. The full save,
 // birthday, food history, home device identifiers and photos never travel.
 export const breeds=['hana','puff','corgi','bear'];
@@ -77,7 +78,7 @@ export function restoreLife(raw){
     const item=raw?.cards?.[k];
     if(item&&safe(item.day))cards[k]={day:safe(item.day),pet:pet(item.pet),pal:item.pal?pet(item.pal):null};
   }
-  return {pet:pet(raw?.pet),cards,wishes:safe(raw?.wishes),wishDay:safe(raw?.wishDay),
+  return {pet:pet(raw?.pet),habits:readHabits(raw?.habits),cards,wishes:safe(raw?.wishes),wishDay:safe(raw?.wishDay),
     crown:raw?.crown===true&&Object.keys(cards).length>=3,birthday:birthday(raw?.birthday),guest:raw?.guest?.name?pet(raw.guest):null,
     shells:shells.filter(id=>raw?.shells?.includes?.(id)),excavated:safe(raw?.excavated),
     best:Math.min(6,safe(raw?.best)),ribbons:safe(raw?.ribbons),parties:safe(raw?.parties),
@@ -86,6 +87,7 @@ export function restoreLife(raw){
 export function livingAction(s,a,date){
   const l=s.life;
   switch(a.type){
+    case 'learn':return learn(l,a.gesture);
     case 'crown':
       if(Object.keys(l.cards).length<3)return;
       l.crown=!l.crown;return true;

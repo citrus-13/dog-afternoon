@@ -45,19 +45,20 @@ test('held strokes award once; idle never earns care and waits during guests, pa
   const context=new Proxy({fillStyle:'#000',translate:(...a)=>transforms.push(a)},{get:(o,k)=>k in o?o[k]:()=>{}});
   const scene={dataset:{},getContext:()=>context,setPointerCapture(){}};
   const nodes={'#place':scene,'#inside':{},'#placeNav':{querySelectorAll:()=>[]},'#placeLabel':{}};
-  let gifts=0,changes=0;
+  let gifts=0;const changes=[];
   try{
     globalThis.document={querySelector:s=>nodes[s],createElement:()=>({getContext:()=>context}),body:{classList:{toggle(){}}},addEventListener(){}};
     globalThis.innerWidth=480;globalThis.innerHeight=520;
     const s=fresh();s.life.birthday='';
-    const room=places({get:()=>s,change:()=>changes++,toast(){},popup(){},homeGift:()=>gifts++,close(){},visiting:()=>false});
+    const room=places({get:()=>s,change:type=>changes.push(type),toast(){},popup(){},homeGift:()=>gifts++,close(){},visiting:()=>false});
     const frame=(dt=1,paused=false)=>room.frame(dt,0,{weather:'clear'},paused);
     const event=(x,y,id=1)=>({button:0,pointerId:id,pointerType:'mouse',clientX:240+(x-240)*480/scene.width,clientY:260+(y-260)*520/scene.height});
     room.enter('home');scene.onpointerdown(event(240,252));
     for(let i=0;i<20;i++){frame(.2);scene.onpointermove(event(i%2?247:232,252));}
-    assert.equal(gifts,1);scene.onpointerup(event(240,252));
+    assert.equal(gifts,1);assert.deepEqual(changes,[]);scene.onpointerup(event(240,252));
+    assert.deepEqual(changes,['learn']);
     for(let i=0;i<40;i++)frame();
-    assert.equal(gifts,1);assert.equal(changes,0);
+    assert.equal(gifts,1);assert.deepEqual(changes,['learn']);
     room.enter('home',{id:'puff',name:'团团'});for(let i=0;i<30;i++)frame();
     assert.deepEqual(transforms.at(-1),[240,288]);
     room.enter('home');room.perform('party');for(let i=0;i<30;i++)frame();

@@ -1,22 +1,25 @@
-import {drawDen} from './town-den.js?v=mobile1';
+import {drawDen,drawToy} from './town-den.js?v=bond1';
+import {preference} from './town-bond.js?v=bond1';
+import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=bond1';
 import {drawPark,drawObstacle} from './town-park.js?v=mobile1';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=mobile1';
-import {drawDog} from './town-dogs.js?v=mobile1';
+import {drawDog} from './town-dogs.js?v=bond1';
 import {drawItem} from './town-items.js?v=mobile1';
-import {heart} from './town-art.js?v=mobile1';
+import {heart} from './town-art.js?v=bond1';
 import {precipitation} from './town-weather.js?v=mobile1';
-import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=mobile1';
+import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=bond1';
 import {friends} from './town-world.js?v=mobile1';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=mobile1';
+import {icons,icon} from './town-ui.js?v=bond1';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mounds=[[163,267],[238,251],[312,279],[191,338],[287,347]].map(([x,y])=>({x,y}));
 const lanes=[273,336],startX=177;
 export const hurdleTimes=[2.6,4.35,6.1,7.6,9.1,10.55];
-// Match the 1.35x living-room sprite and its current facing, including both ears.
+// Hit tests and painting share the same scale, including both ears.
+const homeScale=2;
 export function touchRegion(point,dog,scale=1.35){
   const x=(point.x-dog.x)/scale,y=(point.y-dog.y)/scale;
   if(x < -22 || x > 22 || y < -35 || y > 3)return null;
@@ -46,7 +49,8 @@ function move(d,p,dt,speed=114){
 function pup(g,d,t,z=0,large=1){
   g.save();g.translate(Math.round(d.x),Math.round(d.y));g.scale(large,large);
   g.fillStyle='#452c3040';g.fillRect(-12,-2,25,4);g.fillRect(-9,2,18,1);
-  drawDog(g,d.id||d.pet?.breed,0,-Math.round(z),{time:t,pose:d.pose,dir:d.dir,pet:d.pet,look:d.look,scarf:d.scarf||d.pet?.scarf||d.id});
+  drawDog(g,d.id||d.pet?.breed,0,-Math.round(z),{time:t,pose:d.pose,dir:d.dir,pet:d.pet,look:d.look,
+    carrying:d.carrying,lean:d.lean,pressure:d.pressure,scarf:d.scarf||d.pet?.scarf||d.id});
   g.restore();
 }
 export function places({get,change,toast,popup,homeGift,close,visiting,storage}){
@@ -62,6 +66,10 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   let zone='',d,guest,party,blown,food=0,aim=false,target=null,toy=null,motion=null,fx=[],t=0,round=null,pressed=null;
   let w=0,h=0,loading=false,token=0,digId=-1;
   let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1;
+  let ball=toyStart,contact=null;
+  const scale=()=>party||guest?1.35:homeScale;
+  const likes=()=>preference(get().life);
+  const learn=gesture=>{if(!visiting())change('learn',{gesture});};
   const live=()=>!!zone;
   function size(){
     const a=innerWidth/innerHeight;
@@ -74,7 +82,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(care.interact(dogId(),kind,details))homeGift();
   }
   function hearts(a=d,id='heart'){
-    for(let i=0;i<3;i++)fx.push({id,start:t+i*.13,x:a.x-10+i*10,y:a.y-39});
+    for(let i=0;i<3;i++)fx.push({id,start:t+i*.13,x:a.x-10+i*10,y:a.y-(zone==='home'?33*scale():39)});
   }
   function toolsFor(){
     const items=zone==='home'?
@@ -86,7 +94,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   }
   function enter(name,visitor){
     close();token++;loading=false;zone=name;guest=visitor;
-    target=motion=toy=round=pressed=null;fx=[];party=false;blown=false;aim=false;digId=-1;
+    target=motion=toy=round=pressed=contact=null;ball=toyStart;fx=[];party=false;blown=false;aim=false;digId=-1;
     d={x:240,y:294,pose:'idle',dir:'down',look:0};idleAt=t+9;idleTurn=0;ambient=false;
     scene.hidden=tools.hidden=!name;
     document.body.classList.toggle('inside',!!name);
@@ -95,7 +103,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     toolsFor();
     if(zone==='home'){
       d.y=288;label();
-      if(!visitor&&!birthdayToday(get(),new Date())){play('pet-tail',1.25);ambient=true;}
+      if(!visitor&&!visiting()&&!birthdayToday(get(),new Date()))greet();
       if(visitor){change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visitor.name+'来串门啦');}
       else if(birthdayToday(get(),new Date()))toast('今天是'+get().life.pet.name+'的生日！');
     }else if(zone==='coast'){
@@ -105,19 +113,86 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   function label(){
     $('#placeLabel').textContent=party?(get().life.pet.name+'的生日会'):visiting()?'来做客啦':get().life.pet.name+'的家';
   }
-  function go(p,done){
-    target={x:p.x,y:p.y,done};motion=null;pressed=null;ambient=false;d.look=0;idleAt=t+9;
+  function go(p,done,speed){
+    target={x:p.x,y:p.y,done,speed};motion=null;pressed=contact=null;ambient=false;d.look=0;d.pressure=undefined;d.lean=0;idleAt=t+9;
   }
   function play(pose,length,done){
     d.pose=pose;motion={until:t+length,done};target=null;ambient=false;idleAt=t+length+9;
   }
-  function stroke(part='head',point=null,reward=true){
-    if(loading||party||toy||(target||motion)&&!ambient&&!d.pose.startsWith('pet-'))return false;
+  function invite(part){
+    if(part==='paw'||!part){offerPaw(1,-1,part==='paw');return;}
+    if(part==='ball'){
+      if(dist(ball,returnSpot)>34)fetchBall(false);
+      else {d.dir='down';play('bow',2.2);ambient=true;}
+      return;
+    }
+    d.dir=part==='back'||part==='tail'?'right':'down';
+    d.lean=part==='ear'?likes().lean:0;
+    const poses={ear:'offer-ear',head:'pet-head',tail:'pet-tail',back:'pet-back',nap:'sleep'};
+    play(poses[part]||'paw',2.4);ambient=true;
+  }
+  function greet(){
+    const {best}=likes();
+    if(best==='ball'){
+      play('bow',.75,()=>invite('ball'));ambient=true;
+    }else if(best==='head'){
+      go({x:240,y:310},()=>invite('head'),55);ambient=true;
+    }else if(best==='nap'){play('paw',1.2,()=>invite('nap'));ambient=true;}
+    else invite(best);
+  }
+  function offerPaw(round=1,side=-1,active=true){
+    d.dir='down';d.lean=side;d.look=side;d.pressure=undefined;
+    play('paw',active?7:3.2);
+    motion.paw={round,side,active};ambient=true;
+  }
+  function pad(side){
+    const k=scale();
+    return {x:d.x+side*10.5*k,y:d.y-10.5*k};
+  }
+  function highFive(pt){
+    if(motion?.swap)return true;
+    if(d.pose!=='paw'||d.dir!=='down')return false;
+    const {round=1,side=1,active=false}=motion?.paw||{};
+    const goal=pad(side),reach=7.6*scale();
+    if(dist(pt,goal)>reach){
+      if(active&&dist(pt,pad(-side))<=reach){d.look=-side;return true;}
+      return false;
+    }
+    fx.push({id:'heart',start:t,...goal});
+    if(round===3){
+      learn('paw');record('paw',{rounds:3});hearts();d.lean=d.look=0;
+      play('happy',1.45);ambient=true;
+    }else{
+      d.lean=d.look=0;play('idle',.23,()=>offerPaw(round+1,-side));motion.swap=true;ambient=true;
+    }
+    return true;
+  }
+  function paintPaw(){
+    if(d.pose!=='paw'||d.dir!=='down')return;
+    const {side=1,round,active}=motion?.paw||{},pt=pad(side);
+    const x=Math.round(pt.x),y=Math.round(pt.y),r=Math.round(12+1.6*Math.sin(t*7));
+    p.fillStyle='#ffef9a';
+    for(let i=-1;i<=1;i++){
+      const left=x+side*(r-3*Math.abs(i)),top=y+i*9;
+      p.fillRect(left,top,4,2);p.fillRect(left+1,top-1,2,4);
+    }
+    if(active)for(let i=1;i<=3;i++){
+      const left=Math.round(d.x)+(i-2)*11,top=Math.round(d.y-39*scale());
+      p.fillStyle='#704932';p.fillRect(left-3,top-3,7,7);
+      p.fillStyle=i<round?'#fa7663':i===round?'#ffdc72':'#fbeac4';p.fillRect(left-2,top-2,5,5);
+    }
+  }
+  function stroke(part,point=null,reward=true){
+    if(loading||party)return false;
+    if(toy)stopFetch();
+    if(!part)part=likes().touch;
     if(part==='pet')part='head';
     if(!['head','ear','back','tail'].includes(part))part='head';
     if(d.dir==='up')d.dir='down';
-    play('pet-'+part,1.1);
+    if(reward){d.pressure=point ? .08 : .72;d.lean=part==='ear'?likes().lean:0;}
+    play('pet-'+part,point ? .52 : .9);
     d.look=point?clamp((point.x-d.x)/12,-1,1):0;
+    if(point)d.lean=d.look;
     if(reward&&t-lastStroke>=2){
       lastStroke=t;hearts();record('stroke',{zone:part==='head'?'pet':part==='tail'?'back':part});
     }
@@ -127,18 +202,20 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(zone!=='home'||loading||party||guest||visiting()||pressed||target||motion||toy||aim||t<idleAt)return;
     const state=get(),wish=dailyAdventure(state);
     if(!wish.done&&wishCueDay!==state.day){
-      wishCueDay=state.day;d.dir='down';play('pet-tail',1.5);ambient=true;
-      fx.push({id:'wish',start:t,x:d.x,y:d.y-48});return;
+      wishCueDay=state.day;d.dir='down';play('paw',1.5);ambient=true;
+      fx.push({id:'wish',start:t,x:d.x,y:d.y-36*scale()});return;
     }
+    const {best}=likes();
     const mood=idleMood(state.life.pet.breed,idleTurn++);
+    if(best&&idleTurn%2){invite(best);return;}
     if(mood==='curl'){d.dir='right';play('sleep',3);}
-    else if(mood==='ball')go({x:285,y:321},()=>{d.dir='right';play('pet-tail',1.5);});
-    else go({x:240,y:310},()=>{d.dir='down';play('pet-head',1.5);});
+    else if(mood==='ball')go({x:ball.x-25,y:ball.y},()=>{d.dir='down';play('bow',1.5);ambient=true;});
+    else go({x:240,y:310},()=>{d.dir='down';play('paw',1.5);ambient=true;});
     ambient=true;idleAt=t+14;
   }
   function nap(){
     go({x:305,y:226},()=>{
-      d.dir='right';play('sleep',3,()=>{record('nap');hearts();});
+      d.dir='right';play('sleep',3,()=>{record('nap');learn('nap');hearts();});
     });
   }
   function celebrate(){
@@ -153,14 +230,61 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
       party=true;blown=false;d.dir='down';d.x=240;d.y=291;target=motion=null;d.pose='idle';label();toast('点蛋糕，一起吹蜡烛');
     }else if(a==='blow')celebrate();
   }
-  function playBall(pt){
+  function stopFetch(){
+    if(!toy)return;
+    ball=toy.phase==='carry'?landingPoint({x:d.x+12,y:d.y+9}):{x:ball.x,y:ball.y};
+    d.carrying=false;d.dir='down';d.pose='idle';toy=motion=target=null;
+  }
+  function fetchBall(thrown,pt=ball){
     aim=false;toolsFor();
-    const end={x:clamp(pt.x,144,335),y:clamp(pt.y,253,358)};
-    toy={start:t,end};
-    go(end,()=>{
-      record('roll',{rally:1});toy=null;hearts(d,'ball');
-      go({x:240,y:288},()=>{d.dir='down';play('happy',1);});
-    });
+    const end=landingPoint(pt),flight=ballFlight(ball,end);
+    toy={phase:thrown?'fly':'take',flight,start:t,thrown};
+    function chase(){
+      go({x:end.x,y:end.y+4},()=>{
+        d.dir='down';
+        const wait=thrown?flight.duration-(t-toy.start):0;
+        if(wait>0)play('bow',wait,pickup);else pickup();
+      },thrown?188:124);
+    }
+    function pickup(){
+      toy.phase='lift';toy.start=t;ball=end;d.dir='down';
+      play('sniff',.24,()=>{
+        d.carrying=true;toy.phase='carry';
+        go(returnSpot,()=>{
+          d.dir='down';play('idle',thrown ? .42 : .72,()=>{
+            d.carrying=false;toy.phase='drop';toy.start=t;
+            play('sniff',.32,()=>{
+              ball={x:d.x+13,y:d.y+11};toy=null;
+              if(thrown){learn('ball');record('roll',{rally:1});hearts();}
+              play('bow',1.9);ambient=true;
+            });
+          });
+        },145);
+      });
+    }
+    if(thrown){d.dir='down';play('bow',.12,chase);}
+    else chase();
+  }
+  function paintBall(){
+    if(d.carrying)return;
+    if(toy){
+      const age=t-toy.start,k=scale();
+      if(toy.phase==='fly')ball=ballAt(toy.flight,age/toy.flight.duration);
+      if(toy.phase==='lift'||toy.phase==='drop'){
+        const lift=toy.phase==='lift',a=clamp(age/(lift ? .24 : .32),0,1);
+        const height=(get().life.pet.breed==='corgi'?5.5:8.5)*k;
+        ball=lift?{x:d.x,y:d.y-4,lift:a*a*(height-4)}:
+          {x:d.x+13*a,y:d.y+11*a,lift:height*(1-a*a)+4*Math.abs(Math.sin(a*Math.PI*2))};
+      }
+    }
+    drawToy(p,ball.x,ball.y,ball.lift);
+    if(pressed?.kind!=='throw'||!pressed.end)return;
+    const preview=ballFlight(ball,pressed.end);
+    for(let i=1;i<=9;i++){
+      const {x,y,lift}=ballAt(preview,i/9);
+      p.fillStyle='#885042';p.fillRect(Math.round(x)-1,Math.round(y-lift),3,3);
+      p.fillStyle='#fff4c0';p.fillRect(Math.round(x)-1,Math.round(y-lift)-1,3,3);
+    }
   }
   function meal(){
     const info=meals.state(),q=player();
@@ -178,7 +302,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
       if(order!==token)return;
       if(!data.servingId){loading=false;return;}
       food=data.inBowl;
-      go({x:193,y:323},()=>{
+      // When the dog faces left, its lowered muzzle is 15 pixels forward
+      // and about 13 pixels above its feet, before the room scale is applied.
+      go({x:174+15*scale(),y:319+13*scale()},()=>{
         d.dir='left';play('sniff',1.5,async()=>{
           if(token!==order)return;
           try{
@@ -225,14 +351,21 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(!live())return false;
     if(a==='exit'){if(!loading)enter('');else toast('等狗狗吃完这一口');return true;}
     if(loading)return true;
+    if(['stroke','nap','party','meal','portion','toy','five'].includes(a)){
+      stopFetch();pressed=contact=null;
+      if(ambient){target=motion=null;d.pose='idle';d.pressure=undefined;ambient=false;}
+      idleAt=t+9;
+      if(party&&a!=='party'){party=false;label();}
+    }
     if(a!=='toy'&&aim){aim=false;toolsFor();}
     switch(a){
       case 'stroke':stroke();break;
+      case 'five':close();offerPaw();break;
       case 'nap':nap();break;
       case 'party':case 'blow':host(a);break;
       case 'meal':if(visiting())toast('做客时不能操作主人的饭碗');else meal();break;
       case 'portion':portion(Number(id));break;
-      case 'toy':aim=!aim;toolsFor();if(aim)toast('点地毯，选一个落点');break;
+      case 'toy':aim=!aim;toolsFor();if(aim)toast('点地毯，或拖动小球抛出');break;
       case 'seek':dig(get().life.excavated%5);break;
       case 'shells':shellBook();break;
       case 'race':jump();break;
@@ -241,8 +374,10 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
         if(zone==='coast'){shellBook();break;}
         if(zone==='park'){perform('records');break;}
         if(party&&!blown){celebrate();break;}
-        const dog=player();
+        const dog=player(),note=visiting()?'':likes().description;
         popup(get().life.pet.name,'<div class="detail">好感 '+dog.affection+'　饱腹 '+dog.fullness+'%　精力 '+dog.energy+'%</div>'+
+          (note?'<div class="detail">'+note+'</div>':'')+
+          (visiting()?'':'<button class="row" data-action="five">'+icon('paw')+'击掌</button>')+
           '<button class="row" data-action="callGuest">'+icon('puff')+'请邻居来家里</button>');break;
       }
       default:return false;
@@ -259,35 +394,101 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
       if(i>=0)dig(i);else go({x:clamp(pt.x,143,336),y:clamp(pt.y,244,369)});
       return;
     }
-    if(aim){playBall(pt);return;}
-    if(party&&dist(pt,{x:240,y:212})<27){celebrate();return;}
+    if(party){if(dist(pt,{x:240,y:212})<27)celebrate();return;}
+    if(!toy&&dist(pt,ball)<16){
+      target=motion=contact=null;ambient=false;d.dir='down';d.pose='bow';d.lean=d.look=0;
+      scene.setPointerCapture(e.pointerId);
+      pressed={id:e.pointerId,kind:'throw',...pt};
+      return;
+    }
+    if(aim){fetchBall(true,pt);return;}
+    if(highFive(pt)){
+      if(e.pointerType==='touch'){try{globalThis.navigator?.vibrate?.(12);}catch{}}
+      return;
+    }
     const invitation=fx.find(a=>a.id==='wish'&&t-a.start<4&&dist(pt,a)<15);
     if(invitation){
       const wish=dailyAdventure(get());
       popup(get().life.pet.name+'的小愿望','<button class="row primary" data-action="'+wish.action+'">'+icon('paw')+wish.ask+'</button><p class="detail">'+wish.hint+'</p>');return;
     }
-    const region=touchRegion(pt,d);
+    const region=touchRegion(pt,d,scale());
     if(region){
       if(!stroke(region,pt))return;
       scene.setPointerCapture(e.pointerId);
-      pressed={id:e.pointerId,x:pt.x,y:pt.y,at:t};
+      contact=pressed={id:e.pointerId,kind:'pet',...pt,part:region,since:t,at:t,
+        hit:true,force:force(e),durations:{},first:gesture(region,pt)};
       if(e.pointerType==='touch'){try{globalThis.navigator?.vibrate?.(8);}catch{}}
       return;
     }
     if(dist(pt,{x:174,y:321})<20){perform('meal');return;}
-    if(dist(pt,{x:307,y:322})<20){perform('toy');return;}
-    if(dist(pt,{x:305,y:222})<23){nap();return;}
+    if(dist(pt,{x:305,y:222})<23){perform('nap');return;}
+    if(toy)return;
     go({x:clamp(pt.x,144,336),y:clamp(pt.y,251,362)});
   };
+  function gesture(part,pt){return part==='ear'?(pt.x<d.x?'earL':'earR'):part;}
+  function force(e){
+    return e.pointerType!=='mouse'&&e.pressure>0&&(e.pointerType==='pen'||e.pressure!==.5)?clamp(e.pressure,0,1):null;
+  }
   scene.onpointermove=e=>{
     if(!pressed||e.pointerId!==pressed.id)return;
     const pt=pos(e);
-    const region=touchRegion(pt,d);
-    if(region&&dist(pt,pressed)>3&&t-pressed.at>.16){
-      stroke(region,pt,false);Object.assign(pressed,pt,{at:t});
+    if(pressed.kind==='throw'){
+      d.look=clamp((pt.x-d.x)/34,-1,1);
+      pressed.end=dist(pt,pressed)>8?landingPoint(pt):null;return;
     }
+    const region=touchRegion(pt,d,scale());
+    pressed.hit=!!region;
+    if(!region)return;
+    if(region!==pressed.part&&t-pressed.at>=.06){
+      pressed.part=region;pressed.at=t;stroke(region,pt,false);
+    }
+    Object.assign(pressed,pt,{force:force(e)});
   };
-  scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{if(pressed?.id===e.pointerId)pressed=null;};
+  function release(e,cancel){
+    if(pressed?.id!==e.pointerId)return;
+    const input=pressed;pressed=null;
+    if(input.kind==='throw'){
+      d.pose='idle';d.look=0;idleAt=t+9;
+      if(cancel)return;
+      const pt=pos(e);
+      if(dist(input,pt)>8)fetchBall(true,pt);else perform('toy');
+    }else{
+      if(!cancel){
+        const dominant=Object.keys(input.durations).sort((a,b)=>input.durations[b]-input.durations[a])[0];
+        learn(dominant||input.first);
+      }
+      contact.release=t;
+      if(motion)motion.until=t+.36;
+    }
+  }
+  scene.onpointerup=e=>release(e,false);
+  scene.onpointercancel=scene.onlostpointercapture=e=>release(e,true);
+  function petFrame(dt){
+    if(!contact)return;
+    const touching=contact===pressed&&contact.hit;
+    const age=t-contact.since;
+    const force=touching?contact.force??clamp(.24+age*2.35,.24,.96):0;
+    d.pressure+=(force-d.pressure)*(1-Math.exp(-dt*(touching?16:10)));
+    if(touching){
+      const id=gesture(contact.part,contact);
+      contact.durations[id]=(contact.durations[id]||0)+dt;
+      const lean=clamp((contact.x-d.x)/19,-1,1);
+      d.lean+=(lean-d.lean)*(1-Math.exp(-dt*13));d.look=d.lean;
+    }else{d.lean*=Math.exp(-dt*9);d.look=d.lean;}
+    if(pressed===contact){
+      d.pose=touching||d.pressure>.12?'pet-'+contact.part:'idle';
+      motion.until=t+.36;idleAt=t+9;
+    }else if(t-contact.release>=.35)contact=null;
+  }
+  function paintContact(){
+    if(!contact?.hit||!d.pressure)return;
+    const x=Math.round(contact.x),y=Math.round(contact.y),r=8+Math.round(d.pressure*6);
+    p.fillStyle=d.pressure>.55?'#fff5b4':'#fff6dcb0';
+    for(const sign of [-1,1]){
+      p.fillRect(x+sign*r-1,y-3,3,2);
+      p.fillRect(x+sign*(r-3)-1,y-8,2,2);
+    }
+  }
   function track(){
     const age=round?t-round.start:0,run=round?.run;
     const opponent=guest||friends[0];
@@ -326,7 +527,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(zone==='park'){drawPark(p,opts);track();}
     else{
       if(zone==='home'){
-        drawDen(p,opts);
+        drawDen(p,{...opts,showBall:false});
         if(guest||party){
           const attendees=party?(guest?[guest,...friends.filter(f=>f.id!==guest.id)].slice(0,3):friends):[guest];
           attendees.forEach((f,i)=>{
@@ -334,10 +535,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
             pup(p,{id:f.id,pet:f.breed?f:null,x,y,dir:i===2?'up':x<240?'right':'left',pose:blown?'happy':Math.sin(t+i)>.75?'sniff':'idle'},t);
           });
         }
-        if(toy){
-          const a=Math.min(1,(t-toy.start)/.41);
-          drawItem(p,'ball',307+(toy.end.x-307)*a,320+(toy.end.y-320)*a-Math.sin(a*Math.PI)*29);
-        }
+        if(dt)petFrame(dt);
       }else{
         drawCoast(p,opts);
         mounds.forEach((m,i)=>drawBeachItem(p,'glint',m.x,m.y,t+i));
@@ -346,14 +544,21 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
           const a=(t*3+i*.2)%1;p.fillStyle='#be7d4a';p.fillRect(Math.round(d.x-a*19),Math.round(d.y-16*Math.sin(a*Math.PI)),3,2);
         }
       }
-      if(target&&dt&&move(d,target,dt)){
+      if(target&&dt&&move(d,target,dt,target.speed)){
         const fn=target.done;target=null;fn?.();
       }
       if(motion&&t>motion.until){
-        const fn=motion.done;motion=null;d.pose='idle';d.dir='down';d.look=0;ambient=false;fn?.();
+        const fn=motion.done;motion=null;d.pose='idle';d.dir='down';d.look=d.lean=0;d.pressure=undefined;ambient=false;fn?.();
       }
       if(dt)idle();
-      pup(p,{...d,pet:dressed(),scarf:get().scarf},t,0,zone==='home'?1.35:1);
+      const behind=zone==='home'&&!toy&&ball.y<d.y-3&&pressed?.kind!=='throw';
+      if(behind)paintBall();
+      pup(p,{...d,pet:dressed(),scarf:get().scarf},t,0,zone==='home'?scale():1);
+      if(zone==='home'){
+        if(!behind)paintBall();
+        paintPaw();
+        paintContact();
+      }
     }
     if(zone!=='home')precipitation(p,480,520,t,climate.weather);
     fx=fx.filter(a=>t-a.start<(a.id==='wish'?4:1.8));

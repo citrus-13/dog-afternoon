@@ -1,8 +1,8 @@
 import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=mobile2';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=mobile1';
-import {encodeSave,decodeSave} from './town-backup.js?v=mobile1';
-import {key} from './town-state.js?v=mobile1';
-import {portrait} from './town-portrait.js?v=mobile1';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=bond1';
+import {encodeSave,decodeSave} from './town-backup.js?v=bond1';
+import {key} from './town-state.js?v=bond1';
+import {portrait} from './town-portrait.js?v=bond1';
 
 const $=q=>document.querySelector(q);
 const button=(id,label,primary=false)=>'<button type="button" class="row'+(primary?' primary':'')+'" data-account="'+id+'">'+label+'</button>';

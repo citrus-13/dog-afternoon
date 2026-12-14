@@ -1,8 +1,8 @@
 import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=mobile1';
 import {drawHouse} from './town-houses.js?v=mobile1';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=mobile1';
-import {drawDog} from './town-dogs.js?v=mobile1';
-import {stage,activeSpots,wish} from './town-state.js?v=mobile1';
+import {drawDog} from './town-dogs.js?v=bond1';
+import {stage,activeSpots,wish} from './town-state.js?v=bond1';
 import {landscape,precipitation} from './town-weather.js?v=mobile1';
 
 const {floor,round,sin,cos,abs}=Math;

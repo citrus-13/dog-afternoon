@@ -1,16 +1,16 @@
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=mobile1';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=mobile1';
-import {painter,darkness} from './town-art.js?v=mobile1';
-import {panel,icons,icon,atlas} from './town-ui.js?v=mobile1';
-import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=mobile1';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=mobile1';
-import {editor,portrait} from './town-portrait.js?v=mobile1';
-import {places} from './town-places.js?v=mobile1';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=bond1';
+import {painter,darkness} from './town-art.js?v=bond1';
+import {panel,icons,icon,atlas} from './town-ui.js?v=bond1';
+import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=bond1';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=bond1';
+import {editor,portrait} from './town-portrait.js?v=bond1';
+import {places} from './town-places.js?v=bond1';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=mobile2';
-import {localProfile,activeKey} from './town-session.js?v=mobile1';
+import {accounts} from './town-accounts.js?v=bond1';
+import {localProfile,activeKey} from './town-session.js?v=bond1';
 import {initInstall,installPanel} from './town-install.js?v=mobile1';
 
 const $=sel=>document.querySelector(sel);
@@ -622,7 +622,7 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
 }
 else if(args.get('place')==='home')enter('home');
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
-else if(first&&!dashboard&&!letter&&!dialog.open)toast('点左上角头像换狗狗，点地图去探险',4600);
+else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点左上角头像换狗狗，点地图去探险',4600);
 requestAnimationFrame(frame);
 
 function enter(name,visitor){

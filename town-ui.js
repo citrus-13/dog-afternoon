@@ -1,8 +1,8 @@
-import {drawDog} from './town-dogs.js?v=mobile1';
-import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=mobile1';
+import {drawDog} from './town-dogs.js?v=bond1';
+import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=bond1';
 import {drawItem} from './town-items.js?v=mobile1';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=mobile1';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=mobile1';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=bond1';
 
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
 export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
