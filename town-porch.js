@@ -1,8 +1,9 @@
+import {bond} from './town-growing.js?v=garden13';
 import {heartPanel,paintHeart} from './town-heart.js?v=hearth12';
 import {neighborPanel,paintNeighbor} from './town-neighbors.js?v=hearth12';
 import {furnishAction,furnishPanel,paintFurnishPreview} from './town-furnish.js?v=hearth12';
 import {postStamps} from './town-life.js?v=hearth12';
-import {sameHome,markName,paintPost,relay} from './town-post.js?v=hearth12';
+import {sameHome,markName,paintPost,relay} from './town-post.js?v=garden13';
 import {portrait} from './town-portrait.js?v=hearth12';
 import {friends} from './town-world.js?v=release10';
 
@@ -29,7 +30,7 @@ export function porch({get,change,popup,body,close,toast,enter,inside,visiting,v
     popup('好友册', '<div class="pair">'+row('share','发邀请')+row('pasteInvite','打开邀请',true)+'</div>'+
       (pages.length?'<div class="list">'+pages.map((p,i)=>
         '<button class="row" data-dog data-action="friendCard:'+i+'"><canvas data-portrait></canvas><span>'+p.dog.name+(p.tag?'<br><small>门牌 '+p.tag.slice(-4)+'</small>':'')+
-        '</span><small>'+(p.relay?'接球搭档':markName(p.stamp))+' ›</small></button>').join('')+'</div>'+
+        '</span><small>'+(p.team?.pending?'等你接棒':p.team?.rounds?bond(p.team.rounds):p.relay?'接球搭档':markName(p.stamp))+' ›</small></button>').join('')+'</div>'+
         '<p class="detail">最近 12 位 · 保存的是分享时的布置</p>':
         '<p class="detail">带狗去串门，或接待朋友的狗。合照会留在这里。</p>'));
     body.querySelectorAll('[data-portrait]').forEach((c,i)=>portrait(c,pages[i].dog,pages[i].dog.scarf));
@@ -41,7 +42,8 @@ export function porch({get,change,popup,body,close,toast,enter,inside,visiting,v
     if(!p)return book();
     selected=p;
     popup(p.dog.name+' · '+markName(p.stamp),picture+
-      row('relay','双狗接力'+(p.relay?'  ✓':''),true)+
+      row('pack:'+get().post.indexOf(p),p.team?.pending?'接着做任务':'搭档任务 · '+bond(p.team?.rounds),true)+
+      row('relay','双狗接力'+(p.relay?'  ✓':''))+
       '<div class="pair">'+row('visitPost','去它家')+row('hostPost','请到我家')+'</div>'+
       '<div class="pair">'+row('post','好友册')+row('forgetAsk','移除')+'</div>');
     photo(p.dog,p.stamp);

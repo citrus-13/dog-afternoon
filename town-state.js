@@ -5,7 +5,8 @@ import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
 import {readHeart,rememberHeart} from './town-heart.js?v=hearth12';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
 import {readInterior,furnishAction} from './town-furnish.js?v=hearth12';
-import {readPost,postAction} from './town-post.js?v=hearth12';
+import {readPost,postAction} from './town-post.js?v=garden13';
+import {readGrowth,growthAction} from './town-growing.js?v=garden13';
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};
 export const decor={planter:6,duck:9,mat:12,lamp:15,kennel:22,windmill:32};
@@ -28,7 +29,7 @@ function resetDay(s,day){
 }
 export function fresh(t){
   const s={pos:{...spawn},door:null,heart:readHeart(),neighbors:readNeighbors(),interior:readInterior(),post:[],
-    life:restoreLife(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
+    life:restoreLife(),grow:readGrowth(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
     bonds:table(friends.map(f=>f.id),()=>0),owned:[],yard:slots.map(()=>null),buddy:null,dug:0,lanes:[0,0,0]};
   s.plots[0]={id:'carrot',ready:t,watered:true};
   s.plots[2]={id:'pumpkin',ready:t+52000,watered:false};
@@ -41,6 +42,7 @@ export function readTown(raw,t){
   const s=fresh(t);
   s.life=restoreLife(raw.life);
   s.story=readStory(raw.story);
+  s.grow=readGrowth(raw.grow);
   s.door=doorTag(raw.door);
   s.heart=readHeart(raw.heart);
   s.neighbors=readNeighbors(raw.neighbors);
@@ -113,6 +115,7 @@ function apply(s,a,t){
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
   switch(a.type){
+    case 'growthPage':case 'growthWin':case 'teamAccept':return growthAction(s,a,postAction,decor);
     case 'openDoor':
       if(!s.door&&doorTag(a.tag)){s.door=a.tag;return true;}
       return;

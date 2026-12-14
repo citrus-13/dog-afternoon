@@ -1,3 +1,4 @@
+import {treasures} from './town-growing.js?v=garden13';
 import {drawDen,drawToy} from './town-den.js?v=hearth12';
 import {heartCue} from './town-heart.js?v=hearth12';
 import {preference} from './town-bond.js?v=release10';
@@ -7,13 +8,13 @@ import {beaconRoute} from './town-story.js?v=hearth12';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=hearth12';
+import {heart} from './town-art.js?v=garden13';
 import {precipitation} from './town-weather.js?v=release10';
 import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=hearth12';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=hearth12';
+import {icons,icon} from './town-ui.js?v=garden13';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -584,6 +585,15 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     else{
       if(zone==='home'){
         drawDen(p,{...opts,showBall:false,interior:interior()});
+        // Garland above the sofa. Never show the player's collection in a visitor's room.
+        if(!visiting()&&get().grow?.keeps){
+          const keeps=get().grow.keeps;
+          p.fillStyle='#774538';
+          for(let x=-53;x<=53;x++)p.fillRect(237+x,163-Math.round(x*x/300),1,2);
+          treasures.forEach((item,i)=>{
+            if(keeps&(1<<i)){const x=i*18-45;drawItem(p,item,237+x,170-Math.round(x*x/300));}
+          });
+        }
         if(guest||party){
           const attendees=party?(guest?[guest,...friends.filter(f=>f.id!==guest.id)].slice(0,3):friends):[guest];
           attendees.forEach((f,i)=>{

@@ -1,0 +1,13 @@
+.trailGame{color:#3f5b50;text-align:center;max-height:calc(100dvh - 145px);overflow-y:auto;overscroll-behavior:contain;padding:2px 0 5px}
+.trailTop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 8px;font-size:13px;font-weight:800;letter-spacing:.04em}
+.trailProgress{color:#607b62;letter-spacing:4px;white-space:nowrap}
+.trailCanvas{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pixelated;border:2px solid #728575;border-radius:12px;background:#d1dcca;box-shadow:0 3px 0 #b5b79c;touch-action:manipulation;cursor:pointer;box-sizing:border-box}
+.trailCanvas:focus-visible,.trailChoice:focus-visible{outline:3px solid #c0804a;outline-offset:3px}
+.trailMessage{margin:11px 0 9px;min-height:1.5em;font-size:13px;line-height:1.5;font-weight:700}
+.trailPerfect{margin:0 0 10px;padding:6px 10px;border:1px solid #d5bd79;border-radius:20px;background:#fff0bd;color:#786034;font-size:12px;font-weight:800}.trailPerfect[hidden]{display:none}
+.trailChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trailChoices .trailChoice{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:49px;padding:8px 4px;border:2px solid #6c8065;border-radius:10px;background:#f4efd6;box-shadow:0 3px #a5b190;color:#415c49;font:inherit;font-size:14px;font-weight:800;touch-action:manipulation;cursor:pointer}
+.trailChoice b{font-size:23px;line-height:1}.trailChoices .trailChoice:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px #a5b190;background:#e6eac9}.trailChoices .trailChoice:disabled{opacity:.55;cursor:default}
+.trailNote{margin:10px 0 0;color:#6b7b62;font-size:11px;line-height:1.5}
+@media(max-height:500px){.trailGame{max-height:calc(100dvh - 118px)}.trailCanvas{width:min(100%,260px);margin:auto}.trailMessage{margin:8px 0}.trailTop{margin-bottom:5px}.trailNote{margin-top:7px}}
+@media(prefers-reduced-motion:reduce){.trailChoice{transition:none!important}}

@@ -1,26 +1,28 @@
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=hearth12';
-import {painter,darkness} from './town-art.js?v=hearth12';
-import {panel,icons,icon,atlas} from './town-ui.js?v=hearth12';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=garden13';
+import {painter,darkness} from './town-art.js?v=garden13';
+import {panel,icons,icon,atlas} from './town-ui.js?v=garden13';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=hearth12';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=hearth12';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=garden13';
 import {editor,portrait} from './town-portrait.js?v=hearth12';
-import {places} from './town-places.js?v=hearth12';
+import {places} from './town-places.js?v=garden13';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=hearth12';
-import {localProfile,activeKey} from './town-session.js?v=hearth12';
+import {accounts} from './town-accounts.js?v=garden13';
+import {localProfile,activeKey} from './town-session.js?v=garden13';
 import {initInstall,installPanel} from './town-install.js?v=hearth12';
-import {hiding} from './town-hide.js?v=hearth12';
-import {feedback,privacy} from './town-feedback.js?v=hearth12';
+import {hiding} from './town-hide.js?v=garden13';
+import {feedback,privacy} from './town-feedback.js?v=garden13';
 
 import {lights} from './town-lights.js?v=hearth12';
 import {page} from './town-story.js?v=hearth12';
 import {letterPage,paintLetter,drawMail} from './town-letters.js?v=hearth12';
-import {porch} from './town-porch.js?v=hearth12';
+import {porch} from './town-porch.js?v=garden13';
 import {parseInterior,shareInterior} from './town-furnish.js?v=hearth12';
-import {markName} from './town-post.js?v=hearth12';
+import {markName} from './town-post.js?v=garden13';
+import {growing} from './town-grow-ui.js?v=garden13';
+import {parseTeam} from './town-growing.js?v=garden13';
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -56,6 +58,7 @@ let path=[],goal=null,action=null,fx=[],editing='',mode='',index=0,toastTimer,st
 let game=null;
 let climate=forecast(new Date()),preview=-1,letter=parseInvitation(location.hash,decor),visiting=false,company=null;
 const args=new URLSearchParams(location.search);
+const teamInvite=parseTeam(location.hash);
 const dashboard=window.parent!==window&&args.get('home')==='feeder';
 const {signal,toggle,controls}=feedback();
 const hide=hiding({get:()=>state,change,signal,toast});
@@ -63,6 +66,8 @@ const inside=places({get:()=>state,interior:()=>visiting?guestRoom:state.interio
 const nativeApp=window.__TAIL_TOWN_NATIVE__===true;
 const siteBase=nativeApp?'https://citrus-13.github.io/dog-afternoon/town.html':location.href;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const growth=growing({get:()=>state,change,popup,body,signal,reduce:reduced,siteBase,icon,
+  shareButtons:navigator.share||nativeApp?'<button class="row" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':''});
 let guestRoom=null;
 const porchUI=porch({get:()=>state,change,popup,body,close,toast,enter,inside,visiting:()=>visiting?letter:null,
   visit:incoming=>{letter=incoming;acceptLetter();},share:showShare,icon,signal,reduce:reduced.matches});
@@ -276,9 +281,9 @@ function release(){
 function stop(){
   goal=action=null;path=[];hero.pose='idle';
 }
-function close(){if(dialog.open)dialog.close();mode='';$('#machine').hidden=true;}
+function close(){growth.leave();if(dialog.open)dialog.close();mode='';$('#machine').hidden=true;}
 function popup(title,html){
-  stop();release();mode='';$('#machine').hidden=true;
+  growth.leave();stop();release();mode='';$('#machine').hidden=true;
   $('#heading').textContent=title;body.innerHTML=html;icons(body);
   for(const node of body.querySelectorAll('[data-card]'))renderCard(node,node.dataset.card,state.life.cards[node.dataset.card]);
   for(const canvas of body.querySelectorAll('canvas[data-icon="hana"],canvas[data-icon^="wear-"]')){
@@ -440,6 +445,14 @@ function clickAction(command){
   if(['story','storyGo','storyTurn','otherRoute','bell','archive','stamp','memory','ending','branch','restLights'].includes(type)){
     advanceBook(type,id);return;
   }
+  if(['grow','pack','dailyPack'].includes(type)){
+    if(visiting||dashboard){toast('回自己的小镇再出发吧');return;}
+    if(type==='grow')growth.book();
+    else if(type==='dailyPack')growth.board();
+    else if(id!==undefined&&state.post[Number(id)])growth.team(state.post[Number(id)]);
+    else growth.choose();
+    return;
+  }
   if(type==='glow'){if(inside.live())inside.enter('');playLights();return;}
   if(type==='hideExit'){hide.exit();$('#toast').classList.remove('show');return;}
   if(type==='scent'){hide.sniff();return;}
@@ -454,7 +467,7 @@ function clickAction(command){
     case 'cancel':if(game)endBall();else arrange('');break;
     case 'map':case 'today':case 'friends':case 'bag':show(type);break;
     case 'account':if(!dashboard)account?.open();break;
-    case 'privacy':popup('隐私与存档',nativeApp?'<article class="privacy"><p>这份进度保存在本机。照片只在本机取色。卸载前请导出存档副本。</p><p>只有主动分享邀请时，链接才会带上随机门牌、昵称、外观、布置和所选爪印。请勿公开存档副本。</p><p>喂食只使用虚拟粮。</p></article><button class="row" data-action="account">返回本机存档</button>':privacy);break;
+    case 'privacy':popup('隐私与存档',nativeApp?'<article class="privacy"><p>这份进度保存在本机。照片只在本机取色。卸载前请导出存档副本。</p><p>只有主动分享邀请时，链接才会带上随机门牌、昵称、外观、布置、任务编号或所选爪印。请勿公开存档副本。</p><p>喂食只使用虚拟粮。</p></article><button class="row" data-action="account">返回本机存档</button>':privacy);break;
     case 'toggle':toggle(id);weatherPanel();body.querySelector('[data-action="toggle:'+id+'"]')?.focus();break;
     case 'hide':
       stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));break;
@@ -545,7 +558,7 @@ document.addEventListener('click',e=>{
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close();
   }
 });
-dialog.addEventListener('cancel',()=>{mode='';});
+dialog.addEventListener('cancel',()=>{growth.leave();mode='';});
 
 const hits=new Map();
 function hotspots(){
@@ -743,13 +756,14 @@ window.addEventListener('storage',e=>{
 });
 window.addEventListener('pagehide',syncPosition);
 window.addEventListener('hashchange',()=>{
-  const incoming=parseInvitation(location.hash,decor);
+  const incoming=parseTeam(location.hash)||parseInvitation(location.hash,decor);
   if(!incoming||dashboard)return;
   if(hide.live())hide.exit();
   if(glow.live())leaveLights();
   if(inside.live())inside.enter('');
   if(editing)arrange('');
-  endBall();visiting=false;letter=incoming;company=null;hud();openLetter();
+  endBall();visiting=false;letter=incoming.job?null:incoming;company=null;hud();
+  if(incoming.job)growth.incoming(incoming);else openLetter();
 });
 window.addEventListener('pageshow',e=>{if(e.persisted){stop();homeGift();}});
 document.addEventListener('visibilitychange',()=>{
@@ -772,12 +786,16 @@ if(window.top===window){
   $('#account').hidden=false;
 }else document.body.classList.add('embedded');
 if(dashboard){feeder.selectDog(args.get('dog'));enter('home');}
+else if(teamInvite)growth.incoming(teamInvite);
 else if(letter)openLetter();
 else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches){
   installPanel(popup);
   const clean=new URL(location.href);clean.searchParams.delete('install');history.replaceState(null,'',clean);
 }
 else if(args.get('place')==='home')enter('home');
+else if(args.get('place')==='pack')growth.choose();
+else if(args.get('place')==='grow')growth.book();
+else if(args.get('place')==='daily')growth.board();
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
 else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点右上角的信，陪我去贝壳湾',3800);
 requestAnimationFrame(ms=>{
@@ -841,11 +859,12 @@ function joinInvite(){
   try{
     const url=new URL($('#received').value.trim(),location.href);
     if(url.origin===new URL(siteBase).origin&&['./town.html','./','./index.html'].some(p=>new URL(p,siteBase).pathname===url.pathname))
-      incoming=parseInvitation(url.hash,decor);
+      incoming=parseTeam(url.hash)||parseInvitation(url.hash,decor);
   }catch{}
   if(!incoming){$('#inviteError').textContent='链接不完整，请复制完整的小镇链接';return;}
   if(inside.live())inside.enter('');
-  visiting=false;company=null;letter=incoming;hud();openLetter();
+  visiting=false;company=null;letter=incoming.job?null:incoming;hud();
+  if(incoming.job)growth.incoming(incoming);else openLetter();
 }
 async function copyLink(){
   const input=$('#invite');
