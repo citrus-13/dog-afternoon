@@ -1,9 +1,9 @@
-import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=mobile1';
-import {drawHouse} from './town-houses.js?v=mobile1';
-import {drawItem,drawDecor,drawCrop} from './town-items.js?v=mobile1';
-import {drawDog} from './town-dogs.js?v=bond1';
-import {stage,activeSpots,wish} from './town-state.js?v=bond1';
-import {landscape,precipitation} from './town-weather.js?v=mobile1';
+import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=release10';
+import {drawHouse} from './town-houses.js?v=release10';
+import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
+import {drawDog} from './town-dogs.js?v=release10';
+import {stage,activeSpots,wish} from './town-state.js?v=release10';
+import {landscape,precipitation} from './town-weather.js?v=release10';
 
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){

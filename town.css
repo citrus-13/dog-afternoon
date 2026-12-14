@@ -151,3 +151,43 @@ dialog.wood{max-height:min(90dvh,calc(100dvh - var(--top) - var(--bottom)))}
   #visitBar{right:max(12px,env(safe-area-inset-right))}
 }
 @media(max-width:350px){.phoneActions canvas{display:none}.phoneActions .row{padding-inline:3px}}
+
+/* Only the current play surface should receive touches or keyboard focus. */
+.hunting main>:not(#hunt,#toast,dialog),.inside #updateGame,#hud[hidden]~#updateGame{display:none}
+#updateGame{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--top) + 128px);padding:10px 12px;color:#3b4e23;background:#d3eb86}
+#hunt{position:absolute;inset:0;touch-action:none}
+#hunt canvas{width:100%;height:100%;pointer-events:auto}
+#hunt>*:not(canvas){position:absolute}
+#hunt [data-bush]{transform:translate(-50%,-50%);border-radius:42%;touch-action:manipulation}
+#huntStatus,#hunt [data-action=hideExit]{top:var(--top);min-height:44px;display:grid;place-items:center;padding:0 16px}
+#huntStatus{right:max(12px,env(safe-area-inset-right));font-variant-numeric:tabular-nums}
+#hunt [data-action=hideExit]{left:max(12px,env(safe-area-inset-left))}
+#scent{bottom:var(--bottom);left:50%;transform:translateX(-50%);min-height:53px;min-width:132px;background:#ffcd6d;font-size:17px}
+@media (max-height:540px) and (orientation:landscape){
+ #scent{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;min-width:94px}
+ #placeNav:has(button:nth-child(5)){left:auto;right:max(9px,env(safe-area-inset-right));transform:none;display:grid;grid-template-columns:repeat(2,1fr);padding:3px;bottom:var(--bottom)}
+ #placeNav:has(button:nth-child(5)) button{width:clamp(47px,9vw,66px);min-height:48px}
+ #placeNav:has(button:nth-child(5)) button:last-child{grid-column:span 2;width:auto}
+ #placeNav:has(button:nth-child(5)) button:before{display:none}
+ #toast{bottom:calc(var(--bottom) + 44px);max-width:62vw}
+ .hunting #toast{bottom:var(--bottom)}
+}
+.privacy{padding:0 4px;line-height:1.55;font-size:14px}
+.privacy h2{color:#77411f;margin:6px 0}
+.privacy p{margin:0 0 11px;font-weight:500}
+.privacy a{text-decoration:underline}
+.switches button[aria-checked=true]{border-color:#688347;background:#d9ec9e}
+.switches:empty{display:none}
+#content .row small{color:#774221}
+#content .primary small{color:#3d5526}
+#content #owner{overflow-wrap:anywhere;min-width:0}
+#content .row>span{overflow-wrap:anywhere;min-width:0}
+header h1{overflow-wrap:anywhere;min-width:0}
+header button{flex-shrink:0}
+@media (prefers-reduced-motion: reduce){
+ #toast,button,dialog{transition:none!important;animation:none!important}
+}
+#startup{position:fixed;inset:0;z-index:12;display:grid;place-content:center;justify-items:center;gap:12px;background:#344939;color:var(--cream);font-size:22px;letter-spacing:3px}
+#startup img{image-rendering:pixelated;border-radius:20px;box-shadow:0 4px #203624}
+#startup a{position:absolute;top:calc(50% + 94px);left:50%;transform:translateX(-50%);padding:11px 20px;font-size:15px;letter-spacing:0;color:var(--ink);visibility:hidden;animation:retry 0s 7s forwards}
+@keyframes retry{to{visibility:visible}}

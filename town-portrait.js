@@ -1,9 +1,10 @@
-import {drawDog} from './town-dogs.js?v=bond1';
-import {sampleCoat,breeds,defaultDog,pet,petName,birthday} from './town-life.js?v=bond1';
+import {drawDog} from './town-dogs.js?v=release10';
+import {sampleCoat,breeds,defaultDog,pet,petName,birthday} from './town-life.js?v=release10';
 
 export function portrait(canvas,dog,scarf,pose='idle',time=.2,dir='down'){
-  canvas.width=canvas.height=40;
+  if(canvas.width!==40||canvas.height!==40)canvas.width=canvas.height=40;
   const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
+  g.clearRect(0,0,40,40);
   drawDog(g,dog.breed,20,36,{pet:dog,scarf,pose,time,dir});
 }
 
@@ -34,11 +35,14 @@ export function editor(root,s,onSave){
     const colors=draft.colors||['#ebe5da','#8892a6','#faf5e8'];
     swatches.forEach((v,i)=>v.value=colors[i]);$('#blaze').checked=draft.blaze;
   }
+  let lastFrame=-100;
   function preview(t){
     if(!root.contains(name)||!root.closest('dialog')?.open)return;
+    requestAnimationFrame(preview);
+    if(t-lastFrame<55)return;
+    lastFrame=t;
     const k=Math.floor(t/1750)%4;
     portrait($('.preview canvas'),draft,s.scarf,k%2?'walk':'idle',t/1000,['down','right','down','left'][k]);
-    requestAnimationFrame(preview);
   }
   function crop(){
     if(!img)return;
@@ -58,13 +62,13 @@ export function editor(root,s,onSave){
     const url=URL.createObjectURL(f);
     try{
       const data=new Image();data.src=url;await data.decode();
-      if(order!==load||!root.contains(name))return;
+      if(order!==load||!root.contains(name)||!root.closest('dialog')?.open)return;
       if(Math.min(data.width,data.height)<24)throw Error('small');
       img=data;zoom.value=1;offset={x:0,y:0};crop();
       $('.photo span').hidden=true;canvas.hidden=false;$('.crop').hidden=false;
       msg.textContent='拖动照片，让狗脸居中填满方框';
       if(name.value==='哈娜'){name.value='';name.placeholder='小狗名字';}
-    }catch{msg.textContent='读不到这张图片，请换一张 JPG 或 PNG';}
+    }catch{if(order===load)msg.textContent='读不到这张图片，请换一张 JPG 或 PNG';}
     finally{URL.revokeObjectURL(url);}
   };
   $('#replace').onclick=()=>file.click();

@@ -199,7 +199,7 @@ function raisedPaw(p,left){
     'ollrrrllo','.olrrrlo.','.owlllwo.','..ooooo..'],x,-15,{r:'#d58072'});
 }
 function headGesture(p,pose,hy,side=false) {
-  p.ox=Math.round(p.lean*(pose==='offer-ear'?3:pose.startsWith('pet-')?2:0));
+  p.ox=Math.round(p.lean*(pose==='offer-ear'?3:pose.startsWith('pet-')||pose==='idle'?2:0));
   p.oy=0;
   p.head={x:p.ox+(side?2:-4),y:hy-(side?2:4)};
 }

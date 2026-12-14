@@ -1,8 +1,8 @@
-import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=mobile2';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=bond1';
-import {encodeSave,decodeSave} from './town-backup.js?v=bond1';
-import {key} from './town-state.js?v=bond1';
-import {portrait} from './town-portrait.js?v=bond1';
+import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=release10';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=release10';
+import {encodeSave,decodeSave} from './town-backup.js?v=release10';
+import {key} from './town-state.js?v=release10';
+import {portrait} from './town-portrait.js?v=release10';
 
 const $=q=>document.querySelector(q);
 const button=(id,label,primary=false)=>'<button type="button" class="row'+(primary?' primary':'')+'" data-account="'+id+'">'+label+'</button>';
@@ -24,11 +24,13 @@ const errors={
 function explain(err){return errors[err?.code]||'操作未完成，本机进度仍在。请检查网络或重试';}
 
 export function accounts({slot,popup,syncPosition,toast}){
-  let api,loading,user,working=false,mode='home',files=[],pending=null,updateTimer,writing,conflict=false;
+  let api,loading,user,working=false,mode='home',files=[],pending=null,updateTimer,writing,conflict=false,authEpoch=0,readEpoch=0;
   let status=slot?.id?'检查云存档…':'游客 · 本机保存';
   const root=()=>document.querySelector('dialog[open] #accountPage');
   const owns=()=>!!slot?.id&&user?.uid===slot.id&&user.emailVerified;
   const canWrite=()=>owns()&&!conflict&&localStorage.getItem(activeKey)===slot.id;
+  const current=(uid,epoch)=>user?.uid===uid&&user.emailVerified&&authEpoch===epoch;
+  function requireCurrent(uid,epoch){if(!current(uid,epoch))throw Object.assign(Error(),{code:'sign-in'});}
   function showStatus(s){
     status=s;
     if($('#syncStatus'))$('#syncStatus').textContent=s;
@@ -57,16 +59,19 @@ export function accounts({slot,popup,syncPosition,toast}){
     if(!canWrite())return;
     if(!navigator.onLine){showStatus('离线 · 进度保存在本机');return;}
     writing=(async()=>{
+      const epoch=authEpoch;
       try{
         const {text,rev,dirty}=syncState(slot);
         if(dirty){
           showStatus('正在备份…');
           const next=await api.write(slot.id,rev,text);
+          if(!current(slot.id,epoch)||localStorage.getItem(activeKey)!==slot.id)return;
           synced(slot,next,text);
         }
         if(syncState(slot).dirty){queue();showStatus('本机有新进度');}
         else showStatus('已同步 · 保留最近 5 份历史');
       }catch(err){
+        if(!current(slot.id,epoch))return;
         if(err.code==='conflict')conflict=true;
         showStatus(explain(err));throw err;
       }
@@ -74,21 +79,29 @@ export function accounts({slot,popup,syncPosition,toast}){
     try{return await writing;}finally{writing=null;}
   }
   async function checkCloud(){
-    if(!owns()||!navigator.onLine){if(slot?.id)showStatus('本机保存 · 待联网同步');return;}
+    if(!owns()||localStorage.getItem(activeKey)!==slot.id)return;
+    if(!navigator.onLine){showStatus('本机保存 · 待联网同步');return;}
+    const epoch=authEpoch,ticket=++readEpoch;
     try{
+      if(writing)await writing.catch(()=>{});
+      if(!current(slot.id,epoch)||ticket!==readEpoch)return;
+      const before=syncState(slot).rev;
       const data=await api.read(slot.id);
-      if(!owns())return;
+      if(!current(slot.id,epoch)||ticket!==readEpoch||localStorage.getItem(activeKey)!==slot.id)return;
+      // A slow read can predate an upload. Re-read after that write settles.
+      if(writing){await writing.catch(()=>{});return checkCloud();}
       const {rev,text,dirty}=syncState(slot);
+      if(rev!==before)return checkCloud();
       if(data?.payload===text){synced(slot,data.revision,text);conflict=false;}
       else if((data?.revision??0)!==rev){
         conflict=true;showStatus('云端版本不同 · 请选择存档');return;
       }else if(dirty){await upload();return;}
       showStatus('已同步 · 保留最近 5 份历史');
-    }catch(err){showStatus(explain(err));}
+    }catch(err){if(current(slot.id,epoch)&&ticket===readEpoch)showStatus(explain(err));}
   }
   function start(){
     if(!loading)loading=connect((u,client)=>{
-      api=client;user=u;
+      api=client;user=u;authEpoch++;readEpoch++;
       if(slot?.id&&!owns())showStatus('尚未同步 · 请登录原账号');
       if(!slot?.id&&!u)showStatus('游客 · 本机保存');
       if(!slot?.id&&u)showStatus('本机游客进度 · 未绑定');
@@ -139,7 +152,7 @@ export function accounts({slot,popup,syncPosition,toast}){
       if(slot)html+='<hr>'+actions;
       if(user)html+=button('logout','退出登录');
       html+='<button type="button" class="textAction" data-action="install">安装与离线</button>'+
-        '<details><summary>存档与隐私</summary>'+note('登录使用 Firebase。选择绑定后自动同步狗狗资料、生日、成长和小镇进度。照片留在设备，喂食记录和设备设置不上传。退出后切换为游客，本机仍保留该账号的离线存档。')+'</details>';
+        '<button type="button" class="textAction" data-action="privacy">隐私说明</button>';
     }
     popup(heading,'<div id="accountPage">'+(isSimulator?note('本机模拟环境'):'')+html+'<p class="detail" role="status" id="accountMessage"></p></div>');
     if($('#profilePic')){
@@ -168,16 +181,17 @@ export function accounts({slot,popup,syncPosition,toast}){
     });
   }
   async function choose(link){
-    const uid=user.uid;
+    const uid=user.uid,epoch=authEpoch;
     const dest=profile(localStorage,uid);
     if(writing)await writing.catch(()=>{});
     const remote=await api.read(uid);
-    if(user?.uid!==uid||!root())return;
+    if(!current(uid,epoch)||!root())return;
     const revision=remote?.revision||0;
     const onThisDevice=!!dest.getItem(key);
     const openLocal=async text=>{
-      if(user?.uid!==uid)throw Error();
+      requireCurrent(uid,epoch);
       const next=await api.write(uid,revision,text);
+      requireCurrent(uid,epoch);
       if(!onThisDevice)restore(dest,text);
       synced(dest,next,text);activate(uid);
     };
@@ -191,7 +205,7 @@ export function accounts({slot,popup,syncPosition,toast}){
       preview(text,'绑定我的小镇','使用这份进度建立云存档。游客进度也会留在本机。','开始同步',()=>openLocal(text));
       return;
     }
-    files=[remote,...remote.history].map(item=>({...item,uid,revision}));
+    files=[remote,...remote.history].map(item=>({...item,uid,revision,epoch}));
     render('versions');
   }
   async function run(action,file){
@@ -237,17 +251,19 @@ export function accounts({slot,popup,syncPosition,toast}){
         await upload();return;
       }
       if(action==='keepLocal'){
-        const {uid,revision}=files[0],dest=profile(localStorage,uid),text=encodeSave(dest);
+        const {uid,revision,epoch}=files[0],dest=profile(localStorage,uid),text=encodeSave(dest);
         preview(text,'保留本机进度','更新云端，上一份云存档会进入历史版本。','更新云端',async()=>{
-          const next=await api.write(uid,revision,text);synced(dest,next,text);activate(uid);
+          requireCurrent(uid,epoch);
+          const next=await api.write(uid,revision,text);requireCurrent(uid,epoch);synced(dest,next,text);activate(uid);
         });return;
       }
       if(action.startsWith('version')){
-        const {payload,uid,revision}=files[Number(action.slice(7))];
+        const {payload,uid,revision,epoch}=files[Number(action.slice(7))];
         preview(payload,'恢复云存档','先保存当前账号的本机副本，再用这份进度继续。','使用这份',async()=>{
-          if(uid!==user?.uid)throw Error();
+          requireCurrent(uid,epoch);
           const dest=profile(localStorage,uid);
           const next=await api.write(uid,revision,payload);
+          requireCurrent(uid,epoch);
           restore(dest,payload);synced(dest,next,encodeSave(dest));activate(uid);
         });
       }

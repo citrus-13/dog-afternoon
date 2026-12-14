@@ -1,4 +1,4 @@
-import {learn,readHabits} from './town-bond.js?v=bond1';
+import {learn,readHabits} from './town-bond.js?v=release10';
 // Only small, public appearance fields can travel with a guest. The full save,
 // birthday, food history, home device identifiers and photos never travel.
 export const breeds=['hana','puff','corgi','bear'];
@@ -82,12 +82,20 @@ export function restoreLife(raw){
     crown:raw?.crown===true&&Object.keys(cards).length>=3,birthday:birthday(raw?.birthday),guest:raw?.guest?.name?pet(raw.guest):null,
     shells:shells.filter(id=>raw?.shells?.includes?.(id)),excavated:safe(raw?.excavated),
     best:Math.min(6,safe(raw?.best)),ribbons:safe(raw?.ribbons),parties:safe(raw?.parties),
+    seekDay:safe(raw?.seekDay),seekWins:safe(raw?.seekWins),
     partyDay:safe(raw?.partyDay),raceDay:safe(raw?.raceDay),visitDay:safe(raw?.visitDay)};
 }
 export function livingAction(s,a,date){
   const l=s.life;
   switch(a.type){
     case 'learn':return learn(l,a.gesture);
+    case 'found':{
+      if(a.wins!==l.seekWins||a.hits!==3||!['puff','corgi','bear'].includes(a.id))return;
+      const first=l.seekDay!==s.day;
+      l.seekDay=s.day;l.seekWins++;
+      if(first){s.bones+=5;s.bonds[a.id]=Math.min(10,s.bonds[a.id]+1);}
+      return first?5:true;
+    }
     case 'crown':
       if(Object.keys(l.cards).length<3)return;
       l.crown=!l.crown;return true;

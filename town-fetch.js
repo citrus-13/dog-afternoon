@@ -4,7 +4,8 @@ export const returnSpot={x:240,y:305};
 
 // Keep throws inside the playable rug and clear of the bowl and party table.
 export function landingPoint(pt){
-  const x=clamp(pt.x,153,328),y=clamp(pt.y,257,358);
+  const x=clamp(Number.isFinite(pt?.x)?pt.x:toyStart.x,153,328),
+    y=clamp(Number.isFinite(pt?.y)?pt.y:toyStart.y,257,358);
   if(Math.abs(x-174)<24&&Math.abs(y-321)<19)return {x,y:y<321?301:341};
   return {x,y};
 }

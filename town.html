@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#344939">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="尾巴镇">
   <title>尾巴镇 · 哈娜的小日子</title>
   <meta property="og:title" content="尾巴镇 · 哈娜的小日子">
   <meta property="og:description" content="和哈娜一起种菜、挖宝，约狗狗邻居去散步。">
@@ -16,7 +20,7 @@
   <link rel="manifest" href="./town.webmanifest">
   <link rel="apple-touch-icon" href="./assets/town-180.png">
   <link rel="icon" href="./assets/town-192.png">
-  <link rel="stylesheet" href="./town.css?v=mobile1">
+  <link rel="stylesheet" href="./town.css?v=release10">
 </head>
 <body>
   <main>
@@ -36,6 +40,16 @@
       <i></i>
     </button>
     <button class="wood" id="visitBar" data-action="share" hidden></button>
+    <button class="wood" id="updateGame" hidden>更新游戏</button>
+    <div id="hunt" hidden>
+      <canvas aria-hidden="true"></canvas>
+      <button class="wood" data-action="hideExit">‹ 小镇</button>
+      <span class="wood" id="huntStatus" role="status"></span>
+      <button data-bush="0" aria-label="左边的花丛"></button>
+      <button data-bush="1" aria-label="中间的花丛"></button>
+      <button data-bush="2" aria-label="右边的花丛"></button>
+      <button id="scent" class="wood" data-action="scent"></button>
+    </div>
     <canvas id="place" hidden aria-label="狗狗活动场景"></canvas>
     <div id="inside" hidden>
       <button class="wood" data-action="exit">‹ 小镇</button>
@@ -60,6 +74,12 @@
       </section>
     </dialog>
   </main>
-  <script type="module" src="./town.js?v=bond1"></script>
+  <div id="startup" role="status">
+    <img alt="" src="./assets/town-192.png" width="82" height="82">
+    <strong>尾巴镇</strong>
+    <a class="wood" href="">重新打开</a>
+    <noscript>请启用 JavaScript</noscript>
+  </div>
+  <script type="module" src="./town.js?v=release10"></script>
 </body>
 </html>

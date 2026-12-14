@@ -4,7 +4,7 @@ const palettes=[
   [[128,171,186],[231,243,241],[75,120,143],[242,249,250]]
 ];
 const motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
-function seasonal(source,season,tree){
+export function seasonal(source,season,tree){
   if(season===1)return source;
   const c=document.createElement('canvas');c.width=source.width;c.height=source.height;
   const g=c.getContext('2d');g.drawImage(source,0,0);

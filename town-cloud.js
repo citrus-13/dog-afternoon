@@ -1,4 +1,4 @@
-import {firebaseConfig} from './town-config.js?v=mobile1';
+import {firebaseConfig} from './town-config.js?v=release10';
 
 const local=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)
   &&new URLSearchParams(location.search).get('emulator')==='1';

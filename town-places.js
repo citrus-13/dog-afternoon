@@ -1,17 +1,17 @@
-import {drawDen,drawToy} from './town-den.js?v=bond1';
-import {preference} from './town-bond.js?v=bond1';
-import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=bond1';
-import {drawPark,drawObstacle} from './town-park.js?v=mobile1';
-import {drawCoast,drawBeachItem} from './town-coast.js?v=mobile1';
-import {drawDog} from './town-dogs.js?v=bond1';
-import {drawItem} from './town-items.js?v=mobile1';
-import {heart} from './town-art.js?v=bond1';
-import {precipitation} from './town-weather.js?v=mobile1';
-import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=bond1';
-import {friends} from './town-world.js?v=mobile1';
+import {drawDen,drawToy} from './town-den.js?v=release10';
+import {preference} from './town-bond.js?v=release10';
+import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
+import {drawPark,drawObstacle} from './town-park.js?v=release10';
+import {drawCoast,drawBeachItem} from './town-coast.js?v=release10';
+import {drawDog} from './town-dogs.js?v=release10';
+import {drawItem} from './town-items.js?v=release10';
+import {heart} from './town-art.js?v=release10';
+import {precipitation} from './town-weather.js?v=release10';
+import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=release10';
+import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=bond1';
+import {icons,icon} from './town-ui.js?v=release10';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -34,6 +34,12 @@ export function touchRegion(point,dog,scale=1.35){
   if(x > 8 && y < -7)return 'tail';
   return y < -19?'head':'back';
 }
+// Use the canvas bounds rather than the window: browser chrome and landscape
+// layouts can give the drawing surface a different origin or size.
+export function roomPoint(event,rect,width,height){
+  return {x:(event.clientX-rect.left)*width/rect.width-Math.round(width/2-240),
+    y:(event.clientY-rect.top)*height/rect.height-Math.round(height/2-260)};
+}
 export function idleMood(breed,turn=0){
   const moods={hana:['approach','ball','curl'],puff:['ball','approach','curl'],corgi:['ball','ball','approach'],bear:['curl','approach','ball']};
   return (moods[breed]||moods.hana)[Math.max(0,Math.floor(turn))%3];
@@ -53,7 +59,7 @@ function pup(g,d,t,z=0,large=1){
     carrying:d.carrying,lean:d.lean,pressure:d.pressure,scarf:d.scarf||d.pet?.scarf||d.id});
   g.restore();
 }
-export function places({get,change,toast,popup,homeGift,close,visiting,storage}){
+export function places({get,change,toast,popup,homeGift,close,visiting,storage,signal=()=>{}}){
   const $=sel=>document.querySelector(sel);
   const scene=$('#place'),g=scene.getContext('2d',{alpha:false}),tools=$('#inside'),bar=$('#placeNav');
   const care=new DogCare({storage}),bowls={sheepdog:new YardMeals({storage}),town_pet:new YardMeals({customPet:true,storage})};
@@ -66,12 +72,17 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   let zone='',d,guest,party,blown,food=0,aim=false,target=null,toy=null,motion=null,fx=[],t=0,round=null,pressed=null;
   let w=0,h=0,loading=false,token=0,digId=-1;
   let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1;
-  let ball=toyStart,contact=null;
+  let ball={...toyStart},contact=null,focus=null;
   const scale=()=>party||guest?1.35:homeScale;
   const likes=()=>preference(get().life);
   const learn=gesture=>{if(!visiting())change('learn',{gesture});};
   const live=()=>!!zone;
+  function clearContact(){
+    const id=pressed?.id;pressed=contact=null;
+    if(id!==undefined)try{scene.releasePointerCapture?.(id);}catch{}
+  }
   function size(){
+    clearContact();focus=null;
     const a=innerWidth/innerHeight;
     const k=Math.min(innerWidth/250,innerHeight/356);
     w=scene.width=Math.round(innerWidth/k);h=scene.height=Math.round(innerHeight/k);
@@ -93,9 +104,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     icons(bar);
   }
   function enter(name,visitor){
-    close();token++;loading=false;zone=name;guest=visitor;
-    target=motion=toy=round=pressed=contact=null;ball=toyStart;fx=[];party=false;blown=false;aim=false;digId=-1;
-    d={x:240,y:294,pose:'idle',dir:'down',look:0};idleAt=t+9;idleTurn=0;ambient=false;
+    close();clearContact();focus=null;token++;loading=false;zone=name;guest=visitor;
+    target=motion=toy=round=pressed=contact=null;ball={...toyStart};fx=[];party=false;blown=false;aim=false;digId=-1;
+    d={x:240,y:294,pose:'idle',dir:'down',look:0,lean:0};idleAt=t+9;idleTurn=0;ambient=false;
     scene.hidden=tools.hidden=!name;
     document.body.classList.toggle('inside',!!name);
     if(!name)return;
@@ -149,7 +160,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     const k=scale();
     return {x:d.x+side*10.5*k,y:d.y-10.5*k};
   }
-  function highFive(pt){
+  function highFive(pt,feedback=false){
     if(motion?.swap)return true;
     if(d.pose!=='paw'||d.dir!=='down')return false;
     const {round=1,side=1,active=false}=motion?.paw||{};
@@ -158,6 +169,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
       if(active&&dist(pt,pad(-side))<=reach){d.look=-side;return true;}
       return false;
     }
+    if(feedback)signal('paw');
     fx.push({id:'heart',start:t,...goal});
     if(round===3){
       learn('paw');record('paw',{rounds:3});hearts();d.lean=d.look=0;
@@ -232,7 +244,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   }
   function stopFetch(){
     if(!toy)return;
-    ball=toy.phase==='carry'?landingPoint({x:d.x+12,y:d.y+9}):{x:ball.x,y:ball.y};
+    const resting=toy.phase==='carry'?{x:d.x+12,y:d.y+9}:
+      toy.phase==='fly'?ballAt(toy.flight,(t-toy.start)/toy.flight.duration):ball;
+    ball=landingPoint(resting);
     d.carrying=false;d.dir='down';d.pose='idle';toy=motion=target=null;
   }
   function fetchBall(thrown,pt=ball){
@@ -352,8 +366,8 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(a==='exit'){if(!loading)enter('');else toast('等狗狗吃完这一口');return true;}
     if(loading)return true;
     if(['stroke','nap','party','meal','portion','toy','five'].includes(a)){
-      stopFetch();pressed=contact=null;
-      if(ambient){target=motion=null;d.pose='idle';d.pressure=undefined;ambient=false;}
+      stopFetch();clearContact();
+      target=motion=null;d.pose='idle';d.pressure=undefined;d.look=d.lean=0;ambient=false;
       idleAt=t+9;
       if(party&&a!=='party'){party=false;label();}
     }
@@ -384,10 +398,22 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     }
     return true;
   }
-  function pos(e){return {x:240+(e.clientX/innerWidth-.5)*w,y:260+(e.clientY/innerHeight-.5)*h};}
+  function pos(e){
+    const rect=scene.getBoundingClientRect?.()||{left:0,top:0,width:innerWidth,height:innerHeight};
+    return roomPoint(e,rect,w,h);
+  }
+  function watch(e,pt){focus={...pt,until:e.pointerType==='mouse'?Infinity:t+1.6};}
+  function gaze(dt){
+    if(zone!=='home'||pressed||target||motion||toy||loading||party)return;
+    const nearby=focus&&t<focus.until&&dist(focus,{x:d.x,y:d.y-40})<150;
+    const look=nearby?clamp((focus.x-d.x)/45,-1,1):0;
+    if(nearby)d.dir='down';
+    const ease=1-Math.exp(-dt*7);
+    d.look+=(look-d.look)*ease;d.lean+=(look*.65-d.lean)*ease;
+  }
   scene.onpointerdown=e=>{
-    if(loading||e.button!==0||pressed&&pressed.id!==e.pointerId)return;
-    const pt=pos(e);
+    if(!live()||loading||e.button!==0||e.isPrimary===false||pressed)return;
+    const pt=pos(e);watch(e,pt);
     if(zone==='park'){jump();return;}
     if(zone==='coast'){
       const i=mounds.findIndex(m=>dist(m,pt)<23);
@@ -397,15 +423,12 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(party){if(dist(pt,{x:240,y:212})<27)celebrate();return;}
     if(!toy&&dist(pt,ball)<16){
       target=motion=contact=null;ambient=false;d.dir='down';d.pose='bow';d.lean=d.look=0;
-      scene.setPointerCapture(e.pointerId);
+      scene.setPointerCapture?.(e.pointerId);
       pressed={id:e.pointerId,kind:'throw',...pt};
       return;
     }
     if(aim){fetchBall(true,pt);return;}
-    if(highFive(pt)){
-      if(e.pointerType==='touch'){try{globalThis.navigator?.vibrate?.(12);}catch{}}
-      return;
-    }
+    if(highFive(pt,e.pointerType==='touch'))return;
     const invitation=fx.find(a=>a.id==='wish'&&t-a.start<4&&dist(pt,a)<15);
     if(invitation){
       const wish=dailyAdventure(get());
@@ -414,10 +437,10 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     const region=touchRegion(pt,d,scale());
     if(region){
       if(!stroke(region,pt))return;
-      scene.setPointerCapture(e.pointerId);
+      scene.setPointerCapture?.(e.pointerId);
       contact=pressed={id:e.pointerId,kind:'pet',...pt,part:region,since:t,at:t,
         hit:true,force:force(e),durations:{},first:gesture(region,pt)};
-      if(e.pointerType==='touch'){try{globalThis.navigator?.vibrate?.(8);}catch{}}
+      if(e.pointerType==='touch')signal('stroke');
       return;
     }
     if(dist(pt,{x:174,y:321})<20){perform('meal');return;}
@@ -430,8 +453,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     return e.pointerType!=='mouse'&&e.pressure>0&&(e.pointerType==='pen'||e.pressure!==.5)?clamp(e.pressure,0,1):null;
   }
   scene.onpointermove=e=>{
-    if(!pressed||e.pointerId!==pressed.id)return;
-    const pt=pos(e);
+    if(!live()||e.isPrimary===false||pressed&&e.pointerId!==pressed.id)return;
+    const pt=pos(e);watch(e,pt);
+    if(!pressed)return;
     if(pressed.kind==='throw'){
       d.look=clamp((pt.x-d.x)/34,-1,1);
       pressed.end=dist(pt,pressed)>8?landingPoint(pt):null;return;
@@ -447,6 +471,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
   function release(e,cancel){
     if(pressed?.id!==e.pointerId)return;
     const input=pressed;pressed=null;
+    try{scene.releasePointerCapture?.(input.id);}catch{}
     if(input.kind==='throw'){
       d.pose='idle';d.look=0;idleAt=t+9;
       if(cancel)return;
@@ -457,10 +482,11 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
         const dominant=Object.keys(input.durations).sort((a,b)=>input.durations[b]-input.durations[a])[0];
         learn(dominant||input.first);
       }
-      contact.release=t;
+      if(contact)contact.release=t;
       if(motion)motion.until=t+.36;
     }
   }
+  scene.onpointerleave=()=>{focus=null;};
   scene.onpointerup=e=>release(e,false);
   scene.onpointercancel=scene.onlostpointercapture=e=>release(e,true);
   function petFrame(dt){
@@ -524,7 +550,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
     if(!zone)return;
     if(!paused)t+=dt;else dt=0;
     const opts={night,time:t,food,party,blown,wishes:get().life.wishes};
-    if(zone==='park'){drawPark(p,opts);track();}
+    if(zone==='park'){drawPark(p,{...opts,season:climate.season});track();}
     else{
       if(zone==='home'){
         drawDen(p,{...opts,showBall:false});
@@ -550,7 +576,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage})
       if(motion&&t>motion.until){
         const fn=motion.done;motion=null;d.pose='idle';d.dir='down';d.look=d.lean=0;d.pressure=undefined;ambient=false;fn?.();
       }
-      if(dt)idle();
+      if(dt){gaze(dt);idle();}
       const behind=zone==='home'&&!toy&&ball.y<d.y-3&&pressed?.kind!=='throw';
       if(behind)paintBall();
       pup(p,{...d,pet:dressed(),scarf:get().scarf},t,0,zone==='home'?scale():1);

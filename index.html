@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4efe6">
+  <meta name="theme-color" content="#344939">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="带上你的狗狗，一起捉迷藏、赶海、去邻居家串门。">
   <meta name="description" content="和哈娜一起在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
   <title>尾巴镇 · 哈娜的小日子</title>
   <meta property="og:title" content="尾巴镇 · 哈娜的小日子">
@@ -11,7 +14,8 @@
   <script>
     const petEntry = new URL(location.href);
     const params = petEntry.searchParams;
-    if (params.get('home') !== 'feeder' && params.get('view') !== 'pets' && petEntry.hash !== '#nutrition-journal') {
+    const careEntry = params.get('home') === 'feeder' || params.get('view') === 'pets' || petEntry.hash === '#nutrition-journal';
+    if (!careEntry) {
       const town = params.get('play') !== 'match';
       const room = new URL(town ? './town.html' : './room.html', petEntry);
       room.search = petEntry.search;
@@ -22,12 +26,14 @@
       document.title = '照顾哈娜 · 狗狗午后';
     }
   </script>
-  <link rel="icon" href="./assets/room/hana-icon.png" type="image/png">
-  <link rel="stylesheet" href="./share.css?v=hana-only-1">
-  <link rel="stylesheet" href="./nutrition.css?v=household-1">
+  <link rel="icon" href="./assets/town-192.png" type="image/png">
   <script>{const h=new Date().getHours(),p=h<6||h>=20?'night':h<8?'dawn':h<17?'day':'dusk';document.documentElement.dataset.daypart=p;document.documentElement.dataset.theme=p==='night'?'dark':'light';}</script>
 </head>
 <body>
+  <noscript>请打开 JavaScript 后重新进入尾巴镇。</noscript>
+  <template id="careEntry">
+  <link rel="stylesheet" href="./share.css?v=hana-only-1">
+  <link rel="stylesheet" href="./nutrition.css?v=household-1">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
     <symbol id="exit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
@@ -115,6 +121,13 @@
     </section>
     <p id="notice" class="sr-only" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="./app.js?v=match-1"></script>
+  </template>
+  <script type="module">
+    if(careEntry){
+      const source=document.getElementById('careEntry');
+      source.replaceWith(source.content);
+      await import('./app.js?v=match-1');
+    }
+  </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // The original guest keys continue working. Account slots cannot see one another's bowls.
-import {key} from './town-state.js?v=bond1';
+import {key} from './town-state.js?v=release10';
 import {STORAGE_KEY} from './care.js?v=match-1';
-import {encodeSave,applySave} from './town-backup.js?v=bond1';
+import {encodeSave,decodeSave,applySave} from './town-backup.js?v=release10';
 export const activeKey='tail-town.active.v1';
 export function profile(base,id='',onChange=()=>{}){
   if(id&&!/^[a-zA-Z0-9_-]{1,128}$/.test(id))throw Error('Invalid slot');
@@ -25,17 +25,27 @@ export function localProfile(onChange){
   }catch{return null;}
 }
 export function restore(slot,text){
+  // Invalid imports must not consume the last undo copy.
+  decodeSave(text);
   const before=slot.getItem(key)?encodeSave(slot):null;
   // Preserve the last working copy before touching either of the live keys.
-  if(before!==null)slot.setItem('rollback',before);
+  if(before!==null){
+    slot.setItem('rollback',before);
+    if(slot.getItem('rollback')!==before)throw Object.assign(Error('STORAGE_WRITE_FAILED'),{code:'STORAGE_WRITE_FAILED'});
+  }
   applySave(slot,text);
 }
 export function syncState(slot){
   const text=encodeSave(slot);
-  const rev=Number(slot.getItem('revision'))||0;
+  const saved=Number(slot.getItem('revision'));
+  const rev=Number.isSafeInteger(saved)&&saved>=0?saved:0;
   return {text,rev,dirty:slot.getItem('synced')!==text};
 }
 export function synced(slot,rev,text){
-  slot.setItem('synced',text);
+  if(!Number.isSafeInteger(rev)||rev<0||typeof text!=='string')throw Error('Invalid sync result');
+  // A failed revision write must never make an unsaved snapshot look clean.
   slot.setItem('revision',String(rev));
+  if(slot.getItem('revision')!==String(rev))throw Object.assign(Error('STORAGE_WRITE_FAILED'),{code:'STORAGE_WRITE_FAILED'});
+  slot.setItem('synced',text);
+  if(slot.getItem('synced')!==text)throw Object.assign(Error('STORAGE_WRITE_FAILED'),{code:'STORAGE_WRITE_FAILED'});
 }

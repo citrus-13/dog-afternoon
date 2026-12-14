@@ -1,3 +1,4 @@
+import {seasonal} from './town-weather.js?v=release10';
 /** Original pixel-art sports meadow. World: 480 × 520; feet lanes: 273 / 336.
  * The full-width arena (y=227..360) is deliberately free of fixed props.
  * No browser objects are created at import. Static art is cached lazily.
@@ -165,11 +166,18 @@ function layer(night){
   const g=c.getContext('2d');if(!g)return null;
   g.imageSmoothingEnabled=false;makeGround(g,night);cache.set(night,c);return c;
 }
+let currentSeason=1,seasonLayers=[];
+function parkLayer(dark,season){
+  if(currentSeason!==season){currentSeason=season;seasonLayers=[];}
+  const base=layer(dark);
+  if(!base||season===1||typeof document==='undefined')return base;
+  return seasonLayers[dark]??=seasonal(base,season,false);
+}
 /** Draw the fixed 480×520 scene. Preserves caller transform, alpha and styles. */
-export function drawPark(ctx,{night=0,time=0}={}){
+export function drawPark(ctx,{night=0,time=0,season=1}={}){
   const dusk=Math.max(0,Math.min(1,Number(night)||0)),t=Number.isFinite(time)?time:0;
   ctx.save();ctx.imageSmoothingEnabled=false;
-  const day=layer(0),dark=dusk?layer(1):null;
+  const day=parkLayer(0,season),dark=dusk?parkLayer(1,season):null;
   if(day){ctx.drawImage(day,0,0);if(dark){ctx.globalAlpha*=dusk;ctx.drawImage(dark,0,0);ctx.globalAlpha/=dusk;}}
   else makeGround(ctx,dusk>.5?1:0);
   // Tiny bulbs on the two garlands; twinkle changes brightness, never layout.

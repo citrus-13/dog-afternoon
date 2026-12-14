@@ -1,8 +1,8 @@
-import {drawDog} from './town-dogs.js?v=bond1';
-import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=bond1';
-import {drawItem} from './town-items.js?v=mobile1';
-import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=mobile1';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=bond1';
+import {drawDog} from './town-dogs.js?v=release10';
+import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=release10';
+import {drawItem} from './town-items.js?v=release10';
+import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=release10';
 
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
 export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
@@ -82,6 +82,7 @@ export function panel(kind,s,i,now,canSave){
       note(canSave?'进度自动保存在本机':'暂时无法存档，离开后进度可能丢失')+
       '<div class="pair phoneActions">'+button('account','diary','账号与存档')+button('install','home','安装与离线')+'</div>'];
     case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
+      button('hide','paw','捉迷藏',s.life.seekWins?'完成 '+s.life.seekWins+' 局':'一起找朋友','row primary')+
       grid(tile('coast','shell','贝壳湾')+tile('park','ball','运动会')+tile('birthday','bow','生日会')+
         tile('room','home','回家')+tile('farm','carrot','菜圃')+tile('market','biscuit','饼干铺')+
         friends.map((f,i)=>tile('visit:'+i,f.id,f.name)).join(''))];
@@ -120,6 +121,7 @@ export function panel(kind,s,i,now,canSave){
         button('gift',k,given?'今天已送过啦':'送'+names[k],given?'♥':'背包 × '+s.bag[k],'row',given||!s.bag[k])+
         (!given&&!s.bag[k]?button('farm','can','去菜圃','种'+names[k]):'')+
         button('fetch','ball','一起玩球',s.games[f.id]?'再玩一次':'好感 +1','row primary')+
+        button('hide:'+i,'paw','捉迷藏',s.life.seekDay===s.day?'再玩一次':'好感 +1')+
         button('walk','hana',s.buddy===f.id?'结束散步':'一起散步',ready?'挖宝多得 1 块':'好感达到 2','row primary',!ready))];
     }
     default:return ['哈娜',face('hana')+list(button('editor','bow','用照片生成狗狗')+button('pet','paw','摸摸头')+

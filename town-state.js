@@ -1,5 +1,5 @@
-import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=mobile1';
-import {restoreLife,livingAction,remember} from './town-life.js?v=bond1';
+import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
+import {restoreLife,livingAction,remember} from './town-life.js?v=release10';
 
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};

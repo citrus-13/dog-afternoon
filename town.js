@@ -1,17 +1,19 @@
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
-import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=mobile1';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=bond1';
-import {painter,darkness} from './town-art.js?v=bond1';
-import {panel,icons,icon,atlas} from './town-ui.js?v=bond1';
-import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=bond1';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=bond1';
-import {editor,portrait} from './town-portrait.js?v=bond1';
-import {places} from './town-places.js?v=bond1';
+import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=release10';
+import {painter,darkness} from './town-art.js?v=release10';
+import {panel,icons,icon,atlas} from './town-ui.js?v=release10';
+import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=release10';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=release10';
+import {editor,portrait} from './town-portrait.js?v=release10';
+import {places} from './town-places.js?v=release10';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=bond1';
-import {localProfile,activeKey} from './town-session.js?v=bond1';
-import {initInstall,installPanel} from './town-install.js?v=mobile1';
+import {accounts} from './town-accounts.js?v=release10';
+import {localProfile,activeKey} from './town-session.js?v=release10';
+import {initInstall,installPanel} from './town-install.js?v=release10';
+import {hiding} from './town-hide.js?v=release10';
+import {feedback,privacy} from './town-feedback.js?v=release10';
 
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
@@ -49,7 +51,9 @@ let game=null;
 let climate=forecast(new Date()),preview=-1,letter=parseInvitation(location.hash,decor),visiting=false,company=null;
 const args=new URLSearchParams(location.search);
 const dashboard=window.parent!==window&&args.get('home')==='feeder';
-const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot});
+const {signal,toggle,controls}=feedback();
+const hide=hiding({get:()=>state,change,signal,toast});
+const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot,signal});
 let paired=false,allowed=false;
 const feeder=bindHouseholdMeals({panel:$('#paired'),button:$('#real'),status:$('#report'),requireReady:true,
   onBowl:()=>toast('家庭面板收到出粮报告'),
@@ -93,7 +97,7 @@ function syncPosition(){refresh();save();}
 function change(type,params={}){
   refresh();
   const result=act(state,{type,...params},Date.now());
-  if(result)save();
+  if(result){save();signal(type);}
   return result;
 }
 function homeGift(){
@@ -135,6 +139,7 @@ function updateClock(now){
 }
 function resize(){
   if(inside.live())inside.size();
+  if(hide.live())hide.resize();
   const {innerWidth:w,innerHeight:h}=window;
   const scale=Math.max(w/772,h/581,Math.min(w/242,h/320));
   canvas.width=round(w/scale);canvas.height=round(h/scale);
@@ -191,7 +196,7 @@ function show(kind,i=0){
 }
 function arrange(id){
   editing=id;stop();close();release();
-  $('nav').hidden=!!id;$('#cancel').hidden=!id;
+  $('#outdoor').hidden=!!id;$('#cancel').hidden=!id;
   $('#cancel').textContent='结束布置';
   $('#hud').hidden=!!id;
   if(id)toast(id==='clear'?'点一个摆件收起来':'点 ＋ 放下'+names[id],3600);
@@ -200,18 +205,19 @@ function arrange(id){
 // A fetch round starts at the player's feet. The ball can fly over a fence,
 // but the dog must actually run through the gate, pick it up and return.
 function playBall(i){
+  if(!npcs[i]){show('friends');return;}
   close();stop();release();
   const dog=npcs[i];
   dog.path=[];hero.dir=dog.x<hero.x?'left':'right';
   game={dog,phase:'aim',ball:{x:hero.x,y:hero.y,z:13}};
   $('#cancel').hidden=false;$('#cancel').textContent='结束玩球';
-  $('nav').hidden=$('#hud').hidden=true;
+  $('#outdoor').hidden=$('#hud').hidden=true;
   toast('点空地，把球抛给'+dog.name,4500);
 }
 function endBall(){
   if(!game)return;
   game.dog.path=[];game=null;release();
-  $('#cancel').hidden=true;$('nav').hidden=$('#hud').hidden=false;
+  $('#cancel').hidden=true;$('#outdoor').hidden=$('#hud').hidden=false;
   $('#toast').classList.remove('show');
 }
 function throwBall(pos){
@@ -322,6 +328,8 @@ function clickAction(command){
   const [type,id]=command.split(':'),f=friends[index],i=index;
   refresh();
   if(type==='close'){close();return;}
+  if(type==='hideExit'){hide.exit();$('#toast').classList.remove('show');return;}
+  if(type==='scent'){hide.sniff();return;}
   if(inside.perform(type,id))return;
   if(inside.live()&&(type==='friends'||type==='visit'))inside.enter('');
   switch(type){
@@ -329,6 +337,10 @@ function clickAction(command){
     case 'cancel':if(game)endBall();else arrange('');break;
     case 'map':case 'today':case 'friends':case 'bag':show(type);break;
     case 'account':if(!dashboard)account?.open();break;
+    case 'privacy':popup('隐私与存档',privacy);break;
+    case 'toggle':toggle(id);weatherPanel();body.querySelector('[data-action="toggle:'+id+'"]')?.focus();break;
+    case 'hide':
+      stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));break;
     case 'install':if(!dashboard)installPanel(popup);break;
     case 'sendInvite':nativeShare();break;
     case 'pasteInvite':receiveInvite();break;
@@ -363,7 +375,7 @@ function clickAction(command){
     case 'accept':acceptLetter();break;
     case 'leave':leaveVisit();break;
     case 'removeGuest':change('visitor',{pet:null});company=null;close();break;
-    case 'pet':close();happy();break;
+    case 'pet':enter('home');inside.perform('stroke');break;
     case 'wear':
       if(change('wear',{id})){close();happy();float('bow');}
       break;
@@ -464,7 +476,7 @@ function screenPos(e){
   return {x:cam.x+e.clientX/zoomX,y:cam.y+e.clientY/zoomY};
 }
 window.addEventListener('pointerdown',e=>{
-  if(inside.live()||dialog.open||stick||e.button!==0||!(e.target===canvas||targets.contains(e.target)))return;
+  if(inside.live()||hide.live()||dialog.open||stick||e.button!==0||!(e.target===canvas||targets.contains(e.target)))return;
   const {clientX:x,clientY:y}=e;
   stick={x,y,px:x,py:y,id:e.pointerId,pos:screenPos(e),tap:e.target.activate};
   canvas.setPointerCapture(e.pointerId);
@@ -496,6 +508,12 @@ const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
   KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]};
 window.addEventListener('keydown',e=>{
   if(dialog.open)return;
+  if(hide.live()){
+    if(e.key==='Escape')clickAction('hideExit');
+    if(['Digit1','Digit2','Digit3'].includes(e.code)&&!e.repeat)document.querySelectorAll('[data-bush]')[Number(e.key)-1]?.click();
+    if(e.code==='Space'&&!e.repeat&&!e.target.closest('button')){e.preventDefault();hide.sniff();}
+    return;
+  }
   if(inside.live()){
     if(e.key==='Escape')inside.perform('exit');
     if(e.code==='Space'&&!e.repeat&&inside.where()==='park'){e.preventDefault();inside.perform('race');}
@@ -580,6 +598,9 @@ function frame(ms){
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
+  if(hide.live()){
+    hide.frame(dt,night,climate);requestAnimationFrame(frame);return;
+  }
   if(inside.live()){
     inside.frame(dt,night,climate,dialog.open);requestAnimationFrame(frame);return;
   }
@@ -599,6 +620,7 @@ window.addEventListener('pagehide',syncPosition);
 window.addEventListener('hashchange',()=>{
   const incoming=parseInvitation(location.hash,decor);
   if(!incoming||dashboard)return;
+  if(hide.live())hide.exit();
   if(inside.live())inside.enter('');
   if(editing)arrange('');
   endBall();visiting=false;letter=incoming;company=null;hud();openLetter();
@@ -610,7 +632,15 @@ document.addEventListener('visibilitychange',()=>{
 });
 resize();updateClock(Date.now());save();homeGift();
 if(window.top===window){
-  initInstall();
+  initInstall({
+    onUpdate({available,reload}){
+      const b=$('#updateGame');b.hidden=!available;b.onclick=reload;
+    },
+    beforeReload(){
+      syncPosition();
+      if(!persist){toast('无法保存，请先导出存档');throw Error('Storage unavailable');}
+    }
+  });
   account=accounts({slot,popup,syncPosition,toast});
   $('#account').hidden=false;
 }else document.body.classList.add('embedded');
@@ -622,8 +652,11 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
 }
 else if(args.get('place')==='home')enter('home');
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
-else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点左上角头像换狗狗，点地图去探险',4600);
-requestAnimationFrame(frame);
+else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点小屋陪我玩，点头像带你的狗来',4400);
+requestAnimationFrame(ms=>{
+  frame(ms);
+  $('#startup')?.remove();
+});
 
 function enter(name,visitor){
   endBall();stop();release();close();
@@ -636,7 +669,8 @@ function weatherPanel(){
   popup('尾巴镇 · '+(date.getMonth()+1)+'月'+date.getDate()+'日',
     '<div class="detail">每三小时更新游戏天气 · 下雨自动浇水</div><div class="grid">'+
     seasons.map((title,i)=>'<button class="tile" data-action="season:'+i+'">'+icon(['daisy','sun','acorn','moon'][i])+title+'季预览</button>').join('')+
-    '<button class="tile primary" data-action="season:-1">跟随日期</button></div>');
+    '<button class="tile primary" data-action="season:-1">跟随日期</button></div>'+controls()+
+    (dashboard?'':'<div class="pair phoneActions"><button class="row" data-action="install">安装与分享</button><button class="row" data-action="account">账号与存档</button></div>'));
 }
 function shareUrl(reply){
   const u=new URL('./town.html',location.href);
@@ -672,7 +706,8 @@ function joinInvite(){
   let incoming;
   try{
     const url=new URL($('#received').value.trim(),location.href);
-    if(url.origin===location.origin&&url.pathname===location.pathname)incoming=parseInvitation(url.hash,decor);
+    if(url.origin===location.origin&&['./town.html','./','./index.html'].some(p=>new URL(p,location.href).pathname===url.pathname))
+      incoming=parseInvitation(url.hash,decor);
   }catch{}
   if(!incoming){$('#inviteError').textContent='链接不完整，请复制完整的小镇链接';return;}
   visiting=false;company=null;letter=incoming;hud();openLetter();
