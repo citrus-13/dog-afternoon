@@ -117,7 +117,8 @@ export function livingAction(s,a,date){
       // Complete a set in at most six successful digs, even for one-tap play.
       const missing=shells.filter(id=>!l.shells.includes(id));
       const pool=missing.length?missing:shells;
-      const id=pool[(s.day+l.excavated+a.i*2)%pool.length];
+      const letter=!a.away&&s.story?.chapter===0&&!s.story.ready;
+      const id=letter&&pool.includes('bottle')?'bottle':pool[(s.day+l.excavated+a.i*2)%pool.length];
       l.excavated++;
       if(!l.shells.includes(id)){
         l.shells.push(id);if(l.shells.length===6)s.bones+=15;

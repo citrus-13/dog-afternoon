@@ -1,20 +1,23 @@
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=release10';
-import {painter,darkness} from './town-art.js?v=release10';
-import {panel,icons,icon,atlas} from './town-ui.js?v=release10';
-import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=release10';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=release10';
-import {editor,portrait} from './town-portrait.js?v=release10';
-import {places} from './town-places.js?v=release101';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=bay11';
+import {painter,darkness} from './town-art.js?v=bay11';
+import {panel,icons,icon,atlas} from './town-ui.js?v=bay11';
+import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=bay11';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=bay11';
+import {editor,portrait} from './town-portrait.js?v=bay11';
+import {places} from './town-places.js?v=bay11';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=release101';
-import {localProfile,activeKey} from './town-session.js?v=release10';
-import {initInstall,installPanel} from './town-install.js?v=release101';
-import {hiding} from './town-hide.js?v=release101';
-import {feedback,privacy} from './town-feedback.js?v=release101';
+import {accounts} from './town-accounts.js?v=bay11';
+import {localProfile,activeKey} from './town-session.js?v=bay11';
+import {initInstall,installPanel} from './town-install.js?v=bay11';
+import {hiding} from './town-hide.js?v=bay11';
+import {feedback,privacy} from './town-feedback.js?v=bay11';
 
+import {lights} from './town-lights.js?v=bay11';
+import {page} from './town-story.js?v=bay11';
+import {letterPage,paintLetter,drawMail} from './town-letters.js?v=bay11';
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -54,6 +57,88 @@ const dashboard=window.parent!==window&&args.get('home')==='feeder';
 const {signal,toggle,controls}=feedback();
 const hide=hiding({get:()=>state,change,signal,toast});
 const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot,signal});
+const nativeApp=window.__TAIL_TOWN_NATIVE__===true;
+const siteBase=nativeApp?'https://citrus-13.github.io/dog-afternoon/town.html':location.href;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let paper=null,bookTime=0,lightTurn=0;
+const glow=lights({root:$('#lights'),get:()=>state,signal,finish(){
+  const ok=change('lights',{turn:lightTurn,count:3});
+  lightTurn=state.story.games;
+  if(ok)signal('found');
+  const q=page(state);
+  $('#lights .lightsHome').textContent=q.ready&&q.event==='lights'?(q.after?'看明信片':'继续拆信'):'回到小镇';
+},exit:win=>{
+  const q=page(state);
+  leaveLights();
+  if(win&&q.ready&&q.event==='lights')readLetter();
+}});
+function leaveLights(){
+  glow.leave();document.body.classList.remove('lighting');
+  $('#toast').classList.remove('show');hud();
+}
+function playLights(){
+  if(visiting||dashboard){toast('回自己的小镇再出发吧');return;}
+  stop();release();close();lightTurn=state.story.games;
+  $('#toast').classList.remove('show');document.body.classList.add('lighting');glow.enter();hud();
+}
+function storyHud(){
+  const mail=$('#storyMail'),p=state.story,q=page(state);
+  mail.hidden=visiting||dashboard;
+  mail.classList.toggle('unread',p.ready||(!p.high&&p.chapter===0)||(q.after&&!q.done));
+  const tag=mail.querySelector('span');
+  tag.textContent=p.ready?'拆信':q.after&&!q.done?'新来信':!p.high?'灯塔来信':'';
+  tag.hidden=!tag.textContent;
+  drawMail(mail.querySelector('canvas'),p.ready||q.done);
+  const next=$('#letterNext');
+  const here=hide.live()?q.event==='found':inside.live()&&
+    ({coast:['shore'],home:['paw','ball','nap'],park:['race']}[inside.where()]||[]).includes(q.event);
+  next.hidden=visiting||dashboard||!q.ready||!here;
+  next.textContent=q.after?'看明信片':'拆信 ›';
+}
+function readLetter(view='story',which=0){
+  if(visiting||dashboard){toast('回自己的小镇再拆信吧');return;}
+  if(inside.live())inside.enter('');
+  if(hide.live())hide.exit();
+  if(glow.live())leaveLights();
+  $('#toast').classList.remove('show');
+  const data=letterPage(state,view,which);
+  popup(data.title,data.body);
+  paper={...data,canvas:$('#postcard'),step:state.story.chapter};
+  mode='story';
+  paintLetter(paper.canvas,state,paper,t);
+}
+function advanceBook(type,id){
+  const n=Number(id),p=state.story;
+  if(visiting||dashboard)return;
+  if(['story','archive','memory','ending','stamp','branch'].includes(type)){
+    readLetter(type,n);return;
+  }
+  if(mode!=='story'||paper?.step!==p.chapter){readLetter();return;}
+  if(type==='restLights'){
+    if(change(type,{chapter:p.chapter,resting:n===1}))signal('pick');
+    readLetter('archive');return;
+  }
+  if(type==='storyTurn'||type==='otherRoute'){
+    if(change(type,{chapter:p.chapter,route:n}))signal('pick');
+    readLetter();return;
+  }
+  if(type==='bell'){
+    if(change('bell',{chapter:p.chapter,step:n})){
+      signal(p.chapter===7?'found':'paw');
+      if(p.chapter===7){readLetter('lit',p.route);return;}
+    }
+    readLetter();return;
+  }
+  const q=page(state);
+  if(q.ready||!q.action){readLetter();return;}
+  const a=q.action;
+  if(a==='toyRun'||a==='fiveRun'||a==='napRun'){
+    enter('home');
+    inside.perform(a==='toyRun'?'toy':a==='fiveRun'?'five':'nap');
+    if(a==='fiveRun')toast('碰一碰亮起来的小爪子');
+  }else clickAction(a);
+}
+
 let paired=false,allowed=false;
 const feeder=bindHouseholdMeals({panel:$('#paired'),button:$('#real'),status:$('#report'),requireReady:true,
   onBowl:()=>toast('家庭面板收到出粮报告'),
@@ -77,6 +162,7 @@ function toast(text,ms=2200){
   toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),ms);
 }
 function hud(){
+  storyHud();
   $('#wallet b').textContent=state.bones;
   $('#dot').hidden=Object.keys(state.done).length===4;
   portrait($('#avatar canvas'),{...state.life.pet,crown:state.life.crown},state.scarf);
@@ -96,7 +182,7 @@ function save(){
 function syncPosition(){refresh();save();}
 function change(type,params={}){
   refresh();
-  const result=act(state,{type,...params},Date.now());
+  const result=act(state,{type,...params,away:visiting||dashboard},Date.now());
   if(result){save();signal(type);}
   return result;
 }
@@ -140,6 +226,7 @@ function updateClock(now){
 function resize(){
   if(inside.live())inside.size();
   if(hide.live())hide.resize();
+  if(glow.live())glow.resize();
   const {innerWidth:w,innerHeight:h}=window;
   const scale=Math.max(w/772,h/581,Math.min(w/242,h/320));
   canvas.width=round(w/scale);canvas.height=round(h/scale);
@@ -187,6 +274,7 @@ function popup(title,html){
   if(!dialog.open)dialog.showModal();
 }
 function show(kind,i=0){
+  if(kind==='story'){readLetter();return;}
   if(visiting&&(kind==='shop'||kind==='yard')){
     close();toast('回自己的小镇再布置小院吧');return;
   }
@@ -317,11 +405,17 @@ function finish(a){
   action=null;
   if(a.pose==='sniff'){go(spots[a.i],'dig',a.i);return;}
   const before=state.bones;
+  const lastGuideDay=state.story.guideDay;
+  const button=!visiting&&state.story.chapter===2&&!state.story.route&&!state.story.ready;
   const id=change('dig',{i:a.i,turn:a.turn});
   if(id){
     float(id);happy();
     if(state.buddy)happy(npcs.find(p=>p.id===state.buddy));
-    toast(names[id]+' +1  ·  饼干 +'+(state.bones-before));
+    if(button&&id!=='button')float('button',hero,14,0,1.3,.24);
+    const guided=lastGuideDay!==state.story.guideDay;
+    if(guided)float('biscuit',hero,-16,-6,1.3,.32);
+    const prefix=button&&id!=='button'?'帆上的木扣 · ':guided?'萤火相助 · ':'';
+    toast(prefix+names[id]+' +1  ·  饼干 +'+(state.bones-before));
   }
 }
 
@@ -329,6 +423,10 @@ function clickAction(command){
   const [type,id]=command.split(':'),f=friends[index],i=index;
   refresh();
   if(type==='close'){close();return;}
+  if(['story','storyGo','storyTurn','otherRoute','bell','archive','stamp','memory','ending','branch','restLights'].includes(type)){
+    advanceBook(type,id);return;
+  }
+  if(type==='glow'){playLights();return;}
   if(type==='hideExit'){hide.exit();$('#toast').classList.remove('show');return;}
   if(type==='scent'){hide.sniff();return;}
   if(inside.perform(type,id))return;
@@ -338,11 +436,11 @@ function clickAction(command){
     case 'cancel':if(game)endBall();else arrange('');break;
     case 'map':case 'today':case 'friends':case 'bag':show(type);break;
     case 'account':if(!dashboard)account?.open();break;
-    case 'privacy':popup('隐私与存档',privacy);break;
+    case 'privacy':popup('隐私与存档',nativeApp?'<article class="privacy"><p>这份进度保存在本机。照片只在本机取色。卸载前请导出存档副本。</p><p>只有主动分享邀请时，链接才会带上昵称、外观和小院布置。请勿公开存档副本。</p><p>喂食只使用虚拟粮。</p></article><button class="row" data-action="account">返回本机存档</button>':privacy);break;
     case 'toggle':toggle(id);weatherPanel();body.querySelector('[data-action="toggle:'+id+'"]')?.focus();break;
     case 'hide':
       stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));break;
-    case 'install':if(!dashboard)installPanel(popup);break;
+    case 'install':if(nativeApp)account?.open();else if(!dashboard)installPanel(popup);break;
     case 'sendInvite':nativeShare();break;
     case 'pasteInvite':receiveInvite();break;
     case 'joinInvite':joinInvite();break;
@@ -477,7 +575,7 @@ function screenPos(e){
   return {x:cam.x+e.clientX/zoomX,y:cam.y+e.clientY/zoomY};
 }
 window.addEventListener('pointerdown',e=>{
-  if(inside.live()||hide.live()||dialog.open||stick||e.button!==0||!(e.target===canvas||targets.contains(e.target)))return;
+  if(inside.live()||hide.live()||glow.live()||dialog.open||stick||e.button!==0||!(e.target===canvas||targets.contains(e.target)))return;
   const {clientX:x,clientY:y}=e;
   stick={x,y,px:x,py:y,id:e.pointerId,pos:screenPos(e),tap:e.target.activate};
   canvas.setPointerCapture(e.pointerId);
@@ -509,6 +607,7 @@ const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
   KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]};
 window.addEventListener('keydown',e=>{
   if(dialog.open)return;
+  if(glow.live()){if(e.key==='Escape')leaveLights();return;}
   if(hide.live()){
     if(e.key==='Escape')clickAction('hideExit');
     if(['Digit1','Digit2','Digit3'].includes(e.code)&&!e.repeat)document.querySelectorAll('[data-bush]')[Number(e.key)-1]?.click();
@@ -599,6 +698,12 @@ function frame(ms){
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
+  if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
+    paintLetter(paper.canvas,state,paper,t);bookTime=t;
+  }
+  if(glow.live()){
+    glow.frame(dt);requestAnimationFrame(frame);return;
+  }
   if(hide.live()){
     hide.frame(dt,night,climate);requestAnimationFrame(frame);return;
   }
@@ -606,8 +711,8 @@ function frame(ms){
     inside.frame(dt,night,climate,dialog.open);requestAnimationFrame(frame);return;
   }
   update(dt);followGuest(dt);fx=fx.filter(a=>t-a.start<a.life);
-  const sceneState=visiting?{...state,yard:letter.yard}:state;
-  draw({cam,s:sceneState,hero,npcs,t,now,night,path,fx,editing,target:goal?.kind,ball:game?.ball,climate,company});
+  const sceneState=visiting?{...state,story:null,yard:letter.yard}:state;
+  draw({cam,s:sceneState,hero,npcs,t,now,night,path,fx,editing,target:goal?.kind,guide:goal?.kind==='dig'?path[0]:spots[action?.i],ball:game?.ball,climate,company});
   hotspots();requestAnimationFrame(frame);
 }
 window.addEventListener('resize',resize);
@@ -622,6 +727,7 @@ window.addEventListener('hashchange',()=>{
   const incoming=parseInvitation(location.hash,decor);
   if(!incoming||dashboard)return;
   if(hide.live())hide.exit();
+  if(glow.live())leaveLights();
   if(inside.live())inside.enter('');
   if(editing)arrange('');
   endBall();visiting=false;letter=incoming;company=null;hud();openLetter();
@@ -633,7 +739,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 resize();updateClock(Date.now());save();homeGift();
 if(window.top===window){
-  initInstall({
+  if(nativeApp)document.body.classList.add('nativeApp');
+  else initInstall({
     onUpdate({available,reload}){
       const b=$('#updateGame');b.hidden=!available;b.onclick=reload;
     },
@@ -653,7 +760,7 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
 }
 else if(args.get('place')==='home')enter('home');
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
-else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点小屋陪我玩，点头像带你的狗来',4400);
+else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点右上角的信，陪我去贝壳湾',3800);
 requestAnimationFrame(ms=>{
   frame(ms);
   $('#startup')?.remove();
@@ -674,7 +781,7 @@ function weatherPanel(){
     (dashboard?'':'<div class="pair phoneActions"><button class="row" data-action="install">安装与分享</button><button class="row" data-action="account">账号与存档</button></div>'));
 }
 function shareUrl(reply){
-  const u=new URL('./town.html',location.href);
+  const u=new URL('./town.html',siteBase);
   u.hash=invitation(state,reply);
   return u.href;
 }
@@ -684,7 +791,7 @@ function showShare(){
     '<p class="detail">'+(visiting?'把回访链接发给主人，对方打开后就能接待你的狗狗。':
       '朋友打开链接就能带狗游览你的小院，再发回访链接给你。')+'</p>'+
     '<textarea id="invite" readonly rows="2" aria-label="做客链接"></textarea>'+
-    (navigator.share?'<button class="row primary" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':'')+
+    (navigator.share||nativeApp?'<button class="row primary" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':'')+
     '<button class="row primary" data-action="copy">'+icon('bow')+'复制'+(visiting?'回访':'邀请')+'链接</button>'+
     '<p class="detail">异步串门 · 链接含昵称、外观'+(visiting?'':'和小院布置')+'，不含照片</p>'+
     '<button class="row" data-action="coast">'+icon('shell')+'一起去海边</button>'+
@@ -696,7 +803,10 @@ function showShare(){
 async function nativeShare(){
   const url=$('#invite')?.value;
   if(!url)return;
-  try{await navigator.share({title:'尾巴镇',url});}catch(err){if(err.name!=='AbortError')copyLink();}
+  try{
+    if(nativeApp&&window.Capacitor?.Plugins?.Share)await window.Capacitor.Plugins.Share.share({title:'尾巴镇',url});
+    else await navigator.share({title:'尾巴镇',url});
+  }catch(err){if(err.name!=='AbortError')copyLink();}
 }
 function receiveInvite(){
   popup('朋友的邀请','<textarea id="received" rows="3" maxlength="1600" placeholder="粘贴邀请或回访链接" aria-label="朋友的链接"></textarea>'+
@@ -707,7 +817,7 @@ function joinInvite(){
   let incoming;
   try{
     const url=new URL($('#received').value.trim(),location.href);
-    if(url.origin===location.origin&&['./town.html','./','./index.html'].some(p=>new URL(p,location.href).pathname===url.pathname))
+    if(url.origin===new URL(siteBase).origin&&['./town.html','./','./index.html'].some(p=>new URL(p,siteBase).pathname===url.pathname))
       incoming=parseInvitation(url.hash,decor);
   }catch{}
   if(!incoming){$('#inviteError').textContent='链接不完整，请复制完整的小镇链接';return;}

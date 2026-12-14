@@ -1,0 +1,39 @@
+#lights{--lights-ink:#fff5da;--lights-muted:#e4d7d0;--lights-accent:#ffe0a0;position:fixed;inset:0;z-index:20;overflow:hidden;color:var(--lights-ink);background:#222940;font-family:inherit;isolation:isolate;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#lights[hidden],#lights [hidden]{display:none!important}
+#lights[data-theme=blue]{--lights-ink:#effff5;--lights-muted:#d4e5e9;--lights-accent:#b9f4e6;background:#1a293e}
+#lights .lightsCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;pointer-events:auto;outline:none;cursor:crosshair}
+#lights .lightsCanvas:focus-visible{outline:2px solid var(--lights-accent);outline-offset:-6px}
+#lights button{font:inherit;color:inherit;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#lights button:focus-visible{outline:3px solid var(--lights-accent);outline-offset:4px}
+#lights .lightsHeader{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));display:flex;align-items:center;gap:14px;pointer-events:none}
+#lights .lightsHeader button{pointer-events:auto}
+#lights .lightsBack{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid #fff3da35;border-radius:15px;background:#23324965;box-shadow:0 3px 0 #1520322e}
+#lights .lightsBack span{font-family:Georgia,serif;font-size:34px;line-height:30px;transform:translateY(-2px)}
+#lights .lightsHeading{flex:1;min-width:0;text-shadow:0 2px 6px #15223866}
+#lights h2{margin:0;color:var(--lights-ink);font-size:22px;line-height:1.3;font-weight:700;letter-spacing:2px;white-space:nowrap}
+#lights .lightsProgress{display:grid;justify-items:center;gap:5px;flex:none;padding:9px 13px;border:1px solid #fff3da2b;border-radius:17px;background:#2332495c;box-shadow:0 3px 12px #111f2a13}
+#lights .lightsProgress b{font-size:11px;font-weight:500;letter-spacing:2px;line-height:1;font-variant-numeric:tabular-nums}
+#lights .lightsStars{display:flex;align-items:center;gap:5px;height:11px}
+#lights .lightsStars i{display:block;width:8px;height:8px;background:#fff2cf35;clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%)}
+#lights .lightsStars i.is-caught{background:var(--lights-accent);filter:drop-shadow(0 0 4px var(--lights-accent))}
+#lights .lightsFooter{position:absolute;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;text-align:center}
+#lights .lightsMessage{margin:0;color:var(--lights-ink);font-size:13px;font-weight:500;line-height:1.6;letter-spacing:.6px;text-shadow:0 2px 7px #112c35,0 1px 3px #112c35;max-width:470px;min-height:21px}
+#lights .lightsAssist{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:14px;width:min(310px,100%);padding:12px 19px;border:1px solid #f8ecc76b;border-radius:18px;background:linear-gradient(150deg,#f7e4cbe8,#e6ceb9e8);color:#384750;box-shadow:0 4px 0 #12283245,0 7px 25px #0e263029;font-size:14px;font-weight:650;letter-spacing:1px}
+#lights[data-theme=blue] .lightsAssist{border-color:#d6fff1a3;background:linear-gradient(150deg,#d9eee8ee,#b8d7d7ee);color:#294c59}
+#lights .lightsAssistIcon{font-size:21px;font-weight:400;line-height:1}
+#lights .lightsAssistText{flex:1}
+#lights #lightsInstructions{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+#lights .lightsEnding{position:absolute;left:50%;top:clamp(125px,25%,250px);transform:translateX(-50%);box-sizing:border-box;width:min(344px,calc(100% - 32px));padding:24px 24px 20px;text-align:center;border:1px solid #fbe0ad69;border-radius:25px;background:linear-gradient(145deg,#2c3b52ed,#42515aeb);box-shadow:0 15px 50px #12223336,inset 0 1px 0 #fff2d52b}
+#lights[data-theme=blue] .lightsEnding{border-color:#c3eddf66;background:linear-gradient(145deg,#263f58f2,#3a5866ee)}
+#lights .lightsEndStars{display:block;font-size:20px;letter-spacing:7px;color:var(--lights-accent);text-shadow:0 0 18px #f4e0a267}
+#lights .lightsEnding h3{margin:14px 0 9px;font-size:25px;font-weight:650;letter-spacing:3px;color:var(--lights-ink)}
+#lights .lightsEnding p{margin:0 0 20px;color:var(--lights-muted);font-size:13px;letter-spacing:1px;line-height:1.9}
+#lights .lightsEnding>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#lights .lightsEnding button{padding:10px 6px;font-size:12px;border:1px solid #e8eee139;border-radius:12px;background:#dce7df0f;white-space:nowrap}
+#lights .lightsEnding .lightsHome{color:#33494f;background:var(--lights-accent);border-color:transparent}
+#lights.lightsWon .lightsFooter{visibility:hidden}
+@media(min-width:700px){#lights .lightsHeader{left:max(30px,env(safe-area-inset-left));right:max(30px,env(safe-area-inset-right));top:max(26px,env(safe-area-inset-top));gap:18px}#lights h2{font-size:25px}#lights .lightsProgress{padding:12px 18px}#lights .lightsFooter{bottom:max(22px,env(safe-area-inset-bottom));gap:13px}}
+@media(max-width:359px){#lights .lightsHeader{left:12px;right:12px;gap:10px}#lights h2{font-size:17px;letter-spacing:1px}#lights .lightsProgress{padding:9px 9px}#lights .lightsFooter{left:16px;right:16px;gap:9px}#lights .lightsMessage{font-size:12px}#lights .lightsEnding{padding:19px}#lights .lightsEnding h3{font-size:22px}}
+@media(max-height:650px){#lights .lightsHeader{top:max(12px,env(safe-area-inset-top))}#lights .lightsFooter{bottom:max(10px,env(safe-area-inset-bottom));gap:7px}#lights .lightsAssist{padding-top:10px;padding-bottom:10px;min-height:44px}#lights .lightsEnding{top:110px;padding:18px 22px}#lights .lightsEnding h3{margin-top:10px}#lights .lightsEnding p{margin-bottom:13px}}
+@media(max-height:440px) and (min-width:600px){#lights .lightsHeader{left:18px;right:18px;top:12px}#lights h2{font-size:20px}#lights .lightsProgress{padding:9px 13px}#lights .lightsFooter{left:22px;right:22px;bottom:10px;display:grid;grid-template-columns:1fr 270px;gap:22px;text-align:left}#lights .lightsMessage{font-size:11px}#lights .lightsAssist{font-size:12px}#lights .lightsEnding{top:76px;width:330px;padding:14px 20px}#lights .lightsEndStars{display:none}#lights .lightsEnding h3{font-size:21px;margin:0 0 5px}#lights .lightsEnding p{line-height:1.55;margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){#lights *,#lights *::before,#lights *::after{scroll-behavior:auto;transition:none;animation:none}}

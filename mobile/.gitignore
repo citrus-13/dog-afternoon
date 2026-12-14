@@ -1,0 +1,11 @@
+android/
+ios/
+node_modules/
+www/
+.tmp/
+.npm-cache/
+evidence/
+*.tar.gz
+*.apk
+*.app
+.DS_Store

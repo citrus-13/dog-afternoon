@@ -1,8 +1,8 @@
 import {drawDog} from './town-dogs.js?v=release10';
-import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=release10';
+import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=bay11';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=release10';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=bay11';
 
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
 export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
@@ -74,6 +74,7 @@ export function panel(kind,s,i,now,canSave){
   const count=Object.keys(s.done).length;
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · 哈娜的日记',
+      button('story','keepsake-boat','灯塔来信',s.story?.endings?'灯塔已点亮':(1+(s.story?.chapter||0))+' / 7')+
       button('album','diary','爪印相册',Object.keys(s.life.cards).length+' / 6','row primary')+
       adventure(s)+
       note('今天的小事  '+count+' / 4 · 集齐再得 10 块饼干')+
@@ -82,6 +83,7 @@ export function panel(kind,s,i,now,canSave){
       note(canSave?'进度自动保存在本机':'暂时无法存档，离开后进度可能丢失')+
       '<div class="pair phoneActions">'+button('account','diary','账号与存档')+button('install','home','安装与离线')+'</div>'];
     case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
+      '<div class="pair">'+button('story','keepsake-boat','灯塔来信')+button('glow','keepsake-bell','提灯引萤')+'</div>'+
       button('hide','paw','捉迷藏',s.life.seekWins?'完成 '+s.life.seekWins+' 局':'一起找朋友','row primary')+
       grid(tile('coast','shell','贝壳湾')+tile('park','ball','运动会')+tile('birthday','bow','生日会')+
         tile('room','home','回家')+tile('farm','carrot','菜圃')+tile('market','biscuit','饼干铺')+

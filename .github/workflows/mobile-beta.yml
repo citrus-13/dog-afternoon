@@ -1,0 +1,90 @@
+name: Mobile beta
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Validate game and generate local-only projects
+        run: |
+          node build-town-cache.mjs --check
+          node --test tests/*.test.mjs
+          cd mobile
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash scripts/prepare.sh
+          COPYFILE_DISABLE=1 tar -czf ../projects.tar.gz android ios www evidence package.json package-lock.json scripts
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: projects
+          path: projects.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+  android:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: projects
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build and verify Android test APK
+        run: |
+          tar xzf projects.tar.gz
+          npm ci --ignore-scripts --no-audit --no-fund
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cd android
+          ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../TailTown-1.1.0-debug.apk
+          cd ..
+          build_tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$build_tools" verify --verbose --print-certs TailTown-1.1.0-debug.apk
+          unzip -p TailTown-1.1.0-debug.apk assets/public/town.js | cmp www/town.js -
+          sha256sum TailTown-1.1.0-debug.apk
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Android-beta
+          path: TailTown-1.1.0-debug.apk
+          retention-days: 3
+          if-no-files-found: error
+  ios:
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 16
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: projects
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Compile and launch on a disposable iPhone simulator
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: |
+          tar xzf projects.tar.gz
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash scripts/ios-simulator.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: iPhone-simulator
+          path: ${{ runner.temp }}/iphone.png
+          retention-days: 3
+          if-no-files-found: error

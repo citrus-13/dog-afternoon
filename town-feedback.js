@@ -7,7 +7,8 @@ export function feedback(){
     sound=saved?.sound===true;haptic=saved?.haptic!==false;
   }catch{}
   const audio=window.AudioContext||window.webkitAudioContext;
-  const vibrations=typeof navigator.vibrate==='function';
+  const bridge=window.__TAIL_TOWN_NATIVE__&&window.Capacitor;
+  const vibrations=!!bridge||typeof navigator.vibrate==='function';
   function unlock(){
     if(!sound||!audio)return;
     try{
@@ -26,7 +27,10 @@ export function feedback(){
   function signal(kind,tactile=true){
     if(document.hidden)return;
     if(vibrations&&haptic&&tactile&&['stroke','brush','paw','found'].includes(kind)){
-      try{navigator.vibrate(kind==='stroke'?8:kind==='brush'?5:kind==='found'?[10,55,12]:12);}catch{}
+      try{
+        if(bridge?.Plugins?.Haptics)bridge.Plugins.Haptics.impact({style:kind==='found'?'MEDIUM':'LIGHT'}).catch(()=>{});
+        else navigator.vibrate(kind==='stroke'?8:kind==='brush'?5:kind==='found'?[10,55,12]:12);
+      }catch{}
     }
     if(!sound||ctx?.state!=='running'||!Object.hasOwn(tones,kind))return;
     try{

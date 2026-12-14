@@ -39,7 +39,7 @@ function reflect(){
     '手机扫码，用 Safari 或 Chrome 打开';
 }
 export function installPanel(popup){
-  popup('尾巴镇 · 1.0.1','<div id="installPage">'+
+  popup('尾巴镇 · 1.1','<div id="installPage">'+
     '<img class="townLogo" width="70" height="70" src="./assets/town-192.png" alt="红领巾哈娜">'+
     (!mobile()&&!standalone()?'<img class="joinCode" width="158" height="158" alt="手机安装二维码" src="./assets/town-join.png">':'')+
     '<p id="installGuide"></p><p id="offlineState" role="status"></p>'+
@@ -58,7 +58,7 @@ export function installPanel(popup){
   $('#updateTown').onclick=reload;
   $('#shareTown').onclick=async e=>{
     try{
-      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.0.1',url:join});return;}
+      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.1',url:join});return;}
       await navigator.clipboard.writeText(join);e.target.textContent='已复制小镇链接';
     }catch(err){
       if(err.name!=='AbortError'&&e.target.isConnected){

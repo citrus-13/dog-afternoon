@@ -10,9 +10,9 @@
   <meta property="og:site_name" content="尾巴镇">
   <title>尾巴镇 · 哈娜的小日子</title>
   <meta property="og:title" content="尾巴镇 · 哈娜的小日子">
-  <meta property="og:description" content="和哈娜一起种菜、挖宝，约狗狗邻居去散步。">
+  <meta property="og:description" content="贝壳湾漂来一封信。带上你的狗，沿着萤火点亮回家的灯。">
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/town-cover.jpg">
-  <meta name="description" content="戴上小红领巾，和哈娜在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
+  <meta name="description" content="在尾巴镇养一只自己的像素小狗。寻宝、串门、捉迷藏，一起点亮贝壳湾。">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="尾巴镇">
@@ -21,6 +21,8 @@
   <link rel="apple-touch-icon" href="./assets/town-180.png">
   <link rel="icon" href="./assets/town-192.png">
   <link rel="stylesheet" href="./town.css?v=release10">
+  <link rel="stylesheet" href="./town-lights.css?v=bay11">
+  <link rel="stylesheet" href="./town-story.css?v=bay11">
 </head>
 <body>
   <main>
@@ -41,6 +43,10 @@
     </button>
     <button class="wood" id="visitBar" data-action="share" hidden></button>
     <button class="wood" id="updateGame" hidden>更新游戏</button>
+    <button class="wood" id="storyMail" data-action="story" aria-label="灯塔来信">
+      <canvas width="24" height="20" aria-hidden="true"></canvas><span>灯塔来信</span>
+    </button>
+    <div id="lights" hidden></div>
     <div id="hunt" hidden>
       <canvas aria-hidden="true"></canvas>
       <button class="wood" data-action="hideExit">‹ 小镇</button>
@@ -56,6 +62,7 @@
       <button class="wood" id="placeLabel" data-action="stats"></button>
       <nav class="wood" id="placeNav" aria-label="场景互动"></nav>
     </div>
+    <button id="letterNext" class="wood" data-action="story" hidden></button>
     <div id="toast" role="status"></div>
     <div id="pad" hidden><i></i></div>
     <nav class="wood" id="outdoor" aria-label="小镇活动">
@@ -80,6 +87,6 @@
     <a class="wood" href="">重新打开</a>
     <noscript>请启用 JavaScript</noscript>
   </div>
-  <script type="module" src="./town.js?v=release101"></script>
+  <script type="module" src="./town.js?v=bay11"></script>
 </body>
 </html>

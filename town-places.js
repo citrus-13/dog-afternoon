@@ -1,17 +1,18 @@
-import {drawDen,drawToy} from './town-den.js?v=release10';
+import {drawDen,drawToy} from './town-den.js?v=bay11';
 import {preference} from './town-bond.js?v=release10';
 import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
-import {drawCoast,drawBeachItem} from './town-coast.js?v=release10';
+import {beaconRoute} from './town-story.js?v=bay11';
+import {drawCoast,drawBeachItem} from './town-coast.js?v=bay11';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=release10';
+import {heart} from './town-art.js?v=bay11';
 import {precipitation} from './town-weather.js?v=release10';
-import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=release10';
+import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=bay11';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=release10';
+import {icons,icon} from './town-ui.js?v=bay11';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -342,11 +343,13 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     go({x:point.x-13,y:point.y+2},()=>{
       d.dir='right';digId=i;play('dig',.8,()=>{
         digId=-1;
+        const story=get().story,letter=!visiting()&&story?.chapter===0&&!story.ready;
         const id=change('shore',{i,turn});
         if(!id)return;
         const l=get().life;
         fx.push({id,x:point.x,y:point.y-13,start:t});
-        toast(shellName[shells.indexOf(id)]+'  ·  海岸图鉴 '+l.shells.length+'/6');
+        if(letter&&id!=='bottle')fx.push({id:'bottle',x:point.x+14,y:point.y-23,start:t});
+        toast((letter&&id!=='bottle'?'漂流瓶 · ':'')+shellName[shells.indexOf(id)]+'  ·  海岸图鉴 '+l.shells.length+'/6');
         d.dir='down';play('happy',1);
       });
     });
@@ -572,7 +575,8 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
         }
         if(dt)petFrame(dt);
       }else{
-        drawCoast(p,opts);
+        const story=visiting()?null:get().story;
+        drawCoast(p,{...opts,lit:!!story?.endings,route:beaconRoute(story)});
         mounds.forEach((m,i)=>drawBeachItem(p,'glint',m.x,m.y,t+i));
         if(guest)pup(p,{id:guest.id,pet:guest.breed?guest:null,x:clamp(d.x-40,140,317),y:d.y+12,dir:d.dir,pose:d.pose},t);
         if(digId>=0&&motion)for(let i=0;i<5;i++){

@@ -1,6 +1,7 @@
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
-import {restoreLife,livingAction,remember} from './town-life.js?v=release10';
+import {restoreLife,livingAction,remember} from './town-life.js?v=bay11';
 
+import {readStory,storyAction,observe} from './town-story.js?v=bay11';
 export const key='dog-afternoon.town.v1';
 export const crops={carrot:[25,3],daisy:[60,5],pumpkin:[120,8]};
 export const decor={planter:6,duck:9,mat:12,lamp:15,kennel:22,windmill:32};
@@ -22,7 +23,7 @@ function resetDay(s,day){
   s.day=day;s.done={};s.given={};s.met={};s.games={};s.visits++;
 }
 export function fresh(t){
-  const s={pos:{...spawn},life:restoreLife(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
+  const s={pos:{...spawn},life:restoreLife(),story:readStory(),visits:0,bones:8,scarf:'hana',bag:table(items,()=>0),collection:[],plots:beds.map(()=>null),
     bonds:table(friends.map(f=>f.id),()=>0),owned:[],yard:slots.map(()=>null),buddy:null,dug:0,lanes:[0,0,0]};
   s.plots[0]={id:'carrot',ready:t,watered:true};
   s.plots[2]={id:'pumpkin',ready:t+52000,watered:false};
@@ -34,6 +35,7 @@ export function readTown(raw,t){
   if(!raw||typeof raw!=='object'||!Array.isArray(raw.plots))return fresh(t);
   const s=fresh(t);
   s.life=restoreLife(raw.life);
+  s.story=readStory(raw.story);
   if(Number.isFinite(raw.pos?.x)&&Number.isFinite(raw.pos?.y))s.pos=landing(raw.pos);
   s.bones=count(raw.bones);s.dug=count(raw.dug);s.visits=count(raw.visits)||1;
   s.lanes=s.lanes.map((_,i)=>count(raw.lanes?.[i]));
@@ -86,7 +88,10 @@ export function complete(s,id){
 // the panel or the walking animation started on a different day.
 export function act(s,a,t){
   const result=apply(s,a,t);
-  if(result)remember(s,a.type,a);
+  if(result){
+    remember(s,a.type,a);
+    if(!a.away)observe(s,a);
+  }
   return result;
 }
 function apply(s,a,t){
@@ -94,6 +99,8 @@ function apply(s,a,t){
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
   switch(a.type){
+    case 'restLights':case 'lights':case 'bell':case 'storyTurn':case 'otherRoute':
+      return storyAction(s,a);
     case 'wear':
       if(!scarfReady(s,id))return;
       s.scarf=id;return 'bow';
@@ -105,6 +112,13 @@ function apply(s,a,t){
       if(!s.collection.includes(k)){
         s.collection.push(k);
         if(s.collection.length===finds.length)s.bones+=20;
+      }
+      if(!a.away&&s.story.chapter===2&&!s.story.route&&!s.story.ready&&k!=='button'){
+        s.bag.button++;
+        if(!s.collection.includes('button')){
+          s.collection.push('button');
+          if(s.collection.length===finds.length)s.bones+=20;
+        }
       }
       complete(s,'dig');return k;
     }

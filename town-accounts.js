@@ -1,8 +1,8 @@
-import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=release10';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=release10';
-import {encodeSave,decodeSave} from './town-backup.js?v=release10';
-import {key} from './town-state.js?v=release10';
-import {portrait} from './town-portrait.js?v=release10';
+import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=bay11';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=bay11';
+import {encodeSave,decodeSave} from './town-backup.js?v=bay11';
+import {key} from './town-state.js?v=bay11';
+import {portrait} from './town-portrait.js?v=bay11';
 
 const $=q=>document.querySelector(q);
 const button=(id,label,primary=false)=>'<button type="button" class="row'+(primary?' primary':'')+'" data-account="'+id+'">'+label+'</button>';
@@ -26,6 +26,7 @@ function explain(err){return errors[err?.code]||'操作未完成，本机进度�
 export function accounts({slot,popup,syncPosition,toast}){
   let api,loading,user,working=false,mode='home',files=[],pending=null,updateTimer,writing,conflict=false,authEpoch=0,readEpoch=0;
   let status=slot?.id?'检查云存档…':'游客 · 本机保存';
+  const nativeApp=!!globalThis.__TAIL_TOWN_NATIVE__;
   const root=()=>document.querySelector('dialog[open] #accountPage');
   const owns=()=>!!slot?.id&&user?.uid===slot.id&&user.emailVerified;
   const canWrite=()=>owns()&&!conflict&&localStorage.getItem(activeKey)===slot.id;
@@ -117,7 +118,16 @@ export function accounts({slot,popup,syncPosition,toast}){
     const actions=pair(button('export','导出存档'),button('import','导入存档'))+
       '<input id="loadGame" type="file" accept=".json,application/json" hidden>'+
       (slot?.getItem('rollback')?button('undo','找回上一次本机存档'):'');
-    if(next==='login'||next==='register'){
+    if(next==='paste'){
+      heading='粘贴存档';
+      html='<textarea id="pasted" rows="4" maxlength="60000" aria-label="存档内容" placeholder="长按这里粘贴存档"></textarea>'+
+        button('readPaste','预览存档',true)+button('home','返回');
+    }else if(next==='transfer'){
+      heading='存档副本';
+      html=note('复制后请妥善保管，内容包含你的狗狗资料。')+
+        '<textarea id="portable" aria-label="存档副本" rows="4" readonly></textarea>'+
+        button('copySave','复制存档',true)+button('home','返回');
+    }else if(next==='login'||next==='register'){
       const reg=next==='register';
       heading=reg?'邮箱注册':'邮箱登录';
       html='<form id="emailForm"><label>邮箱<input id="loginEmail" type="email" required autocomplete="email" inputmode="email" maxlength="254"></label>'+
@@ -139,6 +149,7 @@ export function accounts({slot,popup,syncPosition,toast}){
     }else{
       html='<div class="accountTop"><canvas id="profilePic"></canvas><div><b id="owner"></b><small id="syncStatus"></small></div></div>';
       if(!slot)html+=note('本机未允许储存，当前进度仅本次有效');
+      else if(nativeApp)html+=note('手机本地版 · 进度保存在这台设备上');
       else if(!cloudEnabled)html+=note('云服务尚未连接');
       else if(!user){
         html+=button('google','使用 Google 登录',true)+pair(button('login','邮箱登录'),button('register','注册账号'));
@@ -151,8 +162,9 @@ export function accounts({slot,popup,syncPosition,toast}){
         html+=pair(button('sync','立即备份',true),button('history','历史版本'));
       }
       if(slot)html+='<hr>'+actions;
+      if(slot)html+=button('pasteSave','粘贴存档副本');
       if(user)html+=button('logout','退出登录');
-      html+='<button type="button" class="textAction" data-action="install">安装与离线</button>'+
+      html+=(nativeApp?'':'<button type="button" class="textAction" data-action="install">安装与离线</button>')+
         '<button type="button" class="textAction" data-action="privacy">隐私说明</button>';
     }
     popup(heading,'<div id="accountPage">'+(isSimulator?note('本机模拟环境'):'')+html+'<p class="detail" role="status" id="accountMessage"></p></div>');
@@ -212,6 +224,21 @@ export function accounts({slot,popup,syncPosition,toast}){
   async function run(action,file){
     if(working)return;
     if(['login','register','home'].includes(action)){render(action);return;}
+    if(action==='export'&&nativeApp){
+      try{const text=encodeSave(slot);render('transfer');$('#portable').value=text;}
+      catch(err){message(explain(err));}return;
+    }
+    if(action==='copySave'){
+      const input=$('#portable');if(!input)return;
+      try{await navigator.clipboard.writeText(input.value);message('已复制，请妥善保管');}
+      catch{input.focus();input.select();message('请长按复制');}
+      return;
+    }
+    if(action==='pasteSave'){render('paste');return;}
+    if(action==='readPaste'){
+      const text=$('#pasted').value.trim();
+      if(text)try{localRestore(text);}catch(err){message(explain(err));}return;
+    }
     if(action==='import'){$('#loadGame').click();return;}
     const email=$('#loginEmail')?.value.trim(),pass=$('#loginPass')?.value;
     message('');setBusy(true);

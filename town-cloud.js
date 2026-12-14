@@ -2,7 +2,7 @@ import {firebaseConfig} from './town-config.js?v=release10';
 
 const local=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)
   &&new URLSearchParams(location.search).get('emulator')==='1';
-export const cloudEnabled=!!firebaseConfig||local;
+export const cloudEnabled=!globalThis.__TAIL_TOWN_NATIVE__&&(!!firebaseConfig||local);
 export const isSimulator=local;
 
 function fail(code){throw Object.assign(new Error(code),{code});}

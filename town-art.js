@@ -2,9 +2,11 @@ import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,la
 import {drawHouse} from './town-houses.js?v=release10';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {stage,activeSpots,wish} from './town-state.js?v=release10';
+import {stage,activeSpots,wish} from './town-state.js?v=bay11';
 import {landscape,precipitation} from './town-weather.js?v=release10';
 
+import {beaconRoute,guides} from './town-story.js?v=bay11';
+import {drawBeacon} from './town-story-art.js?v=bay11';
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -248,7 +250,8 @@ export function painter(canvas){
       g.globalAlpha=1;
     }
   }
-  return ({cam,s,hero,npcs,t,now,night,path,fx,editing,target,ball,climate,company})=>{
+  let swarm=[];
+  return ({cam,s,hero,npcs,t,now,night,path,fx,editing,target,ball,climate,company,guide})=>{
     const {ground,grove}=view(climate.season);
     const quiet=motion?.matches,ambient=quiet?0:t,dt=Math.min(.05,Math.max(0,t-lastTime));lastTime=t;
     const w=canvas.width,h=canvas.height,{x,y}=cam;
@@ -313,6 +316,7 @@ export function painter(canvas){
         house(a,t,night*.74);g.globalAlpha=1;
       });
     }
+    if(s.story?.endings)add(258,()=>drawBeacon(g,373,258,{lit:true,route:beaconRoute(s.story),time:t}));
     for(const [i,p] of s.plots.entries())if(p){
       const {x:u,y:v}=beds[i],level=stage(p,now);
       if(p.watered)oval(g,u,v-3,10,6,'#7d4630');
@@ -375,6 +379,25 @@ export function painter(canvas){
       g.globalCompositeOperation='source-over';
     }
     for(const show of front)show();
+    // Lantern companions lean ahead of a running dog, or circle its treasure.
+    const lights=s.story?.endings&&!s.story.resting&&!editing&&!ball?guides(s.story):null;
+    if(!lights)swarm=[];
+    else{
+      const dx=guide?guide.x-hero.x:0,dy=guide?guide.y-hero.y:0;
+      const lead=Math.min(1,38/Math.max(1,Math.hypot(dx,dy)));
+      for(const [i,color] of lights.entries()){
+        const phase=ambient*1.8+i*2.15,side=i%2?-1:1;
+        const u=hero.x+dx*lead+(guide?9*cos(phase):side*(17+4*cos(phase)));
+        const v=hero.y+dy*lead-(guide?11:30+i*5)+sin(phase)*4;
+        const f=swarm[i]??={x:u,y:v};
+        const k=quiet||Math.hypot(u-f.x,v-f.y)>70?1:Math.min(1,dt*(guide?11:6));
+        f.x+=(u-f.x)*k;f.y+=(v-f.y)*k;
+        const a=round(f.x),b=round(f.y),wing=sin(phase*6)>0?2:1;
+        g.globalAlpha=.18+.06*sin(phase);oval(g,a,b,7,6,color);g.globalAlpha=1;
+        rect(g,a-3,b-wing,2,wing,'#fffada');rect(g,a+2,b-wing,2,wing,'#fffada');
+        rect(g,a-1,b-1,3,4,'#685452');rect(g,a-1,b,3,2,color);rect(g,a,b,1,1,'#ffffff');
+      }
+    }
     if(ball){
       const {x:u,y:v,z}=ball;
       if(z>0)shadow(g,round(u),round(v),5,2);

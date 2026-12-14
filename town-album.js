@@ -1,10 +1,10 @@
 import {drawDog} from './town-dogs.js?v=release10';
-import {drawDen} from './town-den.js?v=release10';
+import {drawDen} from './town-den.js?v=bay11';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
-import {drawCoast,drawBeachItem} from './town-coast.js?v=release10';
+import {drawCoast,drawBeachItem} from './town-coast.js?v=bay11';
 import {drawItem} from './town-items.js?v=release10';
-import {stamps} from './town-life.js?v=release10';
-import {heart} from './town-art.js?v=release10';
+import {stamps} from './town-life.js?v=bay11';
+import {heart} from './town-art.js?v=bay11';
 
 export function renderCard(node,type,card){
   const scene=document.createElement('canvas');scene.width=480;scene.height=520;

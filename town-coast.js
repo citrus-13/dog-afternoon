@@ -138,7 +138,7 @@ function gull(g,x,y,flap){
   rect(g,x-6,y-d,4,1,'#fff8dd');rect(g,x+2,y-d,4,1,'#fff8dd');
   rect(g,x-8,y-d*2,3,1,'#e3e7d8');rect(g,x+5,y-d*2,3,1,'#e3e7d8');
 }
-export function drawCoast(ctx,{night=0,time=0}={}){
+export function drawCoast(ctx,{night=0,time=0,lit=true,route=0}={}){
   const dusk=Math.max(0,Math.min(1,Number(night)||0)),t=Number.isFinite(time)?time:0;
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(!background)background=makeBackground();
@@ -157,17 +157,24 @@ export function drawCoast(ctx,{night=0,time=0}={}){
   }
   // Restore structures above the moving surf without repainting terrain.
   lighthouse(ctx);pier(ctx);
+  if(!lit){
+    rect(ctx,135,150,16,10,'#425d72');
+    for(const x of [136,143,149])rect(ctx,x,151,1,7,'#93b7b9');
+  }
   for(const [x,y,phase] of [[83,251,0],[374,307,2.1]])drawBeachItem(ctx,'crab',x+R(S(t*.35+phase)*7),y,t+phase);
   gull(ctx,218+R(S(t*.17)*34),164+R(S(t*.4)*3),S(t*4));
   gull(ctx,273+R(S(t*.13+2)*32),116+R(S(t*.3+1)*4),S(t*4+1));
   if(dusk){
     ctx.globalCompositeOperation='multiply';ctx.globalAlpha=dusk*.72;rect(ctx,0,0,W,H,'#6c8ab9');
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=dusk*.13;rect(ctx,0,0,W,H,'#102b54');ctx.globalAlpha=1;
+  }
+  if(lit){
+    const blue=route===1;
     // Lantern glass and a pixelated sweep reflected onto the sea.
-    rect(ctx,135,150,16,9,'#f3bc64');rect(ctx,136,151,4,6,'#ffe8a0');rect(ctx,142,150,2,10,'#626b64');rect(ctx,148,150,2,10,'#626b64');
-    ctx.globalAlpha=dusk*.18;
+    rect(ctx,135,150,16,9,blue?'#75cbeb':'#f3bc64');rect(ctx,136,151,4,6,blue?'#e4fffc':'#ffe8a0');rect(ctx,142,150,2,10,'#626b64');rect(ctx,148,150,2,10,'#626b64');
+    ctx.globalAlpha=.10+dusk*.15;
     const beam=R(S(t*.24)*28);
-    for(let i=0;i<58;i++)rect(ctx,153+i,153+R(i*beam/58)-R(i*.1),1,2+R(i*.2),'#ffdf95');
+    for(let i=0;i<58;i++)rect(ctx,153+i,153+R(i*beam/58)-R(i*.1),1,2+R(i*.2),blue?'#aaf4ff':'#ffdf95');
     ctx.globalAlpha=1;
   }
   ctx.restore();

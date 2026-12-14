@@ -1,0 +1,40 @@
+.nativeApp [data-action="install"],.nativeApp [data-action="device"],.nativeApp [data-action="print"]{display:none}
+#storyMail,#letterNext{position:absolute;top:calc(var(--top) + 70px);right:max(13px,env(safe-area-inset-right));display:grid;place-items:center;min-height:48px;min-width:50px;z-index:2}
+#storyMail canvas{width:37px;height:31px}
+#storyMail span{font-size:12px;line-height:1.4;padding:0 6px 6px}
+#storyMail.unread canvas{animation:deliver 4s steps(3) infinite}
+#storyMail.unread:after{content:'';position:absolute;right:-4px;top:-3px;border:2px solid #713a26;width:10px;height:10px;border-radius:50%;background:#fd7356;box-shadow:0 0 0 2px var(--cream)}
+@keyframes deliver{0%,7%,14%,100%{transform:translateY(0)}4%,10%{transform:translateY(-3px)}}
+#visitBar:not([hidden])~#storyMail{top:calc(var(--top) + 129px)}
+#updateGame:not([hidden])~#storyMail{display:none}
+.inside #storyMail,#hud[hidden]~#storyMail,.embedded #storyMail{display:none}
+body:not(.inside,.hunting,.lighting) #letterNext{display:none}
+#letterNext{font-size:14px;min-height:42px;padding:0 12px;top:calc(var(--top) + 58px);background:#ffde83}
+.lighting main>:not(#lights,#toast,#letterNext,dialog),
+.hunting main>:not(#hunt,#toast,#letterNext,dialog){display:none}
+.hunting main>#letterNext:not([hidden]){display:grid}
+.letterPaper{display:grid;gap:10px;margin:0 2px}
+.letterPaper #postcard{width:100%;height:auto;max-height:39dvh;object-fit:cover;object-position:center 65%;border:2px solid #664231;box-shadow:0 2px #ad7438;border-radius:10px;background:#ffe5a0}
+.letterPaper p{font-size:16px;line-height:1.65;letter-spacing:.03em;margin:0 4px;overflow-wrap:anywhere;font-weight:600}
+.letterPaper .row{justify-content:center;min-height:48px;padding:6px;line-height:1.45}
+.letterPaper .row b{font-size:13px;border:1px solid #b67835;background:#fbc867;width:24px;padding:2px;border-radius:6px;margin-right:6px}
+.letterPaper .paths .row{background:#ffdb8d}.letterPaper .paths .row+.row{background:#b4dce6;box-shadow:inset 0 -3px #8cbcc5}
+.letterPaper .row.bookLink{color:#875029;background:none;border:0;box-shadow:none;font-size:14px;min-height:40px}
+.closedChapter,.postmark{font-size:14px;color:#865336;text-align:center;padding:5px}
+.chapterPath,.lanterns{display:flex;justify-content:center;align-items:center;gap:5px}
+.chapterPath i{height:7px;width:10%;max-width:38px;border-radius:2px;background:#dab278}
+.chapterPath i.current{background:#f2904a;box-shadow:0 0 0 1px #8c4c26}
+.chapterPath i.passed{background:#74914b}
+.lanterns{gap:26px;margin:4px}
+.lanterns i{width:16px;height:20px;border:2px solid #815338;border-block-width:4px;border-radius:6px;background:#b9a47e}
+.lanterns i.on{background:#fffad0;box-shadow:0 0 0 3px #ffbc49,0 0 15px #fd932b}
+@media (max-height:540px) and (orientation:landscape){
+ #storyMail{top:calc(var(--top) + 60px)}
+ #letterNext{left:max(12px,env(safe-area-inset-left));right:auto}
+ dialog:has(.letterPaper #postcard){max-width:min(684px,94vw)}
+ .letterPaper:has(#postcard){grid-template-columns:45% 1fr;gap:6px 11px;align-items:center}
+ .letterPaper #postcard{grid-column:1;grid-row:1 / span 6;max-height:none;object-fit:contain}
+ .letterPaper:has(#postcard)>:not(#postcard){grid-column:2}
+ .letterPaper p{font-size:14px;line-height:1.45}
+}
+@media (prefers-reduced-motion:reduce){#storyMail.unread canvas{animation:none}}

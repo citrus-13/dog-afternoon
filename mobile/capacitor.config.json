@@ -1,0 +1,22 @@
+{
+  "appId": "io.github.citrus13.tailtown",
+  "appName": "尾巴镇",
+  "webDir": "www",
+  "backgroundColor": "#344939",
+  "loggingBehavior": "debug",
+  "server": {
+    "hostname": "localhost",
+    "iosScheme": "capacitor",
+    "androidScheme": "https",
+    "allowNavigation": []
+  },
+  "ios": {
+    "backgroundColor": "#344939",
+    "webContentsDebuggingEnabled": false
+  },
+  "android": {
+    "backgroundColor": "#344939",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
