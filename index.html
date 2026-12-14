@@ -4,19 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4efe6">
-  <meta name="description" content="陪灰白古牧哈娜玩耍、吃饭，给她顺顺毛。">
-  <title>照顾哈娜 · 狗狗午后</title>
-  <meta property="og:title" content="照顾哈娜 · 狗狗午后">
-  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/room/hana-cover.jpg?v=hana-companion-1">
+  <meta name="description" content="和哈娜一起在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
+  <title>尾巴镇 · 哈娜的小日子</title>
+  <meta property="og:title" content="尾巴镇 · 哈娜的小日子">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/town-cover.jpg">
   <script>
     const petEntry = new URL(location.href);
     const params = petEntry.searchParams;
     if (params.get('home') !== 'feeder' && params.get('view') !== 'pets' && petEntry.hash !== '#nutrition-journal') {
-      const room = new URL('./room.html', petEntry);
+      const town = params.get('play') === 'town' || (!params.has('play') && !params.has('dog') && !petEntry.hash);
+      const room = new URL(town ? './town.html' : './room.html', petEntry);
       room.search = petEntry.search;
       room.searchParams.delete('dog');
       room.hash = petEntry.hash;
       location.replace(room.href);
+    } else {
+      document.title = '照顾哈娜 · 狗狗午后';
     }
   </script>
   <link rel="icon" href="./assets/room/hana-icon.png" type="image/png">

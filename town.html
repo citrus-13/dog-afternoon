@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#344939">
+  <title>尾巴镇 · 哈娜的小日子</title>
+  <meta property="og:title" content="尾巴镇 · 哈娜的小日子">
+  <meta property="og:description" content="和哈娜一起种菜、挖宝，约狗狗邻居去散步。">
+  <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/town-cover.jpg">
+  <meta name="description" content="戴上小红领巾，和哈娜在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
+  <link rel="icon" href="./assets/room/hana-icon.png">
+  <link rel="stylesheet" href="./town.css?v=1">
+</head>
+<body>
+  <main>
+    <canvas id="world" aria-label="尾巴镇。点地面让哈娜走过去，点小狗、作物或闪光处互动。也可以用方向键移动，空格互动。"></canvas>
+    <div id="targets" aria-label="附近"></div>
+    <div id="hud">
+      <button id="clock" class="wood" data-action="today" aria-label="今天的小事">
+        <span id="sky"></span><span><b>尾巴镇</b><time></time></span>
+      </button>
+      <button id="wallet" class="wood" data-action="market" aria-label="去饼干铺"><canvas data-icon="biscuit"></canvas><b></b></button>
+      <button class="wood square" data-action="map" aria-label="小镇地图" title="小镇地图"><canvas data-icon="map"></canvas></button>
+      <a class="wood square" href="./room.html" aria-label="回家陪哈娜" title="回家陪哈娜"><canvas data-icon="home"></canvas></a>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="pad" hidden><i></i></div>
+    <nav class="wood" aria-label="陪哈娜玩">
+      <button data-action="bag"><canvas data-icon="bag"></canvas>背包</button>
+      <button data-action="yard"><canvas data-icon="planter"></canvas>布置</button>
+      <button data-action="sniff" id="sniff"><canvas data-icon="paw"></canvas>闻闻</button>
+      <button data-action="friends"><canvas data-icon="puff"></canvas>朋友</button>
+      <button data-action="today"><canvas data-icon="diary"></canvas>日记<i id="dot"></i></button>
+    </nav>
+    <button class="wood" id="cancel" data-action="cancel" hidden>结束布置</button>
+    <dialog class="wood" aria-labelledby="heading">
+      <header><h1 id="heading"></h1><button data-action="close" aria-label="关闭">×</button></header>
+      <section id="content"></section>
+    </dialog>
+  </main>
+  <script type="module" src="./town.js?v=1"></script>
+</body>
+</html>

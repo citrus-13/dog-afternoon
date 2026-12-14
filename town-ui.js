@@ -1,0 +1,125 @@
+import {drawDog} from './town-dogs.js';
+import {drawItem} from './town-items.js';
+import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js';
+
+const dog=id=>id==='hana'||friends.some(f=>f.id===id);
+export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
+export function icons(root){
+  for(const canvas of root.querySelectorAll('[data-icon]')){
+    const id=canvas.dataset.icon,scarf=id.startsWith('wear-')?id.slice(5):null,size=dog(id)||scarf?36:16;
+    canvas.width=canvas.height=size;
+    const g=canvas.getContext('2d');
+    const ink='#61371f',green='#77ae54',red='#e66841',gold='#ffd456',cream='#fffacd';
+    function r(x,y,w,h,c=ink){g.fillStyle=c;g.fillRect(x,y,w,h);}
+    function box(x,y,w,h,c){r(x,y,w,h);r(x+1,y+1,w-2,h-2,c);}
+    if(dog(id)){drawDog(g,id,18,33,{pose:'happy',time:.2});continue;}
+    if(scarf){drawDog(g,'hana',18,33,{scarf});continue;}
+    switch(id){
+      case 'sun':
+        for(const [x,y] of [[7,0],[7,14],[0,7],[14,7],[2,2],[2,12],[12,2],[12,12]])r(x,y,2,2,'#c57432');
+        box(3,5,10,6,gold);box(5,3,6,10,gold);r(4,5,8,6,gold);r(5,5,3,2,cream);break;
+      case 'moon':
+        r(4,1,6,14);r(2,3,10,10);r(1,5,13,6);r(3,4,8,8,gold);r(2,5,10,5,gold);r(5,2,4,12,gold);
+        g.clearRect(8,0,9,4);g.clearRect(7,3,9,3);g.clearRect(9,6,7,2);g.clearRect(11,8,5,1);
+        r(12,1,1,5,'#c98132');r(10,3,5,1,'#c98132');break;
+      case 'diary':
+        box(2,1,12,14,red);r(4,2,1,12,'#b03b29');r(4,12,9,2,cream);
+        r(7,4,2,3,cream);r(10,4,2,3,cream);r(8,6,3,2,cream);r(9,8,1,1,cream);r(10,11,2,4,green);break;
+      case 'map':
+        for(let i=0;i<3;i++){box(3+i*4,i===1?1:3,5,11,cream);r(2+i*4,i===1?2:4,2,9,i===1?'#91caaa':green);}
+        r(1,3,1,11);r(4,8,6,2,'#ebb555');r(9,4,4,3,red);r(10,7,2,2,red);r(10,5,2,1,cream);break;
+      case 'home':
+        box(2,7,12,8,'#ffde82');box(6,9,4,6,green);
+        for(let i=0;i<7;i++){r(7-i,1+i,i*2+2,2);r(8-i,2+i,i*2,1,red);}
+        for(let i=0;i<5;i++)r(7-i,3+i,i*2+2,1,red);
+        r(7,4,2,2,cream);break;
+      case 'paw':
+        for(const [x,y] of [[0,5],[4,2],[9,2],[13,5]]){r(x,y,3,3);r(x+1,y-1,1,5);}
+        r(5,8,6,6);r(3,10,10,4);r(4,9,8,6);r(7,14,2,1,gold);r(5,10,2,1,'#bd7949');break;
+      default:drawItem(g,id,8,8);
+    }
+  }
+}
+
+function button(action,id,title,sub='',cls='row',disabled=false){
+  return '<button class="'+cls+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+
+    (id?icon(id):'')+'<span>'+title+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>';
+}
+const grid=body=>'<div class="grid">'+body+'</div>';
+const list=body=>'<div class="list">'+body+'</div>';
+const note=t=>'<p class="detail">'+t+'</p>';
+const heading=t=>'<h2>'+t+'</h2>';
+const face=id=>'<div class="face">'+icon(id)+'</div>';
+const toShop=()=>button('market','biscuit','去饼干铺','买摆件 · 卖作物','row primary');
+const tile=(action,id,title,sub='')=>button(action,id,title,sub,'tile');
+const bond=n=>'♥'.repeat(Math.floor(n/2))+(n%2?'♡':'')+' '+n+'/10';
+export function panel(kind,s,i,now,canSave){
+  const f=friends[i],p=s.plots[i];
+  const count=Object.keys(s.done).length;
+  switch(kind){
+    case 'today':return ['第 '+s.visits+' 天 · 哈娜的日记',
+      note('今天的小事  '+count+' / 4 · 集齐再得 10 块饼干')+
+      list(Object.keys(tasks).map((id,j)=>button(['sniff','farm','friends','room'][j],
+        ['shovel','carrot','puff','home'][j],tasks[id],s.done[id]?'✓  已完成':'+ 2',s.done[id]?'row primary':'row')).join(''))+
+      note(canSave?'自动保存在这台设备的当前浏览器':'暂时无法存档，离开后进度可能丢失')];
+    case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
+      grid(tile('room','home','回家')+tile('farm','carrot','菜圃')+tile('market','biscuit','饼干铺')+
+        friends.map((f,i)=>tile('visit:'+i,f.id,f.name)).join(''))];
+    case 'shop':return ['饼干铺 · 余 '+s.bones,
+      grid(Object.keys(decor).map(id=>button(s.owned.includes(id)?'arrange:'+id:'buy:'+id,id,names[id],
+        s.owned.includes(id)?'布置':decor[id]+' 块','tile',!s.owned.includes(id)&&decor[id]>s.bones)).join(''))+
+      heading('卖一份作物')+list(Object.keys(crops).map(id=>button('sell:'+id,id,names[id]+' × '+s.bag[id],
+        '+ '+crops[id][1]+' 块','row',!s.bag[id])).join(''))];
+    case 'bag':return ['哈娜的背包',
+      grid(Object.keys(crops).map(id=>tile('farm',id,names[id]+' × '+s.bag[id])).join(''))+
+      heading('闻到的宝物  '+s.collection.length+' / '+finds.length)+
+      grid(finds.map(id=>'<div class="tile treasure'+(s.collection.includes(id)?'':' muted')+'">'+
+        (s.collection.includes(id)?icon(id)+names[id]+' × '+s.bag[id]:'？')+'</div>').join(''))+
+      note(s.collection.length<9?'集齐 9 件，奖励 20 块饼干':'宝物图鉴已集齐')+
+      heading('哈娜的领巾')+'<div class="scarves">'+Object.keys(scarves).map(k=>
+        button('wear:'+k,'wear-'+k,scarves[k],scarfReady(s,k)?(s.scarf===k?'穿着中':'换上'):friends.find(f=>f.id===k).name+' ♥4',
+          'tile'+(s.scarf===k?' primary':''),!scarfReady(s,k))).join('')+'</div>'+toShop()];
+    case 'yard':return ['布置小院',
+      (s.owned.length?grid(s.owned.map(id=>tile('arrange:'+id,id,names[id],s.yard.includes(id)?'移动':'摆放')).join('')):
+        note('先去饼干铺挑一个喜欢的摆件吧'))+
+      (s.yard.some(Boolean)?button('arrange:clear','bag','收起摆件'):'')+toShop()];
+    case 'bed':
+      if(!p)return ['种点什么？',grid(Object.keys(crops).map(k=>tile('plant:'+k,k,names[k],crops[k][0]+' 秒')).join(''))+note('种子免费 · 浇水能让它快一倍')];
+      return [names[p.id],face(p.id)+(stage(p,now)===2?button('pick',p.id,'收获','','row primary'):
+        note('<span id="seconds">'+Math.ceil((p.ready-now)/1000)+'</span> 秒后成熟')+
+        (p.watered?note('已经浇过水了'):button('water','can','浇水','剩余时间减半','row primary')))];
+    case 'friends':return ['狗狗邻居',list(friends.map((f,i)=>
+      '<button class="row" data-dog data-action="visit:'+i+'">'+icon(f.id)+'<span>'+f.name+'<br><small>'+
+      (s.buddy===f.id?'正在一起散步':bond(s.bonds[f.id]))+'</small></span>'+icon(wish(s,f))+'</button>').join(''))+
+      note('见面和送礼都能增加好感')];
+    case 'friend':{
+      const k=wish(s,f),met=s.met[f.id],given=s.given[f.id],ready=s.bonds[f.id]>=2;
+      return [f.name+'  '+bond(s.bonds[f.id]),face(f.id)+note(scarfReady(s,f.id)?
+        '已收到'+f.name+'送的「'+scarves[f.id]+'」领巾':'好感达到 4，收到同款领巾')+list(
+        (!met?button('greet','paw','碰一碰鼻子','好感 +1'):'')+
+        button('gift',k,given?'今天已送过啦':'送'+names[k],given?'♥':'背包 × '+s.bag[k],'row',given||!s.bag[k])+
+        (!given&&!s.bag[k]?button('farm','can','去菜圃','种'+names[k]):'')+
+        button('fetch','ball','一起玩球',s.games[f.id]?'再玩一次':'好感 +1','row primary')+
+        button('walk','hana',s.buddy===f.id?'结束散步':'一起散步',ready?'挖宝多得 1 块':'好感达到 2','row primary',!ready))];
+    }
+    default:return ['哈娜',face('hana')+list(button('pet','paw','摸摸头')+
+      (s.buddy?button('fetch','ball','和'+friends.find(f=>f.id===s.buddy).name+'玩球'):'')+
+      button('room','home','回客厅','喂食 · 玩球 · 抚摸'))];
+  }
+}
+
+export function atlas(canvas,s,hero,npcs){
+  const g=canvas.getContext('2d');
+  function mark(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x/3)-w/2,Math.round(y/3)-h/2,w,h);}
+  mark(W/2,H/2,W/3,H/3,'#b4ce77');
+  for(let y=0;y<H;y+=3)mark(stream(y),y,2*Math.round(radius(y)/3),2,'#67bfc0');
+  for(const y of bridges)mark(stream(y),y,34,8,'#bc7a3d');
+  for(const o of trees)mark(o.x,o.y,10,10,'#659851');
+  for(const p of beds)mark(p.x,p.y,8,8,'#c2874a');
+  for(const p of houses)drawItem(g,p.id==='home'?'kennel':'biscuit',Math.round(p.x/3),Math.round((p.y-36)/3));
+  for(const i of activeSpots(s))mark(spots[i].x,spots[i].y,6,6,'#fff5bf');
+  for(const o of [...npcs,hero]){
+    g.save();g.translate(Math.round(o.x/3),Math.round(o.y/3));g.scale(.75,.75);drawDog(g,o.id,0,0);g.restore();
+  }
+}

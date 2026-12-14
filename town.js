@@ -1,0 +1,501 @@
+import {DogCare,STORAGE_KEY} from './care.js?v=match-1';
+import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js';
+import {key,readTown,today,act,stage,names,activeSpots,wish} from './town-state.js';
+import {painter,darkness} from './town-art.js';
+import {panel,icons,icon,atlas} from './town-ui.js';
+
+const $=sel=>document.querySelector(sel);
+const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
+const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+const {round,abs,hypot}=Math;
+const keys=new Set(),cam={x:0,y:0};
+let persist=true,lastRaw=null,state=readTown(null,Date.now());
+function refresh(){
+  if(!persist)return;
+  try{
+    const raw=localStorage.getItem(key);
+    if(raw!==lastRaw){state=readTown(JSON.parse(raw),Date.now());lastRaw=raw;}
+  }catch{persist=false;}
+}
+refresh();
+const hero={id:'hana',...state.pos,dir:'down',pose:'idle'};
+const npcs=friends.map((friend,i)=>({...friend,friend,dir:'down',pose:'idle',path:[],roam:12+i}));
+// Short, predictable circuits keep each neighbour near their own landmark.
+const walks=[
+  [{x:306,y:285},{x:279,y:285}],
+  [{x:77,y:304},{x:88,y:339}],
+  [{x:665,y:412},{x:674,y:363}]
+];
+for(const p of npcs)if(state.buddy===p.id){
+  const near=route(hero,p.friend)[0];
+  if(near){
+    const r=Math.min(1,32/distance(hero,near));
+    p.x=hero.x+(near.x-hero.x)*r;p.y=hero.y+(near.y-hero.y)*r;
+  }
+}
+let path=[],goal=null,action=null,fx=[],editing='',mode='',index=0,toastTimer,stick=null,t=0;
+let game=null;
+let night=0,stamp='',lastSecond=0,zoomX,zoomY,lastMove=0;
+const first=!lastRaw;
+icons(document);
+function toast(text,ms=2200){
+  clearTimeout(toastTimer);
+  $('#toast').textContent=text;
+  $('#toast').classList.add('show');
+  toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),ms);
+}
+function hud(){
+  $('#wallet b').textContent=state.bones;
+  $('#dot').hidden=Object.keys(state.done).length===4;
+}
+function save(){
+  state.pos={x:round(hero.x),y:round(hero.y)};
+  hud();
+  if(!persist)return;
+  try{
+    const raw=JSON.stringify(state);
+    if(raw!==lastRaw){localStorage.setItem(key,raw);lastRaw=raw;}
+  }catch{persist=false;toast('无法保存，进度只在本次游玩有效',5000);}
+}
+function syncPosition(){refresh();save();}
+function change(type,params={}){
+  refresh();
+  const result=act(state,{type,...params},Date.now());
+  if(result)save();
+  return result;
+}
+function homeGift(){
+  refresh();
+  if(!state.done.room){
+    const care=new DogCare();
+    const stamps=care.companion('sheepdog')?.stamps;
+    care.destroy();
+    if(stamps?.some(Boolean)){
+      const bonus=change('room');
+      if(bonus)toast('陪伴哈娜  ·  饼干 +'+bonus);
+    }
+  }
+  hud();
+}
+function updateClock(now){
+  const date=new Date(now),text=[date.getHours(),date.getMinutes()].map(n=>String(n).padStart(2,'0')).join('∶');
+  if(text!==stamp){
+    stamp=text;night=darkness(date);
+    $('#sky').innerHTML=icon(night>.45?'moon':'sun');icons($('#sky'));
+    $('time').textContent=text;
+  }
+  if(today(now)>state.day){
+    refresh();state=readTown(state,now);save();homeGift();
+    if(dialog.open)show(mode,index);
+  }
+  if(dialog.open&&mode==='bed'&&$('#seconds')){
+    const left=Math.ceil(((state.plots[index]?.ready??0)-now)/1000);
+    if(left>0)$('#seconds').textContent=left;
+    else show('bed',index);
+  }
+}
+function resize(){
+  const {innerWidth:w,innerHeight:h}=window;
+  const scale=Math.max(w/772,h/581,Math.min(w/242,h/320));
+  canvas.width=round(w/scale);canvas.height=round(h/scale);
+  zoomX=w/canvas.width;zoomY=h/canvas.height;
+  followCamera(true);
+}
+function followCamera(snap=false,dt=.016){
+  const center=editing?{x:365,y:300}:hero;
+  for(const [k,size,world,d] of [['x',canvas.width,W,.5],['y',canvas.height,H,.55]]){
+    const goal=clamp(round(center[k]-size*d),0,world-size);
+    const diff=goal-cam[k];
+    cam[k]=snap||Math.abs(diff)<5?goal:round(cam[k]+diff*(1-Math.exp(-dt*12)));
+  }
+}
+
+function float(id,a=hero,dx=0,dy=-24,life=.95,offset=0){
+  fx.push({id,x:a.x,y:a.y-27,dx,dy,start:t+offset,life});
+}
+function burst(id,p){
+  for(let i=0;i<8;i++)float(id,{x:p.x,y:p.y+18},Math.sin(i*9)*15,7-i%3*3,.42,i*.055);
+}
+function happy(a=hero){
+  a.dir='down';a.cheer=t+1.3;
+  float('heart',a,-6);float('heart',a,8,-17,.95,.15);
+}
+function direction(a,dx,dy){
+  if(hypot(dx,dy)>.01)a.dir=abs(dx)>abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+}
+function release(){
+  stick=null;keys.clear();$('#pad').hidden=true;
+}
+function stop(){
+  goal=action=null;path=[];hero.pose='idle';
+}
+function close(){if(dialog.open)dialog.close();mode='';}
+function show(kind,i=0){
+  stop();release();mode=kind;index=i;
+  const [title,html]=panel(kind,state,i,Date.now(),persist);
+  $('#heading').textContent=title;body.innerHTML=html;icons(body);
+  if(kind==='map')atlas($('#atlas'),state,hero,npcs);
+  if(!dialog.open){body.scrollTop=0;dialog.showModal();}
+}
+function arrange(id){
+  editing=id;stop();close();release();
+  $('nav').hidden=!!id;$('#cancel').hidden=!id;
+  $('#cancel').textContent='结束布置';
+  $('#hud').hidden=!!id;
+  if(id)toast(id==='clear'?'点一个摆件收起来':'点 ＋ 放下'+names[id],3600);
+  else $('#toast').classList.remove('show');
+}
+// A fetch round starts at the player's feet. The ball can fly over a fence,
+// but the dog must actually run through the gate, pick it up and return.
+function playBall(i){
+  close();stop();release();
+  const dog=npcs[i];
+  dog.path=[];hero.dir=dog.x<hero.x?'left':'right';
+  game={dog,phase:'aim',ball:{x:hero.x,y:hero.y,z:13}};
+  $('#cancel').hidden=false;$('#cancel').textContent='结束玩球';
+  $('nav').hidden=$('#hud').hidden=true;
+  toast('点空地，把球抛给'+dog.name,4500);
+}
+function endBall(){
+  if(!game)return;
+  game.dog.path=[];game=null;release();
+  $('#cancel').hidden=true;$('nav').hidden=$('#hud').hidden=false;
+  $('#toast').classList.remove('show');
+}
+function throwBall(pos){
+  const {dog}=game;
+  const dest=route(hero,pos).at(-1);
+  if(!dest||distance(dest,hero)<26||distance(dest,pos)>13){toast('往远一点的空地抛');return;}
+  const path=route(dog,dest);
+  if(!path.length||distance(path.at(-1),dest)>8){toast('换个方向试试');return;}
+  $('#toast').classList.remove('show');
+  direction(hero,dest.x-hero.x,dest.y-hero.y);
+  Object.assign(game,{dest,phase:'chase',start:t,duration:Math.min(.96,.38+distance(hero,dest)/350)});
+  dog.path=path;
+}
+function fetchFrame(dt){
+  const {ball,dog,phase,dest,start,duration}=game;
+  if(phase==='aim'){
+    direction(dog,hero.x-dog.x,hero.y-dog.y);
+    dog.pose='happy';ball.z=16+Math.sin(t*5);return;
+  }
+  if(phase==='chase'){
+    const f=clamp((t-start)/duration,0,1);
+    ball.x=hero.x+(dest.x-hero.x)*f;ball.y=hero.y+(dest.y-hero.y)*f;
+    ball.z=6+(1-f)*10+Math.sin(f*Math.PI)*37;
+    if(t-start>.14)advance(dog,dog.path,dt*128);
+    dog.pose=dog.path.length?'walk':'sniff';
+    if(f===1&&!dog.path.length){
+      game.phase='return';game.start=t;
+      dog.path=route(dog,hero);
+    }
+  }else{
+    const d=distance(dog,hero);
+    dog.pose=t-start<.34?'sniff':'walk';
+    if(d>29&&dog.pose==='walk')advance(dog,dog.path,dt*115);
+    ball.x=dog.x+(dog.dir==='left'?-12:dog.dir==='right'?12:0);ball.y=dog.y;ball.z=12;
+    direction(hero,dog.x-hero.x,dog.y-hero.y);
+    if((d<=29||!dog.path.length)&&t-start>.35){
+      const earned=change('fetch',{id:dog.id});
+      endBall();happy();happy(dog);float('ball',dog);
+      toast(dog.name+'把球叼回来了'+(earned?'  ·  饼干 +3':''));
+    }
+  }
+}
+function go(pos,kind='ground',i=0){
+  close();stop();release();
+  path=route(hero,pos);goal={kind,i};
+  if(kind==='dig')goal.turn=state.dug;
+  if(!path.length)arrive();
+}
+function arrive(){
+  const {kind,i,turn}=goal;goal=null;hero.pose='idle';syncPosition();
+  switch(kind){
+    case 'dig':
+      if(!activeSpots(state).includes(i)||distance(hero,spots[i])>24)return;
+      hero.dir='right';action={pose:'dig',start:t,length:.78,i,turn};
+      burst('soil',spots[i]);break;
+    case 'home':location.assign('./room.html');break;
+    case 'shop':show('shop');break;
+    case 'friend':{
+      const a=npcs[i];
+      if(distance(hero,a)>51){toast('再靠近一点吧');break;}
+      direction(hero,a.x-hero.x,a.y-hero.y);direction(a,hero.x-a.x,hero.y-a.y);
+      show('friend',i);break;
+    }
+    case 'bed':
+      if(stage(state.plots[i],Date.now())===2)harvest(i);
+      else show('bed',i);
+      break;
+    case 'farm':hero.dir='up';toast('点菜地播种、浇水或收获');break;
+    case 'yard':arrange(i);break;
+  }
+}
+function visit(i){
+  const p=npcs[i];
+  if(distance(hero,p)<=46){show('friend',i);return;}
+  const approach=[-1,1].map(k=>({x:p.x+29*k,y:p.y+3})).filter(free)
+    .sort((a,b)=>distance(hero,a)-distance(hero,b))[0]??p;
+  go(approach,'friend',i);
+}
+function harvest(i){
+  const id=change('pick',{i});
+  close();
+  if(id){
+    float(id);happy();
+    const f=friends.find(f=>wish(state,f)===id&&!state.given[f.id]);
+    toast(names[id]+' +1'+(f?'  ·  '+f.name+'想要':''));
+  }
+}
+function sniff(){
+  close();stop();release();hero.dir='right';
+  const i=activeSpots(state).sort((a,b)=>distance(hero,spots[a])-distance(hero,spots[b]))[0];
+  action={pose:'sniff',length:.68,start:t,i};
+  const p=spots[i],d=distance(p,hero)||1;
+  for(let n=0;n<6;n++)float('star',{x:hero.x+(p.x-hero.x)*n*6/d,y:hero.y+17+(p.y-hero.y)*n*6/d},0,0,.7,n*.07);
+}
+function finish(a){
+  action=null;
+  if(a.pose==='sniff'){go(spots[a.i],'dig',a.i);return;}
+  const before=state.bones;
+  const id=change('dig',{i:a.i,turn:a.turn});
+  if(id){
+    float(id);happy();
+    if(state.buddy)happy(npcs.find(p=>p.id===state.buddy));
+    toast(names[id]+' +1  ·  饼干 +'+(state.bones-before));
+  }
+}
+
+function clickAction(command){
+  const [type,id]=command.split(':'),f=friends[index],i=index;
+  refresh();
+  switch(type){
+    case 'close':close();break;
+    case 'cancel':if(game)endBall();else arrange('');break;
+    case 'map':case 'today':case 'friends':case 'bag':case 'yard':show(type);break;
+    case 'room':location.assign('./room.html');break;
+    case 'pet':close();happy();break;
+    case 'wear':
+      if(change('wear',{id})){close();happy();float('bow');}
+      break;
+    case 'fetch':playBall(mode==='friend'?i:friends.findIndex(f=>f.id===state.buddy));break;
+    case 'sniff':sniff();break;
+    case 'farm':go({x:396,y:321},'farm');break;
+    case 'market':go({x:546,y:264},'shop');break;
+    case 'visit':visit(Number(id));break;
+    case 'pick':harvest(i);break;
+    case 'plant':
+      if(change('plant',{id,i})){close();float(id,beds[i]);toast('种下了'+names[id]+'，再点一下浇水');}
+      else show('bed',i);
+      break;
+    case 'water':
+      if(change('water',{i})){close();burst('water',beds[i]);toast('浇好啦，剩余时间减半');}
+      else show('bed',i);
+      break;
+    case 'greet':
+      if(change(type,{id:f.id})){happy(npcs[i]);happy();}
+      show('friend',i);break;
+    case 'gift':{
+      const k=wish(state,f);
+      if(change(type,{id:f.id,item:k})){float(k,npcs[i]);happy(npcs[i]);happy();}
+      show('friend',i);break;
+    }
+    case 'walk':
+      if(change(type,{id:f.id})){
+        close();happy(npcs[i]);happy();npcs[i].path=[];
+        toast(state.buddy?'和'+f.name+'一起去挖宝吧':'明天见，'+f.name);
+      }
+      break;
+    case 'buy':case 'sell':
+      if(change(type,{id})&&type==='buy'){
+        go(spawn,'yard',id);return;
+      }
+      show('shop');break;
+    case 'arrange':go(spawn,'yard',id);break;
+  }
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action]');
+  if(button)clickAction(button.dataset.action);
+  if(e.target===dialog){
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close();
+  }
+});
+dialog.addEventListener('cancel',()=>{mode='';});
+
+const hits=new Map();
+function hotspots(){
+  const active=new Set();
+  function add(name,label,p,w,h,dy,fn){
+    const x=(p.x-cam.x)*zoomX,y=(p.y+dy-cam.y)*zoomY;
+    if(x<-100||y<-100||x>innerWidth+100||y>innerHeight+100)return;
+    w=Math.max(w*zoomX,39);h=Math.max(h*zoomY,39);
+    active.add(name);
+    let b=hits.get(name);
+    if(!b){
+      b=document.createElement('button');b.dataset.id=name;
+      b.addEventListener('click',e=>{if(e.detail===0)b.activate();});
+      targets.append(b);hits.set(name,b);
+    }
+    b.activate=fn;
+    if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);
+    const style='width:'+round(w)+'px;height:'+round(h)+'px;transform:translate('+round(x-w/2)+'px,'+round(y-h/2)+'px)';
+    if(b.layout!==style){b.layout=style;b.style.cssText=style;}
+  }
+  if(game){
+    // The entire playing field takes a throw, including the usual hot spots.
+  }else if(editing){
+    slots.forEach((p,i)=>add('slot'+i,'摆放点 '+(i+1),p,29,25,0,()=>{
+      if(editing==='clear'&&!state.yard[i])return;
+      const item=change('place',{id:editing==='clear'?null:editing,i});
+      arrange('');
+      if(item){float(item,p);toast(item==='bag'?'收好啦':'布置好啦');}
+    }));
+  }else{
+    houses.forEach((p,i)=>add(p.id,i?'饼干铺':'哈娜的家',p,72,61,-29,()=>go({x:p.x,y:p.y+18},p.id)));
+    beds.forEach((p,i)=>{
+      const plot=state.plots[i],ready=stage(plot,Date.now())===2;
+      add('bed'+i,(!plot?'播种':(ready?'收获':'照料')+names[plot.id])+' '+(i+1),p,28,27,-6,()=>go({x:p.x,y:p.y+(i<3?-20:34)},'bed',i));
+    });
+    npcs.forEach((p,i)=>add(p.id,p.name,p,34,state.given[p.id]?32:59,state.given[p.id]?-15:-29,()=>visit(i)));
+    for(const i of activeSpots(state))add('spot'+i,'挖宝 '+(i+1),spots[i],27,26,-6,()=>go(spots[i],'dig',i));
+    add('hana','哈娜',hero,29,29,-15,()=>show('hana'));
+  }
+  for(const [k,b] of hits)if(!active.has(k)){b.remove();hits.delete(k);}
+}
+
+function screenPos(e){
+  return {x:cam.x+e.clientX/zoomX,y:cam.y+e.clientY/zoomY};
+}
+window.addEventListener('pointerdown',e=>{
+  if(dialog.open||stick||e.button!==0||!(e.target===canvas||targets.contains(e.target)))return;
+  const {clientX:x,clientY:y}=e;
+  stick={x,y,px:x,py:y,id:e.pointerId,pos:screenPos(e),tap:e.target.activate};
+  canvas.setPointerCapture(e.pointerId);
+});
+window.addEventListener('pointermove',e=>{
+  if(!stick||stick.id!==e.pointerId||editing||game)return;
+  const dx=e.clientX-stick.x,dy=e.clientY-stick.y,d=hypot(dx,dy);
+  if(d<9&&!stick.drag)return;
+  if(!stick.drag){
+    stop();stick.drag=true;
+    $('#pad').hidden=false;
+    $('#pad').style.left=stick.x-45+'px';$('#pad').style.top=stick.y-45+'px';
+  }
+  stick.px=e.clientX;stick.py=e.clientY;
+  const k=Math.min(1,30/(d||1));
+  $('#pad i').style.transform='translate('+round(dx*k)+'px,'+round(dy*k)+'px)';
+});
+window.addEventListener('pointerup',e=>{
+  if(!stick||stick.id!==e.pointerId)return;
+  const {tap,drag,pos}=stick;stick=null;$('#pad').hidden=true;
+  if(game){if(game.phase==='aim')throwBall(screenPos(e));return;}
+  if(drag){syncPosition();return;}
+  if(tap)tap();
+  else if(!editing)go(pos);
+});
+window.addEventListener('pointercancel',release);
+window.addEventListener('blur',release);
+const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
+  KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]};
+window.addEventListener('keydown',e=>{
+  if(dialog.open)return;
+  if(e.key==='Escape'){if(game)endBall();else if(editing)arrange('');else stop();return;}
+  if(editing||game||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(arrows[e.code]){e.preventDefault();stop();keys.add(e.code);}
+  if((e.code==='Space'||e.code==='KeyE')&&!e.repeat&&!e.target.closest('button,a')){
+    e.preventDefault();
+    let next=null,min=43;
+    for(const b of hits.values())if(b.dataset.id!=='hana'){
+      const box=b.getBoundingClientRect(),d=distance(hero,{x:cam.x+(box.x+box.width/2)/zoomX,y:cam.y+(box.y+box.height/2)/zoomY});
+      if(d<min){next=b;min=d;}
+    }
+    if(next)next.activate();else sniff();
+  }
+});
+window.addEventListener('keyup',e=>{if(keys.delete(e.code)&&!keys.size)syncPosition();});
+
+function advance(a,list,travel){
+  while(list.length&&travel>0){
+    const b=list[0],d=distance(a,b);
+    direction(a,b.x-a.x,b.y-a.y);
+    if(d<=travel){a.x=b.x;a.y=b.y;travel-=d;list.shift();}
+    else{a.x+=(b.x-a.x)*travel/d;a.y+=(b.y-a.y)*travel/d;travel=0;}
+  }
+}
+function update(dt){
+  if(game)fetchFrame(dt);
+  else if(!dialog.open&&!editing){
+    if(action){
+      hero.pose=action.pose;hero.phase=(t-action.start)/action.length;
+      if(hero.phase>=1)finish(action);
+    }else if(keys.size||stick?.drag){
+      let dx=0,dy=0;
+      if(stick?.drag){dx=stick.px-stick.x;dy=stick.py-stick.y;}
+      for(const k of keys){dx+=arrows[k][0]*25;dy+=arrows[k][1]*25;}
+      const d=hypot(dx,dy);
+      if(d>3){
+        const scale=dt*100/Math.max(25,d);
+        direction(hero,dx,dy);
+        if(free({x:hero.x+dx*scale,y:hero.y}))hero.x+=dx*scale;
+        if(free({x:hero.x,y:hero.y+dy*scale}))hero.y+=dy*scale;
+        hero.pose='walk';lastMove=t;
+      }else hero.pose='idle';
+    }else if(path.length){
+      advance(hero,path,dt*111);hero.pose='walk';lastMove=t;
+      if(!path.length&&goal)arrive();
+    }else hero.pose=(hero.cheer>t?'happy':t-lastMove>52?'sleep':'idle');
+  }
+  for(const [i,p] of npcs.entries()){
+    if(game?.dog===p)continue;
+    if(dialog.open||goal?.kind==='friend'&&goal.i===i){p.pose=p.cheer>t?'happy':'idle';continue;}
+    const buddy=state.buddy===p.id;
+    if(!buddy&&t>p.roam&&distance(p,hero)>62){
+      p.roam=t+8+i*1.7;
+      p.leg=((p.leg??2)+1)%3;p.outing=walks[i][p.leg];
+      p.path=[];
+    }
+    const dest=buddy?hero:p.outing??p.friend;
+    const d=distance(p,dest);
+    if(d>(buddy?34:5)){
+      if(!p.path.length||t>p.rethink){
+        p.path=route(p,dest);p.rethink=t+.25;
+      }
+      advance(p,p.path,Math.min(dt*(buddy?119:36),d-(buddy?30:0)));
+      p.pose='walk';
+    }else{
+      p.path=[];p.pose=p.cheer>t?'happy':buddy&&hero.pose==='dig'||!buddy&&t%10>8?'sniff':'idle';
+      if(buddy)direction(p,hero.x-p.x,hero.y-p.y);
+      else p.dir='down';
+    }
+  }
+  followCamera(false,dt);
+}
+
+let last=0;
+function frame(ms){
+  const dt=Math.min(.05,(ms-last)/1000);
+  if(dt<.015){requestAnimationFrame(frame);return;}
+  last=ms;t+=dt;
+  const now=Date.now();
+  if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
+  update(dt);fx=fx.filter(a=>t-a.start<a.life);
+  draw({cam,s:state,hero,npcs,t,now,night,path,fx,editing,target:goal?.kind,ball:game?.ball});
+  hotspots();requestAnimationFrame(frame);
+}
+window.addEventListener('resize',resize);
+window.addEventListener('storage',e=>{
+  if(e.key===key){refresh();hud();if(dialog.open)show(mode,index);}
+  if(e.key===STORAGE_KEY)homeGift();
+});
+window.addEventListener('pagehide',syncPosition);
+window.addEventListener('pageshow',e=>{if(e.persisted){stop();homeGift();}});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){release();syncPosition();}
+  else homeGift();
+});
+resize();updateClock(Date.now());save();homeGift();
+if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
+else if(first)toast('点地面走走，或按「闻闻」去挖宝',4600);
+requestAnimationFrame(frame);
