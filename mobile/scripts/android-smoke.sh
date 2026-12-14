@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run only against an ephemeral hosted Android virtual device.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${TOWN_RUNNER:-}" == github-hosted ]]
+export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/screens"
+cd "$RUNNER_TEMP"
+image="system-images;android-35;google_apis;x86_64"
+sdkmanager --install "$image" </dev/null >sdk.log 2>&1 || { tail -c 600 sdk.log; exit 1; }
+echo no | avdmanager create avd --name TailTown --package "$image" --device pixel_6
+# Use the runner's KVM group only for this process. Do not change host permissions.
+start=("$ANDROID_HOME/emulator/emulator" -avd TailTown -port 5556 -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect -cores 2 -memory 3072)
+if [[ -w /dev/kvm ]]; then
+  "${start[@]}" >avd.log 2>&1 &
+else
+  sudo -u "$USER" -g "$(stat -c '%G' /dev/kvm)" env HOME="$HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "${start[@]}" >avd.log 2>&1 &
+fi
+pid=$!
+device(){ adb -s emulator-5556 "$@"; }
+trap 'device emu kill >/dev/null 2>&1 || true' EXIT
+for n in {1..95}; do
+  kill -0 "$pid" 2>/dev/null || { tail -40 avd.log; exit 1; }
+  if [[ "$(device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+  sleep 2
+done
+[[ "$(device shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+device shell input keyevent 82
+device shell cmd connectivity airplane-mode enable
+device shell svc wifi disable
+device shell svc data disable
+device shell settings get global airplane_mode_on | grep -q 1
+device install -t tailtown/TailTown-1.1.0-debug.apk
+app=io.github.citrus13.tailtown
+device shell am start -W -n "$app/.MainActivity"
+sleep 9
+device shell pidof "$app"
+device exec-out screencap -p > screens/android-home.png
+# Target the accessible WebView button, falling back to the known Pixel 6 layout.
+device shell uiautomator dump /sdcard/window.xml || true
+device exec-out cat /sdcard/window.xml > tree.xml || true
+pos=$(python3 - <<'PY'
+import re
+from pathlib import Path
+for item in Path('tree.xml').read_text().split('<node '):
+    if '灯塔来信' not in item:continue
+    match=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',item)
+    if match:
+        x,y,a,b=map(int,match.groups())
+        if a-x < 360:print((x+a)//2,(y+b)//2);break
+else: print(970,345)
+PY
+)
+read -r x y <<<"$pos"
+device shell input tap "$x" "$y"
+sleep 2
+device exec-out screencap -p > screens/android-letter.png
+device shell pidof "$app"
+device logcat -d -s Capacitor/Console:E AndroidRuntime:E | tail -15

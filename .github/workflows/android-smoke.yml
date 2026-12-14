@@ -1,0 +1,45 @@
+name: Android offline smoke
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Mobile beta run ID in this repository
+        required: true
+      sha256:
+        description: Expected SHA-256 printed by the Android build
+        required: true
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Require a manually built APK from this repository's main branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build_run }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e \
+            '.path == ".github/workflows/mobile-beta.yml" and .head_branch == "main" and .event == "workflow_dispatch"'
+          gh run download "$RUN" -n Android-beta -D "$RUNNER_TEMP/tailtown"
+          cd "$RUNNER_TEMP/tailtown"
+          echo "$DIGEST  TailTown-1.1.0-debug.apk" | sha256sum --check
+      - name: Install on a disposable Android 35 emulator and launch offline
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/scripts/android-smoke.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: Android-emulator
+          path: ${{ runner.temp }}/screens/
+          if-no-files-found: warn
+          retention-days: 3
