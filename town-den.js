@@ -1,3 +1,4 @@
+import {keepsakeCollection,drawKeepsake} from './town-life.js?v=mobile1';
 /** Original cottage interior, 480 x 520 logical pixels. Main furnishings fit
  * x=122..358, y=145..375. Anchors: bowl (174,321), bed (305,222),
  * toy (307,322), open rug (240,285), birthday cake (240,216).
@@ -86,12 +87,17 @@ function celebration(g,time,blown){
   oval(g,240,235,17,4,'#a37b58');rect(g,237,224,6,10,C.wood);oval(g,240,233,10,2,'#c49462');oval(g,240,225,19,4,'#e8c68b');oval(g,240,223,19,4,'#fff0c7');rect(g,226,214,29,8,'#b57753');oval(g,240,219,14,4,'#d09b64');rect(g,226,211,29,7,'#f4d2a0');oval(g,240,211,14,4,'#fff1c8');for(const x of [228,235,246,252])rect(g,x,214,2,4,'#fff1c8');for(const x of [232,240,248]){rect(g,x,203,2,7,x===240?'#8aa79b':'#d28478');rect(g,x,201,1,2,'#715139');if(blown)continue;const h=3+Math.round(Math.sin(time*7+x));rect(g,x,201-h,2,h,'#f3b84e');rect(g,x,201-h+1,1,h-1,'#fff6c4');}for(const [x,y] of [[230,211],[250,211],[235,214],[245,214]])rect(g,x,y,2,2,'#c27563');
   for(let i=0;i<44;i++){const x=129+(i*67%222),y=242+(i*37%112);if(Math.abs(x-240)<42&&Math.abs(y-285)<29)continue;rect(g,x,y,2+(i%2),1+(i%3===0?1:0),cols[i%4]);}
 }
-export function drawDen(ctx,{night=0,time=0,party=false,food=0,blown=false}={}){
+export function drawDen(ctx,{night=0,time=0,party=false,food=0,blown=false,wishes=0}={}){
   const dusk=Math.max(0,Math.min(1,Number(night)||0)),t=Number.isFinite(time)?time:0;
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(!roomCache){const c=surface(ctx);if(c){const g=c.getContext('2d');g.imageSmoothingEnabled=false;scene(g);roomCache=c;}}
   if(roomCache)ctx.drawImage(roomCache,0,0);else scene(ctx);
   windowView(ctx,dusk);
+  const souvenirs=keepsakeCollection(wishes).filter(a=>a.count);
+  if(souvenirs.length){
+    rect(ctx,201,121,78,3,C.ink);rect(ctx,202,120,76,2,'#d7a268');
+    souvenirs.forEach((item,i)=>drawKeepsake(ctx,item.id,210+i*10,115));
+  }
   if(dusk){ctx.globalAlpha=dusk*.18;rect(ctx,0,0,W,H,'#34334a');ctx.globalAlpha=1;}
   // Hearth light and discrete, lively flames retain the pixel palette.
   for(let i=0;i<4;i++){const x=146+i*4,h=7+Math.round(4*Math.sin(t*5+i*1.8));rect(ctx,x,227-h,3,h,'#df8050');rect(ctx,x+1,229-h,2,h-2,'#f6bf66');rect(ctx,x+1,228,2,1,'#ffe6a1');}

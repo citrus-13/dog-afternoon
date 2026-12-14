@@ -1,24 +1,30 @@
-import {DogCare,STORAGE_KEY} from './care.js?v=match-1';
-import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=world2';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=world2';
-import {painter,darkness} from './town-art.js?v=world2';
-import {panel,icons,icon,atlas} from './town-ui.js?v=world2';
-import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=world2';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=world2';
-import {editor,portrait} from './town-portrait.js?v=world2';
-import {places} from './town-places.js?v=world2';
-import {bindHouseholdMeals} from './household-meals.js?v=world2';
+import {STORAGE_KEY} from './care.js?v=match-1';
+import {readLife,lifeView} from './hana-life.js?v=match-1';
+import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=mobile1';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=mobile1';
+import {painter,darkness} from './town-art.js?v=mobile1';
+import {panel,icons,icon,atlas} from './town-ui.js?v=mobile1';
+import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=mobile1';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=mobile1';
+import {editor,portrait} from './town-portrait.js?v=mobile1';
+import {places} from './town-places.js?v=mobile1';
+import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
+import {accounts} from './town-accounts.js?v=mobile1';
+import {localProfile,activeKey} from './town-session.js?v=mobile1';
+import {initInstall,installPanel} from './town-install.js?v=mobile1';
 
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const {round,abs,hypot}=Math;
 const keys=new Set(),cam={x:0,y:0};
-let persist=true,lastRaw=null,state=readTown(null,Date.now());
+let account;
+const slot=localProfile(()=>account?.queue());
+let persist=!!slot,lastRaw=null,state=readTown(null,Date.now());
 function refresh(){
   if(!persist)return;
   try{
-    const raw=localStorage.getItem(key);
+    const raw=slot.getItem(key);
     if(raw!==lastRaw){state=readTown(JSON.parse(raw),Date.now());lastRaw=raw;}
   }catch{persist=false;}
 }
@@ -43,7 +49,7 @@ let game=null;
 let climate=forecast(new Date()),preview=-1,letter=parseInvitation(location.hash,decor),visiting=false,company=null;
 const args=new URLSearchParams(location.search);
 const dashboard=window.parent!==window&&args.get('home')==='feeder';
-const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting});
+const inside=places({get:()=>state,change,toast,popup,homeGift,close,visiting:()=>visiting,storage:slot});
 let paired=false,allowed=false;
 const feeder=bindHouseholdMeals({panel:$('#paired'),button:$('#real'),status:$('#report'),requireReady:true,
   onBowl:()=>toast('家庭面板收到出粮报告'),
@@ -80,7 +86,7 @@ function save(){
   if(!persist)return;
   try{
     const raw=JSON.stringify(state);
-    if(raw!==lastRaw){localStorage.setItem(key,raw);lastRaw=raw;}
+    if(raw!==lastRaw){slot.setItem(key,raw);lastRaw=raw;}
   }catch{persist=false;toast('无法保存，进度只在本次游玩有效',5000);}
 }
 function syncPosition(){refresh();save();}
@@ -93,9 +99,12 @@ function change(type,params={}){
 function homeGift(){
   refresh();
   if(!state.done.room){
-    const care=new DogCare();
-    const stamps=care.companion(state.life.pet.colors?'town_pet':'sheepdog')?.stamps;
-    care.destroy();
+    // Reading the daily stamp must not age and re-save the dog on every page view.
+    let stamps;
+    try{
+      const dog=JSON.parse(slot?.getItem(STORAGE_KEY)||'null')?.dogs?.[state.life.pet.colors?'town_pet':'sheepdog'];
+      if(dog?.life)stamps=lifeView(readLife(dog.life,Date.now()),dog.affection).stamps;
+    }catch{}
     if(stamps?.some(Boolean)){
       const bonus=change('room');
       if(bonus)toast('陪伴'+state.life.pet.name+'  ·  饼干 +'+bonus);
@@ -314,10 +323,16 @@ function clickAction(command){
   refresh();
   if(type==='close'){close();return;}
   if(inside.perform(type,id))return;
+  if(inside.live()&&(type==='friends'||type==='visit'))inside.enter('');
   switch(type){
     case 'close':close();break;
     case 'cancel':if(game)endBall();else arrange('');break;
     case 'map':case 'today':case 'friends':case 'bag':show(type);break;
+    case 'account':if(!dashboard)account?.open();break;
+    case 'install':if(!dashboard)installPanel(popup);break;
+    case 'sendInvite':nativeShare();break;
+    case 'pasteInvite':receiveInvite();break;
+    case 'joinInvite':joinInvite();break;
     case 'yard':if(visiting)showShare();else show(type);break;
     case 'room':enter('home');break;
     case 'coast':case 'park':enter(type);break;
@@ -575,8 +590,10 @@ function frame(ms){
 }
 window.addEventListener('resize',resize);
 window.addEventListener('storage',e=>{
-  if(e.key===key){refresh();hud();if(dialog.open&&mode)show(mode,index);}
-  if(e.key===STORAGE_KEY)homeGift();
+  if(e.key===activeKey){location.reload();return;}
+  if(!slot)return;
+  if(e.key===slot.prefix+key){refresh();hud();if(dialog.open&&mode)show(mode,index);}
+  if(e.key===slot.prefix+STORAGE_KEY)homeGift();
 });
 window.addEventListener('pagehide',syncPosition);
 window.addEventListener('hashchange',()=>{
@@ -588,15 +605,24 @@ window.addEventListener('hashchange',()=>{
 });
 window.addEventListener('pageshow',e=>{if(e.persisted){stop();homeGift();}});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){release();syncPosition();}
+  if(document.hidden){release();if(!visiting)syncPosition();}
   else homeGift();
 });
 resize();updateClock(Date.now());save();homeGift();
+if(window.top===window){
+  initInstall();
+  account=accounts({slot,popup,syncPosition,toast});
+  $('#account').hidden=false;
+}else document.body.classList.add('embedded');
 if(dashboard){feeder.selectDog(args.get('dog'));enter('home');}
 else if(letter)openLetter();
+else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches){
+  installPanel(popup);
+  const clean=new URL(location.href);clean.searchParams.delete('install');history.replaceState(null,'',clean);
+}
 else if(args.get('place')==='home')enter('home');
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
-else if(first&&!dashboard&&!letter)toast('点左上角头像换狗狗，点地图去探险',4600);
+else if(first&&!dashboard&&!letter&&!dialog.open)toast('点左上角头像换狗狗，点地图去探险',4600);
 requestAnimationFrame(frame);
 
 function enter(name,visitor){
@@ -623,12 +649,33 @@ function showShare(){
     '<p class="detail">'+(visiting?'把回访链接发给主人，对方打开后就能接待你的狗狗。':
       '朋友打开链接就能带狗游览你的小院，再发回访链接给你。')+'</p>'+
     '<textarea id="invite" readonly rows="2" aria-label="做客链接"></textarea>'+
+    (navigator.share?'<button class="row primary" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':'')+
     '<button class="row primary" data-action="copy">'+icon('bow')+'复制'+(visiting?'回访':'邀请')+'链接</button>'+
     '<p class="detail">异步串门 · 链接含昵称、外观'+(visiting?'':'和小院布置')+'，不含照片</p>'+
     '<button class="row" data-action="coast">'+icon('shell')+'一起去海边</button>'+
+    (!dashboard?'<button class="row" data-action="pasteInvite">'+icon('diary')+'粘贴朋友的邀请</button>':'')+
     (visiting?'<button class="row" data-action="leave">返回自己的镇</button>':
     state.life.guest?'<button class="row" data-action="removeGuest">送别'+state.life.guest.name+'</button>':''));
   $('#invite').value=shareUrl(visiting);
+}
+async function nativeShare(){
+  const url=$('#invite')?.value;
+  if(!url)return;
+  try{await navigator.share({title:'尾巴镇',url});}catch(err){if(err.name!=='AbortError')copyLink();}
+}
+function receiveInvite(){
+  popup('朋友的邀请','<textarea id="received" rows="3" maxlength="1600" placeholder="粘贴邀请或回访链接" aria-label="朋友的链接"></textarea>'+
+    '<button class="row primary" data-action="joinInvite">打开邀请</button><p class="detail" role="status" id="inviteError"></p>');
+}
+function joinInvite(){
+  if(dashboard)return;
+  let incoming;
+  try{
+    const url=new URL($('#received').value.trim(),location.href);
+    if(url.origin===location.origin&&url.pathname===location.pathname)incoming=parseInvitation(url.hash,decor);
+  }catch{}
+  if(!incoming){$('#inviteError').textContent='链接不完整，请复制完整的小镇链接';return;}
+  visiting=false;company=null;letter=incoming;hud();openLetter();
 }
 async function copyLink(){
   const input=$('#invite');

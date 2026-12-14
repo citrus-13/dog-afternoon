@@ -1,8 +1,8 @@
-import {drawDog} from './town-dogs.js?v=world2';
-import {stamps,dailyWish} from './town-life.js?v=world2';
-import {drawItem} from './town-items.js?v=world2';
-import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=world2';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=world2';
+import {drawDog} from './town-dogs.js?v=mobile1';
+import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=mobile1';
+import {drawItem} from './town-items.js?v=mobile1';
+import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=mobile1';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=mobile1';
 
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
 export function icon(id){return '<canvas data-icon="'+id+'" aria-hidden="true"></canvas>';}
@@ -11,6 +11,7 @@ export function icons(root){
     const id=canvas.dataset.icon,scarf=id.startsWith('wear-')?id.slice(5):null,size=dog(id)||scarf?36:16;
     canvas.width=canvas.height=size;
     const g=canvas.getContext('2d');
+    if(id.startsWith('keepsake-')){drawKeepsake(g,id.slice(9),8,8);continue;}
     const ink='#61371f',green='#77ae54',red='#e66841',gold='#ffd456',cream='#fffacd';
     function r(x,y,w,h,c=ink){g.fillStyle=c;g.fillRect(x,y,w,h);}
     function box(x,y,w,h,c){r(x,y,w,h);r(x+1,y+1,w-2,h-2,c);}
@@ -54,6 +55,19 @@ const heading=t=>'<h2>'+t+'</h2>';
 const face=id=>'<div class="face">'+icon(id)+'</div>';
 const toShop=()=>button('market','biscuit','去饼干铺','买摆件 · 卖作物','row primary');
 const tile=(action,id,title,sub='')=>button(action,id,title,sub,'tile');
+function adventure(s){
+  const request=dailyAdventure(s),collection=keepsakeCollection(s.life.wishes),found=collection.filter(a=>a.count).length;
+  // Free seeds always provide a route to a gift, even when the backpack is empty.
+  const recipient=request.type==='gift'?friends.findIndex(f=>!s.given[f.id]&&s.bag[wish(s,f)]>0):-1;
+  const action=recipient>=0?'visit:'+recipient:request.action;
+  return button(action,'paw',request.ask,request.done?'✓  1 / 1':request.hint+' · 0 / 1','row wishRow'+(request.done?'':' primary'))+
+    '<div class="shelf" aria-label="小回忆 '+found+' / 7">'+collection.map(a=>{
+      const description=a.count?a.name+' ×'+a.count:'待发现';
+      return '<div title="'+description+'" aria-label="'+description+'"'+(a.count?'':' class="muted"')+'>'+
+        (a.count?icon('keepsake-'+a.id):'？')+'</div>';
+    }).join('')+'</div>'+
+    note('小回忆 '+found+' / 7 · '+(request.done?'已带回家':'今天可以带回「'+request.next[1]+'」'));
+}
 const bond=n=>'♥'.repeat(Math.floor(n/2))+(n%2?'♡':'')+' '+n+'/10';
 export function panel(kind,s,i,now,canSave){
   const f=friends[i],p=s.plots[i];
@@ -61,11 +75,12 @@ export function panel(kind,s,i,now,canSave){
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · 哈娜的日记',
       button('album','diary','爪印相册',Object.keys(s.life.cards).length+' / 6','row primary')+
-      button(stamps[dailyWish(s)][1],'paw',stamps[dailyWish(s)][2],s.life.wishDay===s.day?'心愿达成':'今日心愿 +3')+
+      adventure(s)+
       note('今天的小事  '+count+' / 4 · 集齐再得 10 块饼干')+
       list(Object.keys(tasks).map((id,j)=>button(['sniff','farm','friends','room'][j],
         ['shovel','carrot','puff','home'][j],tasks[id],s.done[id]?'✓  已完成':'+ 2',s.done[id]?'row primary':'row')).join(''))+
-      note(canSave?'自动保存在这台设备的当前浏览器':'暂时无法存档，离开后进度可能丢失')];
+      note(canSave?'进度自动保存在本机':'暂时无法存档，离开后进度可能丢失')+
+      '<div class="pair phoneActions">'+button('account','diary','账号与存档')+button('install','home','安装与离线')+'</div>'];
     case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
       grid(tile('coast','shell','贝壳湾')+tile('park','ball','运动会')+tile('birthday','bow','生日会')+
         tile('room','home','回家')+tile('farm','carrot','菜圃')+tile('market','biscuit','饼干铺')+

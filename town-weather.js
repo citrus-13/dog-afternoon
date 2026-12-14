@@ -3,6 +3,7 @@ const palettes=[
   [],[[126,84,47],[231,168,69],[186,71,45],[255,211,89]],
   [[128,171,186],[231,243,241],[75,120,143],[242,249,250]]
 ];
+const motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 function seasonal(source,season,tree){
   if(season===1)return source;
   const c=document.createElement('canvas');c.width=source.width;c.height=source.height;
@@ -30,9 +31,10 @@ export function landscape(base,trees){
 }
 export function precipitation(g,w,h,t,weather){
   if(weather==='晴')return;
+  const quiet=motion?.matches;if(quiet)t=0;
   const rain=weather==='小雨'||weather==='阵雨',snow=weather==='飘雪',autumn=weather==='落叶';
   if(rain){g.fillStyle='#3869a421';g.fillRect(0,0,w,h);}
-  for(let i=0;i<(rain?120:snow?76:31);i++){
+  for(let i=0;i<(quiet?(rain?30:snow?20:12):rain?120:snow?76:31);i++){
     const u=(i*173.57+Math.cos(i+t*1.25)*8+t*(rain?-62:snow?6:20))%w;
     const v=(i*137.1+t*(rain?185:snow?14+i%10:21))%h;
     const x=Math.floor(u<0?w+u:u),y=Math.floor(v);

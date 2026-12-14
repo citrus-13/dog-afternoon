@@ -34,7 +34,34 @@ export function birthdayToday(s,date){
 const safe=v=>Number.isSafeInteger(v)&&v>0?Math.min(v,9999999):0;
 export const stamps={room:['第一次陪伴','room','回家摸摸我'],shore:['海边的小脚印','coast','去沙滩挖宝'],celebrate:['烛光下的愿望','birthday','和我吹蜡烛'],
   host:['客人来啦','callGuest','请朋友到家里'],race:['第一次完赛','park','陪我跑完跨栏'],gift:['送给好朋友','friends','送邻居一份礼物']};
-export const dailyWish=s=>Object.keys(stamps)[s.day%Object.keys(stamps).length];
+export const dailyWish=s=>Object.keys(stamps)[safe(s.day)%Object.keys(stamps).length];
+export const keepsakes=[['leaf','小叶子'],['boat','纸帆船'],['bell','晴天铃'],['stone','圆石头'],['windmill','小风车'],['cup','暖暖杯'],['portrait','合照框']];
+const requests={room:['陪我坐一会儿','回家摸摸头'],shore:['海边有亮闪闪的！','一起挖一处沙堆'],celebrate:['我们吹个小愿望吧','点蛋糕吹蜡烛'],host:['想请朋友来坐坐','请一位邻居到家里'],race:['陪我跑一小圈吧','跑完一场就好'],gift:['给朋友带点好吃的？','送邻居一份喜欢的礼物']};
+export function dailyAdventure(s){
+  const type=dailyWish(s),[ask,hint]=requests[type];
+  return {type,action:stamps[type][1],ask,hint,done:s.life.wishDay===s.day,next:keepsakes[safe(s.life.wishes)%keepsakes.length]};
+}
+export function keepsakeCollection(wishes=0){
+  const n=safe(wishes);
+  return keepsakes.map(([id,name],i)=>({id,name,count:n>i?Math.floor((n-1-i)/keepsakes.length)+1:0}));
+}
+const souvenirPixels={
+  leaf:['....g....','...ggg...','..gglgg..','.ggllggg.','..gllgg..','...lgg...','...l.....','..o......'],
+  boat:['....o....','...co....','..cco....','.ccco....','....o....','ooooooooo','.bbbbbbb.','..bbbbb..'],
+  bell:['...ooo...','..oyyyo..','..oylyo..','.oyylyyo.','.oyyyyyo.','oyyyyyyyo','ooooooooo','....o....'],
+  stone:['.........','...ooo...','.oossso..','osllssso.','osllsssso','ossssssoo','.ooooooo.','.........'],
+  windmill:['.bb...g..','..bb.gg..','...bgg...','.ccoyyy..','..ccoy...','...co....','....o....','....o....'],
+  cup:['.oooooo..','.ollllooo','.ollllo.o','.ollclooo','.ollllo..','..oooo...','oooooooo.','.........'],
+  portrait:['ooooooooo','oyyyyyyyo','oylllllyo','oylbbblyo','oyblbbbyo','oyllbllyo','oyyyyyyyo','ooooooooo'],
+};
+// Shared hand-pixelled keepsakes: the diary and the actual room show the same objects.
+export function drawKeepsake(ctx,id,x=8,y=8){
+  const rows=souvenirPixels[id];if(!rows)return;
+  const palette={o:'#70513f',g:'#8aa26a',l:'#fff0c8',c:'#8eb7b6',b:'#ce8b77',y:'#e9be68',s:'#a1a7aa'},previous=ctx.fillStyle;
+  rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=='.'){ctx.fillStyle=palette[v];ctx.fillRect(Math.round(x)-4+i,Math.round(y)-4+j,1,1);}}));
+  ctx.fillStyle=previous;
+}
+
 export function remember(s,type,params){
   if(!Object.hasOwn(stamps,type))return;
   const l=s.life;

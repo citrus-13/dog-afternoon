@@ -111,3 +111,43 @@ input,textarea{font:inherit;font-size:16px;color:inherit;min-width:0}
 .album button{font-size:13px;border:2px solid #ca9358;border-radius:9px;padding:6px 6px 8px;background:#fffae7;box-shadow:0 2px #e8bc83}
 .album canvas,.memory{width:100%;margin-bottom:5px;border-radius:5px}
 .album b{display:grid;place-items:center;aspect-ratio:224/144;margin-bottom:5px;background:#efdbb4;border-radius:6px;font-size:26px;color:#b78148}
+#account{position:absolute;top:calc(var(--top) + 132px);left:max(13px,env(safe-area-inset-left));width:49px;height:46px;color:#775132}
+#account svg{display:block;margin:auto}
+#account[data-state=active] i,#account[data-state=conflict] i{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border:2px solid var(--ink);border-radius:50%;background:#a1cf55}
+#account[data-state=conflict] i{background:#ff834d}
+#hud[hidden]~#account,.inside #account,.embedded .phoneActions{display:none}
+#accountPage,#installPage,#emailForm{display:grid;gap:10px}
+#accountPage button,#installPage button,.phoneActions button{justify-content:center;text-align:center}
+#installPage{justify-items:center;text-align:center}
+#installPage .row{width:100%}
+.joinCode,.townLogo{image-rendering:pixelated;border-radius:13px;border:2px solid var(--ink)}
+.townLogo{border-radius:18px;box-shadow:0 3px #8e6033}
+.townLogo:has(+.joinCode){display:none}
+#offlineState,#installGuide,#accountPage p{margin:0}
+#installGuide{line-height:1.75;font-size:14px}
+#offlineState{font-size:13px;color:#8e5028}
+#offlineState[data-ready=true]{color:#39602d}
+#offlineState[data-ready=true]:before{content:'✓ '}
+.textAction,summary{padding:7px;cursor:pointer;text-align:center;color:#88542b;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.wishRow{display:grid;grid-template-columns:36px 1fr;gap:2px 6px;text-align:left}
+.wishRow canvas{grid-row:span 2}
+.wishRow small:last-child{margin-left:0}
+.shelf{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:3px 4px 0;border-bottom:5px solid #c78645;box-shadow:0 2px #8a5329}
+.shelf div{display:grid;place-items:center;aspect-ratio:1;border:1px solid #cd9554;border-radius:8px 8px 0 0;background:#f8df9c;color:#8f5930}
+.shelf canvas{width:93%}
+.accountTop{display:flex;align-items:center;gap:12px;padding:4px 5px 8px;overflow-wrap:anywhere}
+.accountTop canvas{width:54px;height:54px;flex-shrink:0}
+.accountTop small{display:block;margin-top:3px}
+#accountPage hr{width:100%;border:0;border-top:2px dashed #c9834c88;margin:0}
+#accountMessage:empty{display:none}
+#accountMessage{color:#953b25}
+#emailForm input,#installPage input{margin-top:5px;display:block;width:100%;background:#fffaf0;border:2px solid #bc8447;border-radius:9px;padding:11px}
+input,textarea{user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#content{touch-action:pan-y;scroll-padding-bottom:12px}
+dialog.wood{max-height:min(90dvh,calc(100dvh - var(--top) - var(--bottom)))}
+@media(max-height:540px){
+  :root{--top:max(7px,env(safe-area-inset-top));--bottom:max(10px,env(safe-area-inset-bottom))}
+  #account{top:calc(var(--top) + 121px)}
+  #visitBar{right:max(12px,env(safe-area-inset-right))}
+}
+@media(max-width:350px){.phoneActions canvas{display:none}.phoneActions .row{padding-inline:3px}}

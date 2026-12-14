@@ -9,8 +9,14 @@
   <meta property="og:description" content="和哈娜一起种菜、挖宝，约狗狗邻居去散步。">
   <meta property="og:image" content="https://citrus-13.github.io/dog-afternoon/assets/town-cover.jpg">
   <meta name="description" content="戴上小红领巾，和哈娜在尾巴镇种菜、挖宝，约狗狗邻居去散步。">
-  <link rel="icon" href="./assets/room/hana-icon.png">
-  <link rel="stylesheet" href="./town.css?v=world2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="尾巴镇">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./town.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/town-180.png">
+  <link rel="icon" href="./assets/town-192.png">
+  <link rel="stylesheet" href="./town.css?v=mobile1">
 </head>
 <body>
   <main>
@@ -25,6 +31,10 @@
       <button class="wood square" data-action="room" aria-label="回家"><canvas data-icon="home"></canvas></button>
     </div>
     <button class="wood" id="avatar" data-action="editor" aria-label="用照片生成我的狗"><canvas></canvas><b>＋</b></button>
+    <button class="wood" id="account" data-action="account" aria-label="账号与存档" hidden>
+      <svg viewBox="0 0 24 24" width="25" height="25" fill="currentColor" aria-hidden="true"><path d="M9 2h6v2h2v6h-2v2H9v-2H7V4h2zM6 14h12v2h3v6H3v-6h3z"/></svg>
+      <i></i>
+    </button>
     <button class="wood" id="visitBar" data-action="share" hidden></button>
     <canvas id="place" hidden aria-label="狗狗活动场景"></canvas>
     <div id="inside" hidden>
@@ -50,6 +60,6 @@
       </section>
     </dialog>
   </main>
-  <script type="module" src="./town.js?v=world2"></script>
+  <script type="module" src="./town.js?v=mobile1"></script>
 </body>
 </html>

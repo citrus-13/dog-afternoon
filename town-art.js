@@ -1,9 +1,9 @@
-import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=world2';
-import {drawHouse} from './town-houses.js?v=world2';
-import {drawItem,drawDecor,drawCrop} from './town-items.js?v=world2';
-import {drawDog} from './town-dogs.js?v=world2';
-import {stage,activeSpots,wish} from './town-state.js?v=world2';
-import {landscape,precipitation} from './town-weather.js?v=world2';
+import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,lamps} from './town-world.js?v=mobile1';
+import {drawHouse} from './town-houses.js?v=mobile1';
+import {drawItem,drawDecor,drawCrop} from './town-items.js?v=mobile1';
+import {drawDog} from './town-dogs.js?v=mobile1';
+import {stage,activeSpots,wish} from './town-state.js?v=mobile1';
+import {landscape,precipitation} from './town-weather.js?v=mobile1';
 
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){
@@ -201,12 +201,36 @@ function bubble(g,x,y,id,t){
   for(let i=0;i<4;i++)rect(g,x-i,y+12-i,2*i+1,1,'#fff8d8');
   drawItem(g,id,x,y-1);
 }
+function visitor(g,x,y,kind,dir,hop,alert,season){
+  x=round(x);y=round(y);shadow(g,x,y,5,1);y-=hop;
+  const ink='#594e3c',warm=season===3?'#bd674a':'#b28b58';
+  if(kind==='frog'){
+    rect(g,x-4,y-4,9,4,'#64994d');rect(g,x-3,y-6,2,2,'#9cc76a');rect(g,x+2,y-6,2,2,'#9cc76a');
+    rect(g,x-2,y-5,1,1,ink);rect(g,x+2,y-5,1,1,ink);rect(g,x-5,y-1,2,2,'#466f42');rect(g,x+4,y-1,2,2,'#466f42');
+    rect(g,x-2,y-2,5,1,'#c7da83');
+  }else if(kind==='squirrel'){
+    oval(g,x-dir*5,y-6,3,5,'#985f3e');oval(g,x-dir*6,y-8,2,3,'#c68b51');
+    rect(g,x-3,y-5,6,5,'#bf8751');rect(g,x+dir*2-2,y-8,4,4,'#d99d5d');
+    rect(g,x+dir*2-1,y-10,2,3,'#a36a43');rect(g,x+dir*3,y-7,1,1,ink);
+    rect(g,x+dir*3,y-2,2,2,'#855838');rect(g,x-dir*2,y,3,1,ink);
+  }else{
+    rect(g,x-3,y-5,6,4,'#9c8870');rect(g,x+dir-2,y-8,4,4,'#786a58');
+    rect(g,x+dir-2,y-4,4,3,warm);rect(g,x-dir*4,y-4,3,2,'#665b4c');
+    rect(g,x+dir*2,y-7,1,1,'#2f3936');rect(g,x+dir*3,y-6,2,1,'#ddb864');
+    rect(g,x-2,y-1,1,2,ink);rect(g,x+1,y-1,1,2,ink);
+    if(alert&&hop)rect(g,x-dir*2-1,y-6,4,1,'#dfcf9e');
+  }
+}
 export function darkness(date){
   const h=date.getHours()+date.getMinutes()/60;
   return Math.min(1,Math.max(0,Math.abs(h-12.5)-5.8)/1.8);
 }
 export function painter(canvas){
   const g=canvas.getContext('2d',{alpha:false}),view=landscape(terrain(),leaves.map((_,k)=>canopy(k)));
+  const motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const guests=[[302,280],[482,326],[610,282],[112,364],[570,442],[298,486]]
+    .map(([x,y],i)=>({x,y,homeX:x,homeY:y,phase:i*2.7}));
+  const tracks=[];let lastStep=null,lastTime=0,trackWeather='',stepSide=0;
   const cottage=new Map();
   function house(h,t,night){
     const k=h.id+':'+round(night*6)+':'+(floor(t*2)%4);
@@ -226,6 +250,7 @@ export function painter(canvas){
   }
   return ({cam,s,hero,npcs,t,now,night,path,fx,editing,target,ball,climate,company})=>{
     const {ground,grove}=view(climate.season);
+    const quiet=motion?.matches,ambient=quiet?0:t,dt=Math.min(.05,Math.max(0,t-lastTime));lastTime=t;
     const w=canvas.width,h=canvas.height,{x,y}=cam;
     const visible=(item,pad=85)=>item.x>x-pad&&item.x<x+w+pad&&item.y>y-pad&&item.y<y+h+pad;
     g.imageSmoothingEnabled=false;g.setTransform(1,0,0,1,-x,-y);
@@ -246,6 +271,38 @@ export function painter(canvas){
     }
     const actors=[],front=[];
     const add=(y,fn)=>actors.push({y,fn});
+    // A short, bounded trail belongs to the weather preview, never the save.
+    const winter=climate.season===3,wet=/雨/.test(climate.weather),trail=winter?'snow':wet?'mud':'';
+    if(trackWeather!==trail){tracks.length=0;lastStep=null;trackWeather=trail;}
+    if(trail){
+      const step=lastStep?Math.hypot(hero.x-lastStep.x,hero.y-lastStep.y):0;
+      if(!lastStep||step>32)lastStep={x:hero.x,y:hero.y};
+      else if(step>8&&hero.pose==='walk'){
+        tracks.push({x:round(hero.x),y:round(hero.y),start:t,side:stepSide++%2});
+        if(tracks.length>18)tracks.shift();lastStep={x:hero.x,y:hero.y};
+      }
+      while(tracks.length&&t-tracks[0].start>9)tracks.shift();
+      for(const p of tracks){
+        if(!visible(p,4))continue;
+        g.globalAlpha=Math.min(.45,(9-t+p.start)*.08);
+        rect(g,p.x+(p.side?3:-3),p.y,2,2,winter?'#8aaeb6':'#9b7955');
+        rect(g,p.x+(p.side?3:-3),p.y-2,1,1,winter?'#8aaeb6':'#9b7955');
+      }
+      g.globalAlpha=1;
+    }
+    for(const [i,a] of guests.entries()){
+      if(!visible({x:a.homeX,y:a.homeY},30)||night>.75)continue;
+      const dx=a.homeX-hero.x,dy=a.homeY-hero.y,d=Math.hypot(dx,dy),alert=d<42;
+      const away=quiet?0:Math.max(0,1-d/42)*15,ease=Math.min(1,dt*5);
+      a.x+=((a.homeX+dx/Math.max(1,d)*away)-a.x)*ease;
+      a.y+=((a.homeY+dy/Math.max(1,d)*away)-a.y)*ease;
+      const u=quiet?a.homeX:a.x,v=quiet?a.homeY:a.y;
+      const dir=alert?(dx>=0?1:-1):(sin(ambient*.4+a.phase)>0?1:-1);
+      const beat=(ambient*(alert?3:1.1)+a.phase)%4;
+      const hop=quiet?0:beat<.4?round(sin(beat/.4*Math.PI)*(alert?4:2)):0;
+      const kind=i%3!==2?'bird':climate.season===1?'frog':climate.season===2?'squirrel':'bird';
+      add(v,()=>visitor(g,u,v,kind,dir,hop,alert,climate.season));
+    }
     for(const a of trees)if(visible(a)){
       const fade=[hero,...npcs].some(p=>p.y<a.y&&p.y>a.y-59&&abs(p.x-a.x)<35);
       add(a.y,()=>{if(fade)g.globalAlpha=.49;g.drawImage(grove[a.kind],a.x-36,a.y-84);g.globalAlpha=1;});
@@ -324,9 +381,9 @@ export function painter(canvas){
       drawItem(g,'ball',round(u),round(v-z));
     }
     for(let i=0;i<88;i++){
-      const u=round((i*183+sin(t*.72+i)*14+W)%W),v=round((i*79+cos(t*.91+i)*7+H)%H);
+      const u=round((i*183+sin(ambient*.72+i)*14+W)%W),v=round((i*79+cos(ambient*.91+i)*7+H)%H);
       if(!visible({x:u,y:v},10))continue;
-      const wave=sin(t*3+i);
+      const wave=sin(ambient*3+i);
       if(night>.4&&wave>-.15){glow(g,u,v,6,.4);rect(g,u,v,wave>.7?2:1,2,'#ffffa3');}
       else if(night<=.4&&climate.season!==3&&i%4===0){
         const a=wave>0?3:1;

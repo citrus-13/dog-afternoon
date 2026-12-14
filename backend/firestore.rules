@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All paths including collection scans are denied unless explicitly granted.
+    match /players/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.email_verified == true;
+      }
+      function snapshot(s) {
+        return s is map && s.keys().hasOnly(['at', 'payload'])
+          && s.at is timestamp && s.payload is string && s.payload.size() <= 60000;
+      }
+      function valid(data) {
+        return data.keys().hasOnly(['revision', 'at', 'payload', 'history'])
+          && data.at == request.time && data.revision is int
+          && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 60000
+          && data.history is list && data.history.size() <= 5
+          && (data.history.size() < 1 || snapshot(data.history[0]))
+          && (data.history.size() < 2 || snapshot(data.history[1]))
+          && (data.history.size() < 3 || snapshot(data.history[2]))
+          && (data.history.size() < 4 || snapshot(data.history[3]))
+          && (data.history.size() < 5 || snapshot(data.history[4]));
+      }
+      allow get, delete: if owner();
+      allow create: if owner() && valid(request.resource.data)
+        && request.resource.data.revision == 1 && request.resource.data.history.size() == 0;
+      allow update: if owner() && valid(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.history.size() >= 1
+        && request.resource.data.history[0].payload == resource.data.payload
+        && request.resource.data.history[0].at == resource.data.at;
+    }
+  }
+}
