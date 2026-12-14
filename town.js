@@ -9,7 +9,7 @@ import {album,detail,renderCard,downloadCard} from './town-album.js?v=mobile1';
 import {editor,portrait} from './town-portrait.js?v=mobile1';
 import {places} from './town-places.js?v=mobile1';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=mobile1';
+import {accounts} from './town-accounts.js?v=mobile2';
 import {localProfile,activeKey} from './town-session.js?v=mobile1';
 import {initInstall,installPanel} from './town-install.js?v=mobile1';
 

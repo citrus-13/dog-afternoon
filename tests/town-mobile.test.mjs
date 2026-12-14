@@ -8,6 +8,7 @@ import {key,fresh} from '../town-state.js';
 import {profile,restore,synced,syncState} from '../town-session.js';
 import {encodeSave} from '../town-backup.js';
 import {YardMeals} from '../yard-meal.js';
+import {writeSnapshot} from '../town-cloud.js';
 const src=new URL('../',import.meta.url);
 const file=name=>readFileSync(new URL(name,src));
 class Local{
@@ -75,4 +76,13 @@ test('app offline start returns correct HTML and static files, bypasses feeder, 
   for(const path of ['town.html?home=feeder&dog=hana','?view=pets','room.html','../some-other-game/','https://accounts.google.com/'])assert.equal(x.request(path),null);
   assert.equal(x.request('town.html','navigate','POST'),null);
   assert.equal(x.request('idToken','cors'),null);
+});
+test('permission errors stay errors unless a fresh read confirms a race or identical committed data',async()=>{
+  const denied=Object.assign(new Error('denied'),{code:'permission-denied'});
+  const attempt=data=>writeSnapshot({
+    runTransaction:async()=>{throw denied;},getDoc:async()=>({data:()=>data})
+  },null,null,3,'same');
+  await assert.rejects(attempt({revision:4,payload:'other'}),e=>e.code==='conflict');
+  await assert.rejects(attempt({revision:3,payload:'other'}),e=>e===denied);
+  assert.equal(await attempt({revision:4,payload:'same'}),4);
 });

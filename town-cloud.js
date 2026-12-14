@@ -6,6 +6,27 @@ export const cloudEnabled=!!firebaseConfig||local;
 export const isSimulator=local;
 
 function fail(code){throw Object.assign(new Error(code),{code});}
+export async function writeSnapshot(sdk,db,ref,revision,payload){
+  try{
+    return await sdk.runTransaction(db,async tx=>{
+      const current=(await tx.get(ref)).data();
+      if(current?.payload===payload)return current.revision;
+      if((current?.revision??0)!==revision)fail('conflict');
+      const history=current?[{payload:current.payload,at:current.at},...current.history.slice(0,4)]:[];
+      tx.set(ref,{payload,history,at:sdk.serverTimestamp(),revision:revision+1});
+      return revision+1;
+    });
+  }catch(err){
+    // Rules can reject the stale revision before the transaction retries. Only
+    // classify this as a collision after an authorized re-read proves it.
+    if(['permission-denied','aborted','failed-precondition'].includes(err.code)){
+      const newest=(await sdk.getDoc(ref)).data();
+      if(newest?.payload===payload)return newest.revision;
+      if((newest?.revision??0)!==revision)fail('conflict');
+    }
+    throw err;
+  }
+}
 export async function connect(onUser){
   if(!cloudEnabled)fail('unconfigured');
   const sdk=await import('./vendor/town-firebase.js');
@@ -40,17 +61,7 @@ export async function connect(onUser){
     async read(uid){
       const doc=await sdk.getDoc(userRef(uid));return doc.data()||null;
     },
-    async write(uid,revision,payload){
-      const ref=userRef(uid);
-      return sdk.runTransaction(db,async tx=>{
-        const current=(await tx.get(ref)).data();
-        if(current?.payload===payload)return current.revision;
-        if((current?.revision??0)!==revision)fail('conflict');
-        const history=current?[{payload:current.payload,at:current.at},...current.history.slice(0,4)]:[];
-        tx.set(ref,{payload,history,at:sdk.serverTimestamp(),revision:revision+1});
-        return revision+1;
-      });
-    }
+    write:(uid,revision,payload)=>writeSnapshot(sdk,db,userRef(uid),revision,payload)
   };
   sdk.onAuthStateChanged(auth,u=>onUser(u,api));
   return api;

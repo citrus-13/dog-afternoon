@@ -1,4 +1,4 @@
-import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=mobile1';
+import {connect,cloudEnabled,isSimulator} from './town-cloud.js?v=mobile2';
 import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=mobile1';
 import {encodeSave,decodeSave} from './town-backup.js?v=mobile1';
 import {key} from './town-state.js?v=mobile1';
@@ -65,7 +65,7 @@ export function accounts({slot,popup,syncPosition,toast}){
           synced(slot,next,text);
         }
         if(syncState(slot).dirty){queue();showStatus('本机有新进度');}
-        else showStatus('已同步 · 最近五份历史可恢复');
+        else showStatus('已同步 · 保留最近 5 份历史');
       }catch(err){
         if(err.code==='conflict')conflict=true;
         showStatus(explain(err));throw err;
@@ -83,13 +83,14 @@ export function accounts({slot,popup,syncPosition,toast}){
       else if((data?.revision??0)!==rev){
         conflict=true;showStatus('云端版本不同 · 请选择存档');return;
       }else if(dirty){await upload();return;}
-      showStatus('已同步 · 最近五份历史可恢复');
+      showStatus('已同步 · 保留最近 5 份历史');
     }catch(err){showStatus(explain(err));}
   }
   function start(){
     if(!loading)loading=connect((u,client)=>{
       api=client;user=u;
       if(slot?.id&&!owns())showStatus('尚未同步 · 请登录原账号');
+      if(!slot?.id&&!u)showStatus('游客 · 本机保存');
       if(!slot?.id&&u)showStatus('本机游客进度 · 未绑定');
       if(owns())checkCloud();
       if(root()&&!working&&mode==='home')render();
@@ -115,7 +116,7 @@ export function accounts({slot,popup,syncPosition,toast}){
         let name='存档不可用';
         try{name=decodeSave(item.payload).town.life.pet.name;}catch{}
         return button('version'+i,(i?'历史 '+i:'最新')+' · '+name+' · '+date(item.at),!i);
-      }).join('')+(owns()&&files.length?button('keepLocal','用本机进度更新云端'):'')+button('home','返回');
+      }).join('')+(files.length&&profile(localStorage,files[0].uid).getItem(key)?button('keepLocal','用本机进度更新云端'):'')+button('home','返回');
     }else if(next==='preview'){
       heading=pending.title;
       const s=decodeSave(pending.text).town;
@@ -236,9 +237,9 @@ export function accounts({slot,popup,syncPosition,toast}){
         await upload();return;
       }
       if(action==='keepLocal'){
-        const {uid,revision}=files[0],text=encodeSave(slot);
+        const {uid,revision}=files[0],dest=profile(localStorage,uid),text=encodeSave(dest);
         preview(text,'保留本机进度','更新云端，上一份云存档会进入历史版本。','更新云端',async()=>{
-          const next=await api.write(uid,revision,text);synced(slot,next,text);activate(uid);
+          const next=await api.write(uid,revision,text);synced(dest,next,text);activate(uid);
         });return;
       }
       if(action.startsWith('version')){
