@@ -10,7 +10,8 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
 app="$RUNNER_TEMP/Phone/Build/Products/Release-iphoneos/App.app"
 info="$app/Info.plist"
 test -x "$app/App"
-xcrun lipo -verify_arch arm64 "$app/App"
+xcrun lipo "$app/App" -archs
+xcrun lipo "$app/App" -verify_arch arm64
 [[ "$(plutil -extract DTPlatformName raw "$info")" == iphoneos ]]
 [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == 1.2.0 ]]
 [[ "$(plutil -extract CFBundleVersion raw "$info")" == 2 ]]

@@ -10,6 +10,7 @@ on:
           - macos-15
           - macos-26
           - macos-26-intel
+          - device-only
           - skip
       android_build:
         description: Build Android beta
@@ -137,7 +138,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
   ios:
-    if: inputs.ios_runner != 'skip'
+    if: inputs.ios_runner != 'skip' && inputs.ios_runner != 'device-only'
     needs: prepare
     runs-on: ${{ inputs.ios_runner }}
     timeout-minutes: 23
