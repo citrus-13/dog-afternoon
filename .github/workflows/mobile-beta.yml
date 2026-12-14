@@ -1,13 +1,22 @@
 name: Mobile beta
 on:
   workflow_dispatch:
+    inputs:
+      ios_runner:
+        description: Standard macOS runner for the simulator
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
+          - macos-26-intel
 
 permissions:
   contents: read
 
 jobs:
   prepare:
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -21,6 +30,10 @@ jobs:
         run: |
           node build-town-cache.mjs --check
           node --test tests/*.test.mjs
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends imagemagick
+          fi
           cd mobile
           npm ci --ignore-scripts --no-audit --no-fund
           bash scripts/prepare.sh
@@ -65,7 +78,7 @@ jobs:
           if-no-files-found: error
   ios:
     needs: prepare
-    runs-on: macos-26
+    runs-on: ${{ inputs.ios_runner }}
     timeout-minutes: 16
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7

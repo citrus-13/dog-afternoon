@@ -9,8 +9,10 @@ const write = (path, data) => { mkdirSync(dirname(join(root, path)), { recursive
 const icon = join(root, 'www/assets/town-512.png');
 if (!existsSync(icon)) throw Error('Run the web bundle step first.');
 const resize = (size, target) => {
-  const result = spawnSync('/usr/bin/sips', ['--resampleHeightWidth', String(size), String(size), icon, '--out', join(root, target)], { encoding: 'utf8' });
-  if (result.status !== 0) throw Error(`Icon generation requires macOS sips: ${result.stderr}`);
+  const result = process.platform === 'darwin'
+    ? spawnSync('/usr/bin/sips', ['--resampleHeightWidth', String(size), String(size), icon, '--out', join(root, target)], { encoding: 'utf8' })
+    : spawnSync('convert', [icon, '-resize', size+'x'+size+'!', '-strip', 'PNG32:'+join(root,target)], { encoding: 'utf8' });
+  if (result.status !== 0) throw Error('Icon generation failed: '+(result.stderr || result.error));
 };
 const pbx = 'ios/App/App.xcodeproj/project.pbxproj';
 write(pbx, text(pbx).replace(/MARKETING_VERSION = [^;]+;/g, 'MARKETING_VERSION = 1.1.0;').replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, 'CURRENT_PROJECT_VERSION = 1;'));
