@@ -78,6 +78,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   const learn=gesture=>{if(!visiting())change('learn',{gesture});};
   const live=()=>!!zone;
   function clearContact(){
+    if(pressed?.kind==='throw'){
+      d.pose='idle';d.look=d.lean=0;idleAt=t+9;
+    }
     const id=pressed?.id;pressed=contact=null;
     if(id!==undefined)try{scene.releasePointerCapture?.(id);}catch{}
   }
@@ -169,7 +172,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       if(active&&dist(pt,pad(-side))<=reach){d.look=-side;return true;}
       return false;
     }
-    if(feedback)signal('paw');
+    signal('paw',feedback);
     fx.push({id:'heart',start:t,...goal});
     if(round===3){
       learn('paw');record('paw',{rounds:3});hearts();d.lean=d.look=0;
@@ -439,8 +442,9 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       if(!stroke(region,pt))return;
       scene.setPointerCapture?.(e.pointerId);
       contact=pressed={id:e.pointerId,kind:'pet',...pt,part:region,since:t,at:t,
-        hit:true,force:force(e),durations:{},first:gesture(region,pt)};
-      if(e.pointerType==='touch')signal('stroke');
+        hit:true,force:force(e),durations:{},first:gesture(region,pt),
+        tactile:e.pointerType!=='mouse',lastCue:t};
+      signal('stroke',pressed.tactile);
       return;
     }
     if(dist(pt,{x:174,y:321})<20){perform('meal');return;}
@@ -462,11 +466,10 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     }
     const region=touchRegion(pt,d,scale());
     pressed.hit=!!region;
-    if(!region)return;
-    if(region!==pressed.part&&t-pressed.at>=.06){
-      pressed.part=region;pressed.at=t;stroke(region,pt,false);
-    }
-    Object.assign(pressed,pt,{force:force(e)});
+    if(!region){pressed.pending=null;return;}
+    // Keep the latest contact even when a quick swipe ends between frames.
+    // The part is resolved by petFrame, including when the finger holds still.
+    Object.assign(pressed,pt,{force:force(e),pending:region});
   };
   function release(e,cancel){
     if(pressed?.id!==e.pointerId)return;
@@ -496,6 +499,12 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     const force=touching?contact.force??clamp(.24+age*2.35,.24,.96):0;
     d.pressure+=(force-d.pressure)*(1-Math.exp(-dt*(touching?16:10)));
     if(touching){
+      if(contact.pending&&contact.pending!==contact.part&&t-contact.at>=.06){
+        contact.part=contact.pending;contact.at=t;
+        if(t-contact.lastCue>=.18){
+          signal('brush',contact.tactile);contact.lastCue=t;
+        }
+      }
       const id=gesture(contact.part,contact);
       contact.durations[id]=(contact.durations[id]||0)+dt;
       const lean=clamp((contact.x-d.x)/19,-1,1);
@@ -616,5 +625,5 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       g.drawImage(c,448,0,32,520,left+480,top,left+1,520);
     }
   }
-  return {enter,frame,perform,live,size,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;}};
+  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;}};
 }

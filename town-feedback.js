@@ -20,13 +20,13 @@ export function feedback(){
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&ctx?.state==='running')ctx.suspend().catch(()=>{});
   });
-  const tones={stroke:[392,494],paw:[587,880],sniff:[330,392],found:[523,659,784,1047],
+  const tones={stroke:[392,494],brush:[440],paw:[587,880],sniff:[330,392],found:[523,659,784,1047],
     dig:[440,659,880],pick:[494,740],gift:[523,659,784],fetch:[392,523,659],shore:[659,988],
     race:[440,554,659],celebrate:[523,659,784,1047],water:[587,494],plant:[330,523],place:[392,523]};
-  function signal(kind){
+  function signal(kind,tactile=true){
     if(document.hidden)return;
-    if(vibrations&&haptic&&['stroke','paw','found'].includes(kind)){
-      try{navigator.vibrate(kind==='stroke'?8:kind==='found'?[10,55,12]:12);}catch{}
+    if(vibrations&&haptic&&tactile&&['stroke','brush','paw','found'].includes(kind)){
+      try{navigator.vibrate(kind==='stroke'?8:kind==='brush'?5:kind==='found'?[10,55,12]:12);}catch{}
     }
     if(!sound||ctx?.state!=='running'||!Object.hasOwn(tones,kind))return;
     try{
@@ -35,7 +35,7 @@ export function feedback(){
         const osc=ctx.createOscillator(),gain=ctx.createGain();
         osc.type='sine';osc.frequency.value=hz;
         gain.gain.setValueAtTime(0,start);
-        gain.gain.linearRampToValueAtTime(kind==='stroke' ? .025 : .055,start+.012);
+        gain.gain.linearRampToValueAtTime(kind==='stroke' ? .025 : kind==='brush' ? .013 : .055,start+.012);
         gain.gain.exponentialRampToValueAtTime(.0001,start+.28);
         osc.connect(gain);gain.connect(ctx.destination);
         osc.onended=()=>{osc.disconnect();gain.disconnect();};

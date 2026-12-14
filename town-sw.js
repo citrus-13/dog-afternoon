@@ -7,9 +7,26 @@ const files=new Map(Object.entries(TOWN_FILES).map(([file,hash])=>[new URL(file,
 const game=new URL('town.html',root).href;
 const shell=[...files.keys()].find(url=>new URL(url).pathname===new URL('town.js',root).pathname);
 const status=()=>({ready:true,release:TOWN_RELEASE,shell});
+const clientShells=new Map();
+async function townWindows(){
+  const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  return all.filter(client=>!client.url||client.url.startsWith(root));
+}
+async function prune(){
+  const clients=await townWindows();
+  // Unknown and older tabs retain every prior shell. A current tab can trigger
+  // collection after older tabs close, without waiting for another deployment.
+  if(clients.some(client=>clientShells.get(client.id)!==shell))return;
+  const keys=await caches.keys();
+  // Another worker may be filling the next release while this one is still active.
+  if(self.registration.installing||self.registration.waiting)return;
+  for(const key of keys)if(key!==name&&key.startsWith(prefix))await caches.delete(key);
+  const live=new Set(clients.map(client=>client.id));
+  for(const id of clientShells.keys())if(!live.has(id))clientShells.delete(id);
+}
 async function checked(url){
   const res=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error'});
-  if(!res.ok)throw Error('Missing local asset');
+  if(res.status!==200)throw Error('Missing local asset');
   const hash=await crypto.subtle.digest('SHA-256',await res.clone().arrayBuffer());
   const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
   if(hex!==files.get(url))throw Error('Release not ready');
@@ -28,10 +45,8 @@ self.addEventListener('install',event=>event.waitUntil(install()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   // Open tabs can still request their previous versioned modules. Retain their shell
   // caches; only remove older releases when no window can still depend on them.
-  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  if(!clients.length){
-    for(const key of await caches.keys())if(key!==name&&key.startsWith(prefix))await caches.delete(key);
-  }
+  const clients=await townWindows();
+  if(!clients.length)await prune();
   await self.clients.claim();
   for(const client of clients)client.postMessage({type:'town-shell-ready',...status()});
 })()));
@@ -43,12 +58,17 @@ self.addEventListener('message',event=>{
       const missing=await Promise.all([...files.keys()].filter(url=>!urls.has(url)).map(async url=>[url,await checked(url)]));
       for(const [url,response] of missing)await cache.put(url,response);
       event.ports[0].postMessage(status());
+      if(event.source?.id&&event.data.shell){
+        clientShells.set(event.source.id,event.data.shell);
+        // Cache cleanup is maintenance; failure must not undo readiness.
+        try{await prune();}catch{/* try again on the next inspection */}
+      }
     }catch{event.ports[0].postMessage({ready:false});}
   })());
 });
 self.addEventListener('fetch',event=>{
   const req=event.request;
-  if(req.method!=='GET'||!req.url.startsWith(root)||req.headers.has('range'))return;
+  if(req.method!=='GET'||!req.url.startsWith(root)||req.headers.has('range')||(req.cache==='only-if-cached'&&req.mode!=='same-origin'))return;
   const u=new URL(req.url);
   u.hash='';
   const route=u.origin+u.pathname;

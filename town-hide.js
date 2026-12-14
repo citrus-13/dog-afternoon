@@ -10,7 +10,7 @@ const clamp=n=>Math.min(1,Math.max(0,n));
 const lerp=(a,b,k)=>Math.round(a+(b-a)*clamp(k));
 const mix=(from,to,k)=>({x:lerp(from.x,to.x,k),y:lerp(from.y,to.y,k)});
 const approach=i=>({x:bushes[i].x+Math.sign(1-i)*17,y:bushes[i].y+29});
-const face=i=>['left','up','right'][i];
+const face=['left','up','right'];
 
 // Each decision is made once. Rendering, resizing and repeated inputs during a
 // run cannot award or reroll a round. A miss narrows the search without a timer.
@@ -41,7 +41,7 @@ export function seekRound(randomValue=Math.random){
         if(choice===target){hits++;phase='found';return 'found';}
         empty.push(choice);phase='miss';return 'miss';
       }
-      if(phase==='miss'&&age>=.9){age=0;phase='wait';hint=2.6;choice=-1;}
+      if(phase==='miss'&&age>=.9){age=0;phase='wait';hint=2.6;choice=-1;return 'retry';}
       if(phase==='found'&&age>=1.55){
         if(hits===3){phase='done';return 'won';}
         reset();return 'next';
@@ -98,9 +98,12 @@ export function hiding({get,change,signal,toast}){
     });
   }
   function reflect(){
-    const {hits,phase,empty}=session.state(),done=phase==='done';
+    const {hits,phase,empty,target,hint}=session.state(),done=phase==='done';
     status.textContent=done?'找到啦！':'找'+friend.name+'  '+hits+' / 3';
+    const direction=hint>0?'，气味在'+['左边','中间','右边'][target]:'';
+    status.setAttribute('aria-label',status.textContent+direction);
     button.textContent=done?'再玩一次':'闻一闻';
+    button.disabled=phase!=='wait'&&!done;
     targets.forEach((b,i)=>b.disabled=empty.includes(i)||phase!=='wait');
   }
   function enter(i){
@@ -112,7 +115,7 @@ export function hiding({get,change,signal,toast}){
   function sniff(){
     if(!session)return;
     if(session.state().phase==='done'){enter(friends.indexOf(friend));return;}
-    if(session.sniff())signal('sniff');
+    if(session.sniff()){reflect();signal('sniff');}
   }
   targets.forEach((b,i)=>b.onclick=()=>{if(session?.choose(i))reflect();});
   canvas.onclick=e=>{
@@ -124,15 +127,18 @@ export function hiding({get,change,signal,toast}){
     t+=dt;
     const event=session.step(dt);
     if(event){
-      if(event==='found')signal('paw');
-      if(event==='won'){
+      // The board already says 3 / 3 when the friend comes out. Leaving
+      // during the celebration must not lose the completed game.
+      if(event==='found'&&session.state().hits===3){
+        const full=get().bonds[friend.id]>=10;
         const earned=change('found',{hits:3,id:friend.id,wins});
-        if(earned===5)toast('饼干 +5 · '+friend.name+' 好感 +1');
+        if(earned===5)toast('饼干 +5'+(full?'':' · '+friend.name+' 好感 +1'));
         else if(earned)toast('找到了，'+friend.name+'！');
-      }
+      }else if(event==='found')signal('paw');
+      else if(event==='retry')signal('sniff');
       reflect();
     }
-    const {phase,target,age,hint,empty,choice}=session.state();
+    const {phase,target,age,hint,empty,choice,hits}=session.state();
     const found=phase==='found'||phase==='done',waiting=phase==='wait';
     const pal={...friend,breed:friend.id,scarf:friend.id};
     const pet={...get().life.pet,crown:get().life.crown,scarf:get().scarf};
@@ -150,9 +156,9 @@ export function hiding({get,change,signal,toast}){
       g.drawImage(canvas,0,top,w,24,-left,-top,w,top);
       g.drawImage(canvas,0,top+496,w,24,-left,520,w,top);
     }
-    const peeking=waiting&&(hint>0&&hint<2.1||age%4.5>3.1);
+    const peeking=waiting&&hint>0&&hint<2.1;
     for(const [i,p] of bushes.entries()){
-      const wiggle=i===target&&peeking||i===choice&&phase==='miss'&&age<.4;
+      const wiggle=i===target&&waiting&&(peeking||age%4.5>3.8)||i===choice&&phase==='miss'&&age<.4;
       if(peeking&&i===target)dog(g,{x:p.x,y:p.y-14},pal,'down','idle',t,1.35);
       g.drawImage(art[i],p.x-34+(wiggle?Math.round(1.7*Math.sin(t*21)):0),p.y-43);
       if(empty.includes(i))for(let k=-4;k<=4;k++)for(const s of [-1,1])dot(g,p.x+k,p.y-16+s*k,3,3,'#fff1c4');
@@ -160,11 +166,11 @@ export function hiding({get,change,signal,toast}){
     let actor=start,dir='down',pose='idle';
     if(waiting&&hint>0){
       dir=face[target];pose=hint>2.3?'sniff':'pet-tail';
-      const end=approach(target);
+      const end=approach(target),nose={x:start.x+[-23,0,23][target],y:start.y-(target===1?40:19)};
       for(let j=1;j<=6;j++){
-        const a=(j+t*1.6)%6/6,pt=mix(start,end,a);
-        dot(g,pt.x-1,pt.y-7,5,5,'#876438');
-        dot(g,pt.x,pt.y-6,3,3,'#fff4ad');
+        const a=(j+t*1.6)%6/6,pt=mix(nose,{x:end.x,y:end.y-28},a);
+        dot(g,pt.x-1,pt.y-1,4,4,'#876438');
+        dot(g,pt.x,pt.y,2,2,'#fff4ad');
       }
     }else if(!waiting){
       const end=approach(choice);
@@ -172,12 +178,14 @@ export function hiding({get,change,signal,toast}){
       if(phase==='miss'){actor=mix(end,start,(age-.18)/.72);pose=age<.18?'sniff':'walk';dir='down';}
       if(found){
         const a=clamp((age-.16)/.72);
-        actor=mix(end,{x:219,y:331},a);
-        const palPos=mix(bushes[choice],{x:264,y:331},a);
+        const final=hits===3;
+        const turn=final?0:clamp((age-1.11)/.44);
+        actor=mix(mix(end,{x:219,y:331},a),start,turn);
+        const palPos=mix(mix(bushes[choice],{x:264,y:331},a),bushes[choice],turn);
         palPos.y-=Math.round(Math.sin(Math.PI*a)*14);
-        pose=a>=1?'happy':'walk';
-        dog(g,palPos,pal,'down',pose,t,1.5);
-        if(a>=1)heart(g,242,276+Math.round(Math.sin(t*4)*2));
+        pose=a>=1&&!turn?'happy':'walk';
+        dog(g,palPos,pal,turn?'up':'down',pose,t,1.5);
+        if(pose==='happy')heart(g,242,276+Math.round(Math.sin(t*4)*2));
       }
     }
     dog(g,actor,pet,dir,pose,t,1.5);

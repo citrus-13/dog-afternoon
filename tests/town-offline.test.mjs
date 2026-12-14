@@ -122,10 +122,10 @@ test('new active shell prompts without reloading; explicit update waits for savi
 
 test('release install panel shares only a clean game URL and preserves installation QR',async()=>{
   const ui=page();ui.panel();
-  assert.equal(ui.popupTitle,'尾巴镇 · 1.0');
+  assert.equal(ui.popupTitle,'尾巴镇 · 1.0.1');
   await ui.nodes.get('#shareTown').onclick({target:ui.nodes.get('#shareTown')});
   assert.equal(ui.shared.url,root+'town.html');
-  assert.equal(ui.shared.title,'尾巴镇 · 1.0');
+  assert.equal(ui.shared.title,'尾巴镇 · 1.0.1');
   assert.match(installSource,/assets\/town-join\.png/);
   assert.doesNotMatch(installSource,/内测|inviteBeta/);
 });

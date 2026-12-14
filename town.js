@@ -7,13 +7,13 @@ import {panel,icons,icon,atlas} from './town-ui.js?v=release10';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=release10';
 import {album,detail,renderCard,downloadCard} from './town-album.js?v=release10';
 import {editor,portrait} from './town-portrait.js?v=release10';
-import {places} from './town-places.js?v=release10';
+import {places} from './town-places.js?v=release101';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=release10';
+import {accounts} from './town-accounts.js?v=release101';
 import {localProfile,activeKey} from './town-session.js?v=release10';
-import {initInstall,installPanel} from './town-install.js?v=release10';
-import {hiding} from './town-hide.js?v=release10';
-import {feedback,privacy} from './town-feedback.js?v=release10';
+import {initInstall,installPanel} from './town-install.js?v=release101';
+import {hiding} from './town-hide.js?v=release101';
+import {feedback,privacy} from './town-feedback.js?v=release101';
 
 const $=sel=>document.querySelector(sel);
 const canvas=$('#world'), targets=$('#targets'), dialog=$('dialog'), body=$('#content'), draw=painter(canvas);
@@ -169,6 +169,7 @@ function direction(a,dx,dy){
   if(hypot(dx,dy)>.01)a.dir=abs(dx)>abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
 }
 function release(){
+  inside.clearContact();
   stick=null;keys.clear();$('#pad').hidden=true;
 }
 function stop(){
@@ -502,7 +503,7 @@ window.addEventListener('pointerup',e=>{
   if(tap)tap();
   else if(!editing)go(pos);
 });
-window.addEventListener('pointercancel',release);
+window.addEventListener('pointercancel',e=>{if(stick?.id===e.pointerId)release();});
 window.addEventListener('blur',release);
 const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
   KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]};

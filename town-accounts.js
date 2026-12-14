@@ -29,7 +29,8 @@ export function accounts({slot,popup,syncPosition,toast}){
   const root=()=>document.querySelector('dialog[open] #accountPage');
   const owns=()=>!!slot?.id&&user?.uid===slot.id&&user.emailVerified;
   const canWrite=()=>owns()&&!conflict&&localStorage.getItem(activeKey)===slot.id;
-  const current=(uid,epoch)=>user?.uid===uid&&user.emailVerified&&authEpoch===epoch;
+  const current=(uid,epoch)=>user?.uid===uid&&user.emailVerified&&authEpoch===epoch
+    &&(localStorage.getItem(activeKey)||'')===(slot?.id||'');
   function requireCurrent(uid,epoch){if(!current(uid,epoch))throw Object.assign(Error(),{code:'sign-in'});}
   function showStatus(s){
     status=s;

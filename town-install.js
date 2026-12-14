@@ -1,5 +1,5 @@
 // The game also plays in a plain browser. Installation and cache status are independent.
-let promptEvent,launched=false,offline='正在准备离线资源…',busy=false;
+let promptEvent,launched=false,offline='正在准备离线资源…',busy=false,prepareAgain=false;
 let update=null,onUpdate=()=>{},beforeReload=()=>{},reloading=false;
 const standalone=()=>launched||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const $=q=>document.querySelector(q);
@@ -17,6 +17,7 @@ async function reload(){
 }
 function acceptStatus(status){
   if(!status?.ready)return;
+  offline='离线已就绪';
   const current=shell();
   if(current&&status.shell&&current!==status.shell&&update?.release!==status.release){
     update={available:true,release:status.release,reload};
@@ -38,7 +39,7 @@ function reflect(){
     '手机扫码，用 Safari 或 Chrome 打开';
 }
 export function installPanel(popup){
-  popup('尾巴镇 · 1.0','<div id="installPage">'+
+  popup('尾巴镇 · 1.0.1','<div id="installPage">'+
     '<img class="townLogo" width="70" height="70" src="./assets/town-192.png" alt="红领巾哈娜">'+
     (!mobile()&&!standalone()?'<img class="joinCode" width="158" height="158" alt="手机安装二维码" src="./assets/town-join.png">':'')+
     '<p id="installGuide"></p><p id="offlineState" role="status"></p>'+
@@ -57,7 +58,7 @@ export function installPanel(popup){
   $('#updateTown').onclick=reload;
   $('#shareTown').onclick=async e=>{
     try{
-      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.0',url:join});return;}
+      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.0.1',url:join});return;}
       await navigator.clipboard.writeText(join);e.target.textContent='已复制小镇链接';
     }catch(err){
       if(err.name!=='AbortError'&&e.target.isConnected){
@@ -76,11 +77,11 @@ async function inspect(worker){
     const finish=value=>{if(done)return;done=true;clearTimeout(timer);channel.port1.close();resolve(value);};
     const timer=setTimeout(()=>finish(null),5000);
     channel.port1.onmessage=e=>finish(e.data);
-    try{worker.postMessage({type:'town-cache-check'},[channel.port2]);}catch{finish(null);}
+    try{worker.postMessage({type:'town-cache-check',shell:shell()},[channel.port2]);}catch{finish(null);}
   });
 }
 async function prepare(){
-  if(busy)return;
+  if(busy){prepareAgain=true;return;}
   busy=true;offline='正在准备离线资源…';reflect();
   let timer;
   try{
@@ -98,10 +99,11 @@ async function prepare(){
       active=registration.active;
     }
     const status=await inspect(active);
+    if(sw.controller&&sw.controller!==active){prepareAgain=true;return;}
     if(!status?.ready)throw Error();
     offline='离线已就绪';acceptStatus(status);
   }catch{offline='尚未离线保存，请联网重试';}
-  finally{clearTimeout(timer);busy=false;reflect();}
+  finally{clearTimeout(timer);busy=false;reflect();if(prepareAgain){prepareAgain=false;prepare();}}
 }
 export function initInstall(options={}){
   if(window.top!==window)return;
@@ -110,9 +112,10 @@ export function initInstall(options={}){
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;reflect();});
   window.addEventListener('appinstalled',()=>{launched=true;promptEvent=null;reflect();});
   window.addEventListener('online',prepare);
+  window.addEventListener('focus',prepare);
   navigator.serviceWorker?.addEventListener('controllerchange',prepare);
   navigator.serviceWorker?.addEventListener('message',event=>{
-    if(event.data?.type==='town-shell-ready')acceptStatus(event.data);
+    if(event.data?.type==='town-shell-ready'&&(!event.source||event.source===navigator.serviceWorker.controller))acceptStatus(event.data);
   });
   prepare();
 }

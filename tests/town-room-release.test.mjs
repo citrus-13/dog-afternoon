@@ -70,6 +70,18 @@ test('opening the bowl cancels a pending nap without earning its completion',()=
   room.perform('nap');tick(3);room.perform('meal');tick(160);
   assert.ok(!log.some(([type,data])=>type==='learn'&&data?.gesture==='nap'));
 }));
+test('a fast swipe followed by a still hold remembers the ear rather than the initial head touch',()=>roomTest(({pointer,tick,log,feedback})=>{
+  pointer('down',240,235);tick(1,.018);pointer('move',217,240);tick(14);
+  pointer('move',240,235);tick(5);pointer('up',240,235);
+  assert.deepEqual(log.filter(([type])=>type==='learn'),[['learn',{gesture:'earL'}]]);
+  assert.deepEqual(feedback,['stroke','brush']);
+}));
+test('losing focus discards the live gesture and does not commit a throw or a preference',()=>roomTest(({room,pointer,tick,log,captures})=>{
+  pointer('down',307,322);pointer('move',184,264);room.clearContact();
+  pointer('up',184,264);tick(94);assert.equal(captures.size,0);
+  pointer('down',240,235);tick(3);room.clearContact();pointer('up',240,235);tick(16);
+  assert.equal(captures.size,0);assert.equal(log.length,0);
+}));
 test('idle hover shifts the eyes without moving the feet or jumping at first contact',()=>roomTest(({pointer,tick,frames})=>{
   tick(90);const before=frames.at(-1);
   pointer('move',320,250,{pointerType:'mouse'});tick(1,.005);
