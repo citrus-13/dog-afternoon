@@ -103,7 +103,7 @@ jobs:
           cd ..
           tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
           "$tools/aapt" dump badging TailTown-1.6.0-unsigned.apk > "$RUNNER_TEMP/package-info"
-          grep -F "package: name='io.github.citrus13.tailtown' versionCode='9' versionName='1.6.0'" "$RUNNER_TEMP/package-info"
+          grep -F "package: name='io.github.citrus13.tailtown' versionCode='10' versionName='1.6.0'" "$RUNNER_TEMP/package-info"
           if grep -Fq 'application-debuggable' "$RUNNER_TEMP/package-info"; then exit 1; fi
           unzip -p TailTown-1.6.0-unsigned.apk assets/public/town.js | cmp www/town.js -
           unzip -p TailTown-1.6.0-unsigned.aab base/assets/public/town.js | cmp www/town.js -

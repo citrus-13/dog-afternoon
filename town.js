@@ -1,7 +1,7 @@
 import {railway} from './town-rail-ui.js?v=whistle26';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
-import {dailyVault} from './town-vault.js?v=whistle26';
+import {dailyVault,nativeCheckpoint} from './town-vault.js?v=save27';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
@@ -17,8 +17,8 @@ import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
 import {places} from './town-places.js?v=whistle26';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=whistle26';
-import {localProfile,activeKey} from './town-session.js?v=whistle26';
+import {accounts} from './town-accounts.js?v=save27';
+import {localProfile,activeKey} from './town-session.js?v=save27';
 import {initInstall,installPanel} from './town-install.js?v=whistle26';
 import {hiding} from './town-hide.js?v=whistle26';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
@@ -39,6 +39,8 @@ const {round,abs,hypot}=Math;
 const keys=new Set(),cam={x:0,y:0};
 let account,vault;
 const slot=localProfile(()=>account?.queue());
+const checkpoint=slot&&window.__TAIL_TOWN_NATIVE__===true&&globalThis.indexedDB?nativeCheckpoint(slot):null;
+if(checkpoint)await checkpoint.recover();
 let persist=!!slot,lastRaw=null,state=readTown(null,Date.now());
 function refresh(){
   if(!persist)return;
@@ -87,7 +89,7 @@ const diary=journal({slot,get:()=>state,session,changed:refreshPage=>{
   if(!refreshPage){vault?.save().catch(()=>{});return;}
   clearTimeout(diaryRefresh);diaryRefresh=setTimeout(()=>letters.refresh(),250);
 }});
-vault=dailyVault(slot,diary);
+vault=dailyVault(slot,diary,checkpoint);
 const letters=lettersUI({get:()=>state,popup,body,toast,...diary,signal,async download(){
   const text=diary.exportText(),filename='尾巴镇日记-'+localDay()+'.json';
   if(nativeApp){await shareNativeFile({filename,text});return '请在系统菜单中选择保存位置';}
@@ -233,7 +235,12 @@ function save(){
   try{
     if((localStorage.getItem(activeKey)||'')!==slot.id)return;
     const raw=JSON.stringify(state);
-    if(raw!==lastRaw){slot.setItem(key,raw);lastRaw=raw;}
+    if(raw!==lastRaw){
+      slot.setItem(key,raw);
+      if(slot.getItem(key)!==raw)throw Error('Storage write failed');
+      checkpoint?.stage(lastRaw,raw);
+      lastRaw=raw;
+    }
   }catch{persist=false;toast('无法保存，进度只在本次游玩有效',5000);}
 }
 function syncPosition(){refresh();save();}

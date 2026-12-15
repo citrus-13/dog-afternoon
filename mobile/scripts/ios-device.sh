@@ -14,7 +14,7 @@ xcrun lipo "$app/App" -archs
 xcrun lipo "$app/App" -verify_arch arm64
 [[ "$(plutil -extract DTPlatformName raw "$info")" == iphoneos ]]
 [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == 1.6.0 ]]
-[[ "$(plutil -extract CFBundleVersion raw "$info")" == 9 ]]
+[[ "$(plutil -extract CFBundleVersion raw "$info")" == 10 ]]
 [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == io.github.citrus13.tailtown ]]
 for asset in www/*; do
   [[ ! -f "$asset" ]] || cmp "$asset" "$app/public/${asset#www/}"

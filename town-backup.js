@@ -108,7 +108,11 @@ export function applySave(storage,text,now=Date.now()){
     record.life={...(record.life??life({},clock(now).start)),lastMeal:count(existing.dogs[id]?.life?.lastMeal)};
     dogs[id]=record;
   }
-  const writes=[[careKey,JSON.stringify({version:2,dogs})],[townKey,JSON.stringify(result.town)]];
+  // A deliberate native restore starts a fresh checkpoint lineage even
+  // when the imported town is identical to an earlier local save.
+  const townValue=globalThis.__TAIL_TOWN_NATIVE__===true?
+    {...result.town,_restore:crypto.randomUUID()}:result.town;
+  const writes=[[careKey,JSON.stringify({version:2,dogs})],[townKey,JSON.stringify(townValue)]];
   try{
     for(const [key,value] of writes){
       storage.setItem(key,value);

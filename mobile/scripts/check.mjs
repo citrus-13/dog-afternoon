@@ -72,8 +72,8 @@ check('native identifiers and version are consistent', () => {
   const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
   assert.equal([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = io\.github\.citrus13\.tailtown;/g)].length, 2);
   assert.equal([...pbx.matchAll(/MARKETING_VERSION = 1\.6\.0;/g)].length, 2);
-  assert.equal([...pbx.matchAll(/CURRENT_PROJECT_VERSION = 9;/g)].length, 2);
-  assert.match(read('android/app/build.gradle'), /versionCode 9\b/);
+  assert.equal([...pbx.matchAll(/CURRENT_PROJECT_VERSION = 10;/g)].length, 2);
+  assert.match(read('android/app/build.gradle'), /versionCode 10\b/);
   assert.match(read('android/app/build.gradle'), /applicationId "io\.github\.citrus13\.tailtown"/);
   assert.match(read('android/app/build.gradle'), /versionName "1\.6\.0"/);
   assert.match(read('android/app/src/main/java/io/github/citrus13/tailtown/MainActivity.java'), /package io\.github\.citrus13\.tailtown;/);
