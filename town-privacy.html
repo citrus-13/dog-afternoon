@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#344939">
+  <meta name="referrer" content="no-referrer">
+  <title>尾巴镇 · 隐私与账号删除</title>
+  <link rel="icon" href="./assets/town-192.png">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#344939;color:#463720;font:16px/1.76 system-ui,"PingFang SC",sans-serif}
+    main{max-width:680px;margin:0 auto;padding:24px 16px 54px}
+    header{display:flex;align-items:center;gap:14px;color:#ffefc1;margin:8px 2px 22px}
+    header img{width:62px;border-radius:16px;image-rendering:pixelated}
+    h1{font-size:clamp(20px,5vw,26px);margin:0}
+    h2{margin:0 0 8px;font-size:20px;line-height:1.45}
+    p,ol{margin:10px 0}
+    ol{padding-left:1.4em}
+    li+li{margin-top:8px}
+    section{margin-bottom:16px;padding:20px;border:2px solid #795533;border-radius:16px;background:#fff3ce;box-shadow:0 4px 0 #233026}
+    a{color:#31583e;text-underline-offset:3px;font-weight:650}
+    .action{display:block;text-align:center;background:#42634a;color:#fff9dd;text-decoration:none;padding:12px;border:2px solid #344939;border-radius:12px;margin:18px 0 8px}
+    a:focus-visible{outline:3px solid #d77f32;outline-offset:3px}
+    small{font-size:13px}
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="./assets/town-192.png" alt="" width="62" height="62"><div><h1>尾巴镇 · 隐私与账号删除</h1><small>更新于 2026 年 12 月 15 日</small></div></header>
+    <section id="delete">
+      <h2>删除尾巴镇账号</h2>
+      <ol>
+        <li>用原来的登录方式进入账号。即使已经卸载游戏，也可以在浏览器中操作。</li>
+        <li>在「账号与存档」里选择「注销账号」。需要保留日记或进度时，请先备份。</li>
+        <li>输入「注销」，再验证当前密码或第三方身份。删除完成后无法恢复。</li>
+      </ol>
+      <a class="action" href="./town.html?place=account">进入账号与存档</a>
+      <p>点击上面的链接只会打开账号页面。忘记密码时，选择「邮箱登录」，填入邮箱后点「忘记密码」。</p>
+      <p>注销过程会删除云存档与历史、私人日记、小镇号、好友关系、共同故事、来访许可、礼物、登录身份和本机该账号的副本。若网络中断，部分内容可能已经清除，请重新登录并重试。</p>
+      <p>游客进度、其他设备的离线副本、已分享的邀请以及自行保存的文件不会一并消失。需要时请在对应设备清除应用或网站数据，并自行删除备份文件。</p>
+    </section>
+    <section>
+      <h2>进度和日记</h2>
+      <p>游客可以在本机玩。登录由 Firebase Authentication 提供。账号资料包括登录邮箱、用户标识和登录方式。绑定后，Cloud Firestore 保存小狗的名字、外观、生日、成长、互动、布置和游戏进度，保留最近五份云端历史。</p>
+      <p>日记按日期单独保存，包含留言、小狗当时的形象、游戏天气和时间。绑定后同步到本人账号，好友无法从信箱读取。原始狗狗照片只在本机取色。游戏内的投喂不会让实体设备出粮。</p>
+      <p>退出登录后仍保留本机离线副本。每日自动备份最多保留 14 个游戏日。在支持的浏览器中，可以授权一个文件夹保存独立加密备份。浏览器会保存文件夹授权与加密密钥。停用后已有文件仍在，备份口令需要自行保管。</p>
+      <p>普通存档、日记 JSON 和回忆册可被拿到文件的人阅读，请妥善保管。</p>
+    </section>
+    <section>
+      <h2>好友和来访</h2>
+      <p>自愿开启「好友来信」后，知道完整小镇号的已验证玩家可以查询公开的小狗名字、像素外观和用于联系的账号标识。申请、串门、礼物、任务进度和共同故事仅对参与双方开放。每对朋友保留最近 80 条共同记录。</p>
+      <p>只想退出好友系统时，在「朋友 → 好友来信 → 我的镇号 → 来信与隐私」关闭并删除来信。养成进度和日记仍会保留。</p>
+      <p>主动分享的邀请链接可能带有狗狗形象、昵称、门牌、装修、游戏路线、任务和所选爪印。请只发给想一起玩的朋友。</p>
+      <a href="./town.html?place=mail">管理好友来信</a>
+    </section>
+    <section>
+      <h2>服务提供方</h2>
+      <p>网页托管在 GitHub Pages。登录及云端数据服务由 Google Firebase 提供。联网时这些服务会处理提供访问、同步和安全保障所需的网络信息。</p>
+      <p><a href="https://firebase.google.com/support/privacy?hl=zh-cn" rel="noreferrer">Firebase 隐私说明</a>　<a href="https://docs.github.com/zh/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub 隐私声明</a></p>
+      <a class="action" href="./town.html">回到尾巴镇</a>
+    </section>
+  </main>
+</body>
+</html>
