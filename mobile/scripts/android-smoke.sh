@@ -13,8 +13,8 @@ device shell cmd connectivity airplane-mode enable
 device shell cmd statusbar collapse
 sleep 8
 device shell settings get global airplane_mode_on | grep -q 1
-current=tailtown/TailTown-1.3.1-smoke.apk
-previous=tailtown/TailTown-1.3.0.apk
+current=tailtown/TailTown-1.3.2-smoke.apk
+previous=tailtown/TailTown-1.3.1.apk
 if [[ -f "$previous" ]];then device install "$previous";else device install -t "$current";fi
 app=io.github.citrus13.tailtown
 device shell am start -W -n "$app/.MainActivity"
@@ -74,7 +74,7 @@ device shell am force-stop "$app"
 if [[ -f "$previous" ]];then
   device install -r "$current"
   device shell dumpsys package "$app" > updated.txt
-  grep -F 'versionName=1.3.1' updated.txt
+  grep -F 'versionName=1.3.2' updated.txt
 fi
 device shell am start -W -n "$app/.MainActivity"
 wait_for_game restored

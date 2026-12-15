@@ -12,6 +12,10 @@ on:
           - macos-26-intel
           - device-only
           - skip
+      google_login:
+        description: Include registered Firebase Google clients on both platforms
+        type: boolean
+        default: false
       android_build:
         description: Build Android beta
         type: boolean
@@ -36,6 +40,21 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - name: Stage public Firebase client files for the official Google-enabled build
+        if: inputs.google_login
+        env:
+          TOWN_ANDROID: ${{ secrets.TOWN_ANDROID_CLIENT_B64 }}
+          TOWN_IOS: ${{ secrets.TOWN_IOS_CLIENT_B64 }}
+        run: |
+          set -eu
+          [[ "$GITHUB_REF" == refs/heads/main && -n "$TOWN_ANDROID" && -n "$TOWN_IOS" ]]
+          umask 077
+          client="$RUNNER_TEMP/town-client"
+          mkdir "$client"
+          printf '%s' "$TOWN_ANDROID" | base64 --decode > "$client/google-services.json"
+          printf '%s' "$TOWN_IOS" | base64 --decode > "$client/GoogleService-Info.plist"
+          jq -n --arg dir "$client" '{android:{providers:["google"],firebaseConfig:($dir+"/google-services.json")},ios:{providers:["google"],firebaseConfig:($dir+"/GoogleService-Info.plist")}}' > "$client/plan.json"
+          echo "TAIL_TOWN_NATIVE_AUTH_CONFIG=$client/plan.json" >> "$GITHUB_ENV"
       - name: Validate game and generate local-only projects
         run: |
           node build-town-cache.mjs --check
@@ -47,6 +66,10 @@ jobs:
           cd mobile
           npm ci --ignore-scripts --no-audit --no-fund
           bash scripts/prepare.sh
+          if [[ -n "${TAIL_TOWN_NATIVE_AUTH_CONFIG:-}" ]]; then
+            jq -e '.projectId == "tail-town-beta" and .providers.ios.google and .providers.android.google and (.providers.ios.apple or .providers.android.apple | not)' evidence/native-auth.json
+            jq -e '[.client[].oauth_client[]? | select(.client_type == 1 and .android_info.package_name == "io.github.citrus13.tailtown" and (.android_info.certificate_hash | ascii_downcase) == "8b358d36908a50c08adec6786af86255a75ad05c")] | length == 1' android/app/google-services.json
+          fi
           COPYFILE_DISABLE=1 tar -czf ../projects.tar.gz android ios www evidence package.json package-lock.json scripts
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -75,34 +98,34 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           cd android
           ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleRelease :app:bundleRelease
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ../TailTown-1.3.1-unsigned.apk
-          cp app/build/outputs/bundle/release/app-release.aab ../TailTown-1.3.1-unsigned.aab
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../TailTown-1.3.2-unsigned.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../TailTown-1.3.2-unsigned.aab
           cd ..
           tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
-          "$tools/aapt" dump badging TailTown-1.3.1-unsigned.apk > "$RUNNER_TEMP/package-info"
-          grep -F "package: name='io.github.citrus13.tailtown' versionCode='4' versionName='1.3.1'" "$RUNNER_TEMP/package-info"
+          "$tools/aapt" dump badging TailTown-1.3.2-unsigned.apk > "$RUNNER_TEMP/package-info"
+          grep -F "package: name='io.github.citrus13.tailtown' versionCode='5' versionName='1.3.2'" "$RUNNER_TEMP/package-info"
           if grep -Fq 'application-debuggable' "$RUNNER_TEMP/package-info"; then exit 1; fi
-          unzip -p TailTown-1.3.1-unsigned.apk assets/public/town.js | cmp www/town.js -
-          unzip -p TailTown-1.3.1-unsigned.aab base/assets/public/town.js | cmp www/town.js -
-          sha256sum TailTown-1.3.1-unsigned.*
+          unzip -p TailTown-1.3.2-unsigned.apk assets/public/town.js | cmp www/town.js -
+          unzip -p TailTown-1.3.2-unsigned.aab base/assets/public/town.js | cmp www/town.js -
+          sha256sum TailTown-1.3.2-unsigned.*
           # Only a disposable emulator key ever exists on the runner.
           export TEST_STORE_PASS="$(openssl rand -hex 24)"
           keytool -genkeypair -keystore "$RUNNER_TEMP/emulator.p12" -storetype PKCS12 -storepass:env TEST_STORE_PASS -alias emulator -keyalg RSA -keysize 2048 -validity 3 -dname 'CN=TailTown disposable emulator'
-          "$tools/apksigner" sign --ks "$RUNNER_TEMP/emulator.p12" --ks-pass env:TEST_STORE_PASS --out TailTown-1.3.1-smoke.apk TailTown-1.3.1-unsigned.apk
-          "$tools/apksigner" verify --verbose --print-certs TailTown-1.3.1-smoke.apk
-          sha256sum TailTown-1.3.1-smoke.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/emulator.p12" --ks-pass env:TEST_STORE_PASS --out TailTown-1.3.2-smoke.apk TailTown-1.3.2-unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs TailTown-1.3.2-smoke.apk
+          sha256sum TailTown-1.3.2-smoke.apk
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Android-unsigned
           path: |
-            TailTown-1.3.1-unsigned.apk
-            TailTown-1.3.1-unsigned.aab
+            TailTown-1.3.2-unsigned.apk
+            TailTown-1.3.2-unsigned.aab
           retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Android-beta
-          path: TailTown-1.3.1-smoke.apk
+          path: TailTown-1.3.2-smoke.apk
           retention-days: 3
           if-no-files-found: error
   offline:
@@ -133,7 +156,7 @@ jobs:
     if: inputs.ios_runner != 'skip'
     needs: prepare
     runs-on: macos-26-intel
-    timeout-minutes: 14
+    timeout-minutes: 24
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -152,14 +175,14 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: iPhone-unsigned-build
-          path: ${{ runner.temp }}/TailTown-1.3.1-unsigned.ipa
+          path: ${{ runner.temp }}/TailTown-1.3.2-unsigned.ipa
           retention-days: 3
           if-no-files-found: error
   ios:
     if: inputs.ios_runner != 'skip' && inputs.ios_runner != 'device-only'
     needs: prepare
     runs-on: ${{ inputs.ios_runner }}
-    timeout-minutes: 23
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -173,7 +196,7 @@ jobs:
           tar xzf projects.tar.gz
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Build iOS Simulator app independent of boot
-        timeout-minutes: 8
+        timeout-minutes: 18
         env:
           TOWN_RUNNER: ${{ runner.environment }}
         run: bash scripts/ios-simulator.sh build
