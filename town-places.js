@@ -15,7 +15,7 @@ import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=sn
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=tide33';
+import {icons,icon} from './town-ui.js?v=guide35';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -779,5 +779,17 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       g.drawImage(c,448,0,32,520,left+480,top,left+1,520);
     }
   }
-  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;companion=null;if(v)cancelRecall();}};
+  function guideActivity(){
+    if(zone==='park')return round?.run?'jump':round?'busy':'race';
+    if(zone==='coast')return target||d.pose==='dig'?'dig':'';
+    if(loading||pressed)return 'busy';
+    if(party)return blown?'busy':'party';
+    if(aim)return 'aim';
+    if(toy)return 'fetch';
+    if(motion?.paw?.active)return 'paw:'+motion.paw.round;
+    if(motion?.swap)return 'busy';
+    if(d.pose==='sleep'||target?.x===305&&target.y===226)return 'sleep';
+    return '';
+  }
+  return {enter,frame,perform,live,size,clearContact,guideActivity,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;companion=null;if(v)cancelRecall();}};
 }

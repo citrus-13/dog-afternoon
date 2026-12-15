@@ -1,5 +1,5 @@
 import {pierMove,pierReplay,pierSolve,pierWon} from './town-pier.js?v=tide33';
-import {drawPier} from './town-pier-art.js?v=tide33';
+import {drawPier} from './town-pier-art.js?v=guide35';
 import {keeper} from './town-homecoming-art.js?v=tide33';
 import {roster,starCount} from './town-bay.js?v=tide33';
 
@@ -21,23 +21,42 @@ export function routeTo(board,state,dog,to){
 }
 const control=(key,label)=>'<button data-pier="'+key+'" class="row">'+label+'</button>';
 const action=(id,label,style='')=>'<button data-action="'+id+'" class="row '+style+'">'+label+'</button>';
+const directions=['上','右','下','左'];
+export const pierObjective='● 到红旗，◆ 到蓝旗 · ★ 可选';
+
+// Recompute from the live board, never from a tutorial move counter. A saved
+// detour, undo or role-swapped board therefore receives the same legal advice.
+export function pierCoach(board,state,{active=0,names=['小狗','同伴'],cleared=false,requested=false}={}){
+  if(pierWon(board,state)||(!requested&&(board.level!==0||cleared)))return null;
+  const solution=pierSolve(board,state);
+  if(!solution?.length)return {text:'暂时走不通 · 点「撤步」退一格，或「重来」',hint:null,cmd:null};
+  const cmd=solution[0],dog=cmd>>2,next=pierMove(board,state,cmd),to=next.dogs[dog];
+  const tile=board.tiles[to],held=board.tiles[state.dogs[1-dog]],otherHome=state.dogs[1-dog]===board.goals[1-dog];
+  const phase=board.level===0?(otherHome?'③ 一起到旗':tile==='a'?'① 压住太阳':held==='a'?'② 同伴过桥':'① 调整站位'):'下一步';
+  const name=(dog?'◆ ':'● ')+names[dog];
+  const target=tile==='a'?'太阳机关':tile==='b'?'月亮机关':to===board.goals[dog]?'同形旗':tile==='s'?'星星':'木板';
+  const switching=active!==dog;
+  const text=switching?phase+' · 先点框里的'+name+'换手':
+    phase+' · 点'+name+directions[cmd%4]+'方的'+target;
+  return {text,hint:{dog,to:switching?state.dogs[dog]:to},cmd,to,phase,switching};
+}
 export function pierMarkup(m){
   const story=['first','keeper'].includes(m.kind);
   return '<div class="pierPlay"><div class="pierTeam">'+control('0','')+'<b></b>'+control('1','')+'</div>'+
     '<canvas tabindex="0" aria-label="点狗切换，点木板或拖动带路。键盘方向键移动，空格切换。" width="240" height="210"></canvas>'+
-    '<div class="pierHelp" role="status"></div><div class="pierTools">'+control('undo','撤步')+control('reset','重来')+control('hint','提示')+'</div>'+
+    '<div class="pierHelp"><div>'+pierObjective+'</div><div data-pier-guide role="status" aria-live="polite"></div></div><div class="pierTools">'+control('undo','撤步')+control('reset','重来')+control('hint','提示')+'</div>'+
     '<div class="pierFoot">'+action(story?m.kind==='first'?'story':'keeper':'bayMap',story?'‹ 故事':'‹ 航图')+
     action(story?'bayMap':'story',story?'十二关航图':'回到故事')+'</div></div>';
 }
 export function mountPier(body,m,{get,change,sky,signal,reduced}){
   const root=body.querySelector('.pierPlay'),find=q=>root.querySelector(q);
-  const c=find('canvas'),g=c.getContext('2d'),help=find('.pierHelp'),b=m.board;
+  const c=find('canvas'),g=c.getContext('2d'),help=find('[data-pier-guide]'),b=m.board;
   const start=get(),pet={...start.life.pet,crown:start.life.crown},scarf=start.scarf;
   const [name,breed]=roster[m.pal],partner=m.pal===3?{...keeper}:{name,breed,scarf:breed};
   const pets=[pet,partner],team=[find('[data-pier="0"]'),find('[data-pier="1"]')];
   let moves=m.moves,s=pierReplay(b,moves),active=(pierSolve(b,s)?.[0]||0)>>2;
-  let time=0,last=-1,trace=null,hint=null,anim=null,won=false,stale=false;
-  const marks=['● ','◆ '],dir=['上','右','下','左'];
+  let time=0,last=-1,trace=null,hint=null,anim=null,won=false,stale=false,requested=false;
+  const cleared=!!start.story.bay.best[0],marks=['● ','◆ '];
   function paint(){
     partner.crown=starCount(get().story.bay)===12;
     drawPier(g,b,s,{pet,scarf,partner,active,time,...sky(),reduced,hint,won,
@@ -45,6 +64,8 @@ export function mountPier(body,m,{get,change,sky,signal,reduced}){
     last=time;
   }
   function update(text){
+    const guide=!anim&&!won&&!stale&&!trace?pierCoach(b,s,{active,names:pets.map(p=>p.name),cleared,requested}):null;
+    if(guide)hint=guide.hint;
     team.forEach((button,i)=>{
       button.textContent=marks[i]+pets[i].name+(b.goals[i]===s.dogs[i]?' ✓':'');
       button.setAttribute('aria-pressed',String(i===active));
@@ -52,7 +73,7 @@ export function mountPier(body,m,{get,change,sky,signal,reduced}){
     });
     find('b').textContent=(s.star?'★ ':'☆ ')+moves.length+' 步';
     for(const k of ['undo','reset','hint'])find('[data-pier="'+k+'"]').disabled=!!anim||stale||won||(k!=='hint'&&!moves.length);
-    help.textContent=text||'点狗切换，点木板带路 · 各回同色旗';
+    help.textContent=guide?.text||text||'点狗换手 · 踩住日月机关托桥 · 卡住可点「提示」';
     paint();
   }
   function commit(cmds){
@@ -72,14 +93,10 @@ export function mountPier(body,m,{get,change,sky,signal,reduced}){
       (next==='bayMap'?action('pier:'+((m.index+1)%12),'下一关 ›'):action('bayMap','航图'));
   }
   function hintStep(){
-    const sol=pierSolve(b,s);
-    if(!sol?.length){update('走进死角了，试试撤步');return;}
-    const cmd=sol[0];active=cmd>>2;
-    hint={dog:active,to:pierMove(b,s,cmd).dogs[active]};
-    update(pets[active].name+'往'+dir[cmd%4]+'走一格');
+    requested=true;update();
   }
   function walk(cmds){
-    hint=null;trace=null;
+    hint=null;trace=null;requested=false;
     if(!cmds?.length){update('路还没通 · 让同伴踩住同色机关');return;}
     const proof=[...moves,...cmds],end=pierReplay(b,proof);
     if(!end||(!pierWon(b,end)&&proof.length>=200)){update('先撤几步，或重新出发');return;}
@@ -121,6 +138,7 @@ export function mountPier(body,m,{get,change,sky,signal,reduced}){
     hint=null;
     if(k==='hint'){hintStep();return;}
     if(k==='undo'||k==='reset'){
+      requested=false;
       if(!moves.length)return;
       const prev=moves.at(-1);
       if(commit(k==='undo'?moves.slice(0,-1):[])){

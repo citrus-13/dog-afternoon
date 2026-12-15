@@ -1,0 +1,43 @@
+/* One short objective, anchored just above the controls. */
+#townGuide{position:absolute;z-index:3;left:50%;bottom:calc(var(--bottom) + 99px);transform:translateX(-50%);display:flex;align-items:center;width:min(289px,93vw);padding:0 2px;background:#fff2c3;border-radius:16px}
+#townGuide button{display:grid;place-items:center;min-height:44px;min-width:42px}
+#townGuide canvas{width:32px;height:32px}
+#townGuide button[data-action="guide"]{border-right:1px dashed #c48b51}
+#townGuide [data-action="foldGuide"] canvas{display:none}
+#townGuide:not(.compact) [data-action="foldGuide"]:after{content:'';width:8px;height:8px;border-right:3px solid #92542a;border-bottom:3px solid #92542a;transform:translateY(-2px) rotate(45deg)}
+#townGuide #guideGoal{position:relative;text-align:left;justify-items:start;gap:0;align-content:center;flex:1;min-width:0;padding:4px 14px 5px 10px;line-height:1.35;font-size:14px;font-weight:750}
+#guideGoal small{color:#8f5129;font-weight:650;font-size:11.5px}
+#guideGoal span{overflow-wrap:anywhere}
+#townGuide #guideGoal:disabled{opacity:1;cursor:default}
+#guideGoal:not(:disabled):after{content:'›';position:absolute;right:0;font-size:24px;color:#407248}
+#townGuide.compact{width:auto;left:max(12px,env(safe-area-inset-left));transform:none}
+#townGuide.compact :is([data-action="guide"],#guideGoal){display:none}
+#townGuide.compact [data-action="foldGuide"] canvas{display:block}
+#townGuide:not([hidden]):not(.compact)~#toast{bottom:calc(var(--bottom) + 164px)}
+#townGuide.compact~#toast{max-width:65vw}
+.inside #townGuide{bottom:calc(var(--bottom) + 79px)}
+.inside #townGuide:not([hidden]):not(.compact)~#toast{bottom:calc(var(--bottom) + 145px)}
+#hud[hidden]~#townGuide,.embedded #townGuide,body:has(dialog[open]) #townGuide{display:none}
+#hud button.guided,#outdoor button.guided,#placeNav button.guided,#storyMail.guided,#railStop.guided,
+#letterNext:not([hidden]){outline:3px solid #fff9b3;outline-offset:1px;filter:drop-shadow(0 0 3px #f4a128);animation:guideGlint 2s steps(3) infinite}
+@keyframes guideGlint{0%,100%{outline-color:#ffd14a}50%{outline-color:#ffffcb}}
+.guidePage{display:grid;gap:7px}
+.guidePage .row{text-align:left;min-height:55px;gap:12px}
+.guidePage canvas{width:29px;height:29px;flex-shrink:0}
+.guidePage .row span{display:grid;gap:2px;flex:1}
+.guidePage small{font-size:13px;font-weight:550}
+.guidePage i{font-style:normal;font-size:22px}
+@media(max-height:540px){
+ #townGuide,#townGuide.compact,.inside #townGuide{left:50%;top:var(--top);bottom:auto;transform:translateX(-50%);width:min(274px,39vw)}
+ body:not(.inside) #townGuide{top:auto;bottom:calc(var(--bottom) + 72px);left:max(10px,env(safe-area-inset-left));width:min(252px,42vw);transform:none}
+ #townGuide #guideGoal{font-size:12px;padding:3px 11px 3px 6px}
+ #townGuide button{min-width:36px;min-height:39px}
+ #townGuide button[data-action="guide"]{min-width:38px}
+ #townGuide.compact,.inside #townGuide.compact,body:not(.inside) #townGuide.compact{width:auto}
+ #townGuide:not([hidden])~#toast,.inside #townGuide:not([hidden]):not(.compact)~#toast{bottom:calc(var(--bottom) + 65px);max-width:50vw;left:auto;right:10px;transform:none}
+}
+@media(max-height:540px) and (max-width:620px){
+ .inside #townGuide{top:auto;bottom:calc(var(--bottom) + 62px);left:9px;transform:none;width:min(243px,61vw)}
+ #townGuide button[data-action="guide"]{display:none}
+}
+@media(prefers-reduced-motion:reduce){.guided,#letterNext:not([hidden]){animation:none!important}}

@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="./town.css?v=release10">
   <link rel="stylesheet" href="./town-lights.css?v=hearth12">
   <link rel="stylesheet" href="./town-story.css?v=tide33">
+  <link rel="stylesheet" href="./town-guide.css?v=guide35">
   <link rel="stylesheet" href="./town-furnish.css?v=hearth12">
   <link rel="stylesheet" href="./town-neighbors.css?v=hearth12">
   <link rel="stylesheet" href="./town-heart.css?v=hearth12">
@@ -80,6 +81,11 @@
       <nav class="wood" id="placeNav" aria-label="场景互动"></nav>
     </div>
     <button id="letterNext" class="wood" data-action="story" hidden></button>
+    <div id="townGuide" class="wood" role="group" aria-label="下一步" hidden>
+      <button data-action="guide" title="怎么玩" aria-label="打开玩法指引"><canvas data-icon="guide"></canvas></button>
+      <button data-action="followGuide" id="guideGoal" aria-live="polite" aria-atomic="true"><small></small><span></span></button>
+      <button data-action="foldGuide" aria-controls="guideGoal" aria-label="收起指引" aria-expanded="true"><canvas data-icon="guide"></canvas></button>
+    </div>
     <div id="toast" role="status"></div>
     <div id="pad" hidden><i></i></div>
     <nav class="wood" id="outdoor" aria-label="小镇活动">
@@ -104,6 +110,6 @@
     <a class="wood" href="">重新打开</a>
     <noscript>请启用 JavaScript</noscript>
   </div>
-  <script type="module" src="./town.js?v=tide34"></script>
+  <script type="module" src="./town.js?v=guide35"></script>
 </body>
 </html>

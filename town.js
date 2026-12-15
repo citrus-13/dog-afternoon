@@ -10,23 +10,24 @@ import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
 import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=tide33';
 import {painter,darkness} from './town-art.js?v=tide33';
-import {panel,icons,icon,atlas} from './town-ui.js?v=tide33';
+import {panel,icons,icon,atlas} from './town-ui.js?v=guide35';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=snout14';
 import {album,detail,renderCard,downloadCard} from './town-album.js?v=tide33';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
-import {places} from './town-places.js?v=tide33';
+import {places} from './town-places.js?v=guide35';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
 import {accounts} from './town-accounts.js?v=tide33';
 import {localProfile,activeKey} from './town-session.js?v=tide33';
 import {initInstall,installPanel} from './town-install.js?v=tide34';
-import {hiding} from './town-hide.js?v=tide33';
+import {hiding} from './town-hide.js?v=guide35';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
 
 import {lights} from './town-lights.js?v=hearth12';
 import {mission,duty,keeperSpot} from './town-bay.js?v=tide33';
 import {keeper} from './town-homecoming-art.js?v=tide33';
-import {pierMarkup,mountPier} from './town-pier-ui.js?v=tide33';
+import {pierMarkup,mountPier} from './town-pier-ui.js?v=guide35';
+import {guideSettings,guideBar,guidePage,townGoal,sceneGoal} from './town-guide.js?v=guide35';
 import {page} from './town-story.js?v=tide33';
 import {letterPage,paintLetter,drawMail} from './town-letters.js?v=tide33';
 import {porch} from './town-porch.js?v=run28';
@@ -42,6 +43,7 @@ const {round,abs,hypot}=Math;
 const keys=new Set(),cam={x:0,y:0};
 let account,vault;
 const slot=localProfile(()=>account?.queue());
+const tips=guideSettings(slot),showTip=guideBar($('#townGuide'),tips);
 const checkpoint=slot&&window.__TAIL_TOWN_NATIVE__===true&&globalThis.indexedDB?nativeCheckpoint(slot):null;
 if(checkpoint)await checkpoint.recover();
 let persist=!!slot,lastRaw=null,state=readTown(null,Date.now());
@@ -134,6 +136,29 @@ function playLights(){
   stop();release();close();lightTurn=state.story.games;
   $('#toast').classList.remove('show');document.body.classList.add('lighting');glow.enter();hud();
 }
+function currentTip(){
+  return sceneGoal(state,{skip:tips.skip,blocked:visiting||dashboard||window.parent!==window||editing||game||hide.live()||glow.live(),
+    zone:inside.where(),activity:inside.live()?inside.guideActivity():'',
+    next:!$('#letterNext').hidden,digging:goal?.kind==='dig'||['sniff','dig'].includes(action?.pose)});
+}
+function openGuide(){
+  if(!visiting&&!dashboard)popup('怎么玩',guidePage(state,tips.skip));
+}
+function followGuide(type,id){
+  if(visiting||dashboard||game||editing||hide.live()||glow.live())return;
+  if(type==='foldGuide'){tips.fold(!tips.folded);showTip(currentTip());return;}
+  if(type==='guide'){openGuide();return;}
+  if(type==='followGuide'){
+    const a=currentTip()?.action;
+    if(a&&!dialog.open)clickAction(a);
+    return;
+  }
+  if(!dialog.open||!body.querySelector('.guidePage'))return;
+  const a=id==='next'?townGoal(state,tips.skip).action:id==='play'?'rail:play':id;
+  if(!['next','story','sniff','room','bayMap','play','friends','letters'].includes(id))return;
+  if(inside.live())inside.enter('');
+  close();storyHud();clickAction(a);
+}
 function storyHud(){
   const mail=$('#storyMail'),p=state.story,q=page(state);
   mail.hidden=visiting||dashboard;
@@ -178,6 +203,7 @@ function readLetter(view='story',which=0){
   if(hide.live())hide.exit();
   if(glow.live())leaveLights();
   $('#toast').classList.remove('show');
+  if(view==='story'&&state.story.chapter===0)tips.startStory();
   const data=letterPage(state,view,which);
   popup(data.title,data.body);
   paper={...data,canvas:$('#postcard'),step:state.story.chapter};
@@ -545,6 +571,7 @@ function clickAction(command){
   const [type,id]=command.split(':'),f=friends[index],i=index;
   refresh();
   if(type==='close'){close();return;}
+  if(['guide','foldGuide','followGuide','tour'].includes(type)){followGuide(type,id);return;}
   if(type==='rail'){
     if(visiting||dashboard){toast('先回自己的小镇吧');return;}
     if(inside.live())inside.enter('');
@@ -588,7 +615,7 @@ function clickAction(command){
     case 'privacy':popup('隐私与存档',privacy);break;
     case 'toggle':toggle(id);weatherPanel();body.querySelector('[data-action="toggle:'+id+'"]')?.focus();break;
     case 'hide':
-      stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));break;
+      stop();release();close();hide.enter(id===undefined?friends.findIndex(p=>p.id===state.buddy):Number(id));storyHud();break;
     case 'install':if(nativeApp)account?.open();else if(!dashboard)installPanel(popup);break;
     case 'sendInvite':nativeShare();break;
     case 'pasteInvite':receiveInvite();break;
@@ -843,13 +870,14 @@ function update(dt){
   followCamera(false,dt);
 }
 
-let last=0;
+let last=0,nextTipAt=0;
 function frame(ms){
   const dt=Math.min(.05,(ms-last)/1000);
   if(dt<.015){requestAnimationFrame(frame);return;}
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
+  if(!dialog.open&&t>=nextTipAt){showTip(currentTip());nextTipAt=t+.1;}
   if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);pierPlay?.frame(dt);}
   // A direct game link can open before the first world frame, and changing
   // orientation clears the canvas. Repaint the frozen scene once in either case.
@@ -922,6 +950,7 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
 }
 else if(['rail','play','jobs','book','cup','training','sprint','pasture','disc','skiff','echo','promise'].includes(args.get('place')))clickAction('rail:'+args.get('place'));
 else if(['letters','mail','account'].includes(args.get('place')))clickAction(args.get('place'));
+else if(args.get('place')==='guide')openGuide();
 else if(args.get('place')==='pier')readLetter('bayMap');
 else if(args.get('place')==='story')readLetter();
 else if(args.get('place')==='dog')clickAction('editor');
@@ -932,7 +961,7 @@ else if(args.get('place')==='grow')growth.book();
 else if(args.get('place')==='daily')growth.board();
 else if(first&&window.top===window&&!args.has('app'))clickAction('editor');
 if(!persist)toast('当前浏览器无法存档，进度仅本次有效',5500);
-else if(first&&!inside.live()&&!dashboard&&!letter&&!dialog.open)toast('点头顶的小狗，跟我去闻闻',3800);
+
 requestAnimationFrame(ms=>{
   frame(ms);
   $('#startup')?.remove();
@@ -942,7 +971,7 @@ function enter(name,visitor){
   endBall();stop();release();close();
   $('#toast').classList.remove('show');
   const companion=visiting?letter.dog:visitor||state.life.guest||friends.find(f=>f.id===state.buddy);
-  inside.enter(name,companion);
+  inside.enter(name,companion);storyHud();
 }
 function weatherPanel(){
   const date=new Date();

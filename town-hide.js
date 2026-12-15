@@ -102,7 +102,7 @@ export function hiding({get,change,signal,toast}){
     status.textContent=done?'找到啦！':'找'+friend.name+'  '+hits+' / 3';
     const direction=hint>0?'，气味在'+['左边','中间','右边'][target]:'';
     status.setAttribute('aria-label',status.textContent+direction);
-    button.textContent=done?'再玩一次':'闻一闻';
+    button.textContent=done?'再玩一次':phase==='wait'?'闻一闻':'找找看…';
     button.disabled=phase!=='wait'&&!done;
     targets.forEach((b,i)=>b.disabled=empty.includes(i)||phase!=='wait');
   }
@@ -140,6 +140,8 @@ export function hiding({get,change,signal,toast}){
     }
     const {phase,target,age,hint,empty,choice,hits}=session.state();
     const found=phase==='found'||phase==='done',waiting=phase==='wait';
+    const prompt=phase==='done'?'再玩一次':!waiting?'找找看…':hint>0?'点摇动的花丛':'闻一闻';
+    if(button.textContent!==prompt)button.textContent=prompt;
     const pal={...friend,breed:friend.id,scarf:friend.id};
     const pet={...get().life.pet,crown:get().life.crown,scarf:get().scarf};
     const palette=climate.season+(night>.45?4:0);

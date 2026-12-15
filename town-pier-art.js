@@ -198,6 +198,16 @@ export function drawPier(g,board,state,{pet,scarf,partner,active=0,time=0,season
     }
     // Paint in screen depth order, even during a vertical move.
     positions.sort((a,b)=>a.y-b.y||a.team-b.team).forEach(({x,y,team,dir})=>actor(g,x,y,team,{pet:team===0?pet:partner,scarf:team===0?scarf:partner?.scarf,active:team===active,t:t+(!reduced?team*.31:0),pose:won?'happy':moving?.dog===team&&!reduced?'walk':'idle',dir:won?'down':dir}));
+    if(!won&&hint&&valid(hint.to)&&(hint.dog===0||hint.dog===1)){
+      const {x,y}=centre(hint.to),dog=dogs[hint.dog]===hint.to;
+      const top=y-(dog?30:19)+(reduced?0:R(Math.sin(t*5)));
+      // Bright pixel arrow points at the exact tile, including on dark decks.
+      for(let j=0;j<7;j++){
+        const w=6-j;
+        box(g,x-w,top+j,w*2+1,1,'#663924');
+        if(j>0&&w>0)box(g,x-w+1,top+j,w*2-1,1,j===1?'#fffbd9':'#ffce44');
+      }
+    }
     // A lantern hanging from the harbour edge reflects into the lower margin.
     lantern(g,4,196,t,n);lantern(g,236,14,t+.4,n);
     if(n>0){g.globalAlpha=n*.11;box(g,0,0,W,H,'#203c60');g.globalAlpha=1;}

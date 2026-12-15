@@ -19,6 +19,11 @@ export function icons(root){
     if(dog(id)){drawDog(g,id,18,33,{pose:'happy',time:.2});continue;}
     if(scarf){drawDog(g,'hana',18,33,{scarf});continue;}
     switch(id){
+      case 'guide':
+        box(6,0,4,4,gold);r(3,3,10,12);r(1,5,14,8);r(4,4,8,10,gold);r(2,6,12,6,gold);
+        r(4,5,8,8,cream);r(3,7,10,4,cream);r(7,14,2,1);
+        for(let i=0;i<5;i++)r(5+i,10-i,2,2,i<2?'#337879':red);
+        r(7,8,2,2);r(10,5,1,1,red);break;
       case 'cup':
         box(0,2,16,6,gold);r(2,3,12,3,cream);box(3,1,10,8,gold);box(5,7,6,4,gold);
         r(4,3,2,4,cream);r(4,2,8,1,cream);r(6,7,4,2,gold);r(6,10,4,3);r(7,10,2,3,gold);
@@ -88,6 +93,7 @@ export function panel(kind,s,i,now,canSave){
       button('grow','paw','等我一下',Math.min(6,(s.grow?.chapter||0)+1)+' / 6','row primary')+
       button('dailyPack','daisy','今日小队','一起出发')+
       button('story','keepsake-boat',s.story?.chapter===7?'小满回家':'灯塔来信',s.story?.chapter===7?(s.story.bay?.path.length||0)+' / 6':(1+(s.story?.chapter||0))+' / 7')+
+      button('guide','guide','怎么玩','查看下一步')+
       button('bayMap','paw','双犬栈桥','十二关 · 每日巡湾')+
       button('heart','paw','心事簿','陪伴的回忆')+
       button('album','diary','爪印相册',Object.keys(s.life.cards).length+' / 6','row primary')+
