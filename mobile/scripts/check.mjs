@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { authPlugin, basePlugins, nativeCSP, firebaseConnections } from './auth-policy.mjs';
+import { authPlugin, basePlugins, nativeCSP, firebaseConnections, nativeConfigPaths, nativeProviderIds } from './auth-policy.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(join(root, path), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -71,11 +71,11 @@ check('relative static resource graph is complete with query-free imports', () =
 check('native identifiers and version are consistent', () => {
   const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
   assert.equal([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = io\.github\.citrus13\.tailtown;/g)].length, 2);
-  assert.equal([...pbx.matchAll(/MARKETING_VERSION = 1\.3\.0;/g)].length, 2);
-  assert.equal([...pbx.matchAll(/CURRENT_PROJECT_VERSION = 3;/g)].length, 2);
-  assert.match(read('android/app/build.gradle'), /versionCode 3\b/);
+  assert.equal([...pbx.matchAll(/MARKETING_VERSION = 1\.3\.1;/g)].length, 2);
+  assert.equal([...pbx.matchAll(/CURRENT_PROJECT_VERSION = 4;/g)].length, 2);
+  assert.match(read('android/app/build.gradle'), /versionCode 4\b/);
   assert.match(read('android/app/build.gradle'), /applicationId "io\.github\.citrus13\.tailtown"/);
-  assert.match(read('android/app/build.gradle'), /versionName "1\.3\.0"/);
+  assert.match(read('android/app/build.gradle'), /versionName "1\.3\.1"/);
   assert.match(read('android/app/src/main/java/io/github/citrus13/tailtown/MainActivity.java'), /package io\.github\.citrus13\.tailtown;/);
   assert.match(read('ios/App/CapApp-SPM/Package.swift'), /exact: "8\.7\.1"/);
   assert.equal(json('package.json').dependencies['@capacitor/core'], '8.7.1');
@@ -101,13 +101,20 @@ check('native social providers require matching packaged client configuration', 
   const ios = json('ios/App/App/capacitor.config.json');
   const android = json('android/app/src/main/assets/capacitor.plugins.json');
   for (const platform of ['ios', 'android']) {
-    const enabled = Object.values(proof.providers[platform]).some(Boolean);
+    const expectedProviders = nativeProviderIds(proof.providers[platform]);
+    const enabled = expectedProviders.length > 0;
+    const nativeConfig = json(nativeConfigPaths[platform]);
     assert.deepEqual(config[platform].includePlugins, [...basePlugins, ...(enabled ? [authPlugin] : [])]);
     assert.equal(platform === 'ios' ? ios.packageClassList.includes('FirebaseAuthenticationPlugin')
       : android.some(p => p.pkg === authPlugin), enabled);
     const path = platform === 'ios' ? 'ios/App/App/GoogleService-Info.plist' : 'android/app/google-services.json';
     assert.equal(existsSync(join(root, path)), enabled, path);
-    if (enabled) assert.equal(config.plugins.FirebaseAuthentication.skipNativeAuth, true);
+    if (enabled) {
+      assert.equal(config.plugins.FirebaseAuthentication.skipNativeAuth, true);
+      assert.equal(nativeConfig.plugins.FirebaseAuthentication?.skipNativeAuth, true);
+      assert.deepEqual(nativeConfig.plugins.FirebaseAuthentication?.providers, expectedProviders,
+        `${platform}: run configure-auth.mjs finalize after every Capacitor sync.`);
+    } else assert.ok(!nativeConfig.plugins?.FirebaseAuthentication, `${platform}: unused auth providers must not be copied from the other platform.`);
   }
   if (proof.providers.ios.google) {
     assert.match(read('ios/App/App/Info.plist'), /com\.googleusercontent\.apps\./);
@@ -116,7 +123,7 @@ check('native social providers require matching packaged client configuration', 
     assert.match(read('ios/App/App/AppDelegate.swift'), /GIDSignIn\.sharedInstance\.handle\(url\)/);
   }
   if (proof.providers.ios.apple) assert.match(read('ios/App/App/TailTown.entitlements'), /com\.apple\.developer\.applesignin/);
-  if (proof.providers.android.google) assert.match(read('android/variables.gradle'), /rgcfaIncludeGoogle = true/);
+  assert.equal(/rgcfaIncludeGoogle\s*=\s*true/.test(read('android/variables.gradle')), proof.providers.android.google);
 });
 check('platform icon sizes and Android wrapper are valid', () => {
   const png = (path, size) => { const data = readFileSync(join(root, path)); assert.equal(data.subarray(1, 4).toString(), 'PNG'); assert.equal(data.readUInt32BE(16), size, path); assert.equal(data.readUInt32BE(20), size, path); };
@@ -136,6 +143,6 @@ if (process.platform === 'darwin') {
     assert.equal(result.status, 0, result.stdout + result.stderr);
   });
 }
-const result = { checkedAt: new Date().toISOString(), status: 'passed', checks, assetCount: manifest.files.length, sourceCacheRelease: manifest.sourceCacheRelease, appId: config.appId, version: '1.3.0', nativeCompilation: 'separate build step, not checked by this script', deviceRuntime: 'not tested', sourcePath: manifest.source };
+const result = { checkedAt: new Date().toISOString(), status: 'passed', checks, assetCount: manifest.files.length, sourceCacheRelease: manifest.sourceCacheRelease, appId: config.appId, version: '1.3.1', nativeCompilation: 'separate build step, not checked by this script', deviceRuntime: 'not tested', sourcePath: manifest.source };
 writeFileSync(join(root, 'evidence/check-report.json'), JSON.stringify(result, null, 2) + '\n');
 console.log(`Passed ${checks.length} structural/bundle checks; this does not assert native compilation or device runtime.`);

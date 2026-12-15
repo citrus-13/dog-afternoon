@@ -1,6 +1,6 @@
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=ink15';
-import {dailyVault} from './town-vault.js?v=ink15';
+import {dailyVault} from './town-vault.js?v=home16';
 import {socialUI} from './town-social.js?v=ink15';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
@@ -16,7 +16,7 @@ import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
 import {places} from './town-places.js?v=ink15';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=ink15';
+import {accounts} from './town-accounts.js?v=home16';
 import {localProfile,activeKey} from './town-session.js?v=ink15';
 import {initInstall,installPanel} from './town-install.js?v=hearth12';
 import {hiding} from './town-hide.js?v=snout14';

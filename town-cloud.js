@@ -79,6 +79,12 @@ export async function connect(onUser){
       else await sdk.reauthenticateWithPopup(user,provider(sdk,id));
       check();await prepare();check();
       if(user.emailVerified){
+        // Other devices can retain a valid token while this browser clears
+        // subcollections. Seal writes before the first scan, including retries.
+        await user.getIdToken(true);check();
+        const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tail-town-close-v1:'+uid));
+        const digest=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+        check();await sdk.setDoc(sdk.doc(db,'closedAccounts',digest),{});check();
         const own={sdk,db,uid};
         await eraseSocial(own);check();
         await eraseLetters(own);check();

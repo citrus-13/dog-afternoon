@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { authPlugin, basePlugins, readAuthPlan } from './auth-policy.mjs';
+import { authPlugin, basePlugins, readAuthPlan, nativeConfigPaths, scopeNativeAuthConfig } from './auth-policy.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = process.argv.indexOf('--source');
@@ -92,4 +92,18 @@ if (process.argv[2] === 'plan') {
   write('evidence/native-auth.json', JSON.stringify({ providers: plan.ready, projectId: plan.projectId,
     configurationMatched: Object.keys(plan.platforms), realSignInTested: false }, null, 2) + '\n');
   console.log('Applied local native configuration; real account login is not tested.');
-} else throw Error('Use plan or apply.');
+} else if (process.argv[2] === 'finalize') {
+  const proof = JSON.parse(read('evidence/native-auth.json'));
+  if (JSON.stringify(proof.providers) !== JSON.stringify(plan.ready)) throw Error('Native provider settings changed; regenerate a fresh project with the same configuration.');
+  // Capacitor sync copies the global plugin options into both platforms. A
+  // platform must not initialize a provider whose optional SDK is not linked.
+  // Read both files before writing, and preserve the provider-disabled package.
+  const scoped = Object.entries(nativeConfigPaths).map(([platform, path]) => {
+    const config = JSON.parse(read(path));
+    return { path, config, next: scopeNativeAuthConfig(config, plan.ready[platform]) };
+  });
+  for (const { path, config, next } of scoped) {
+    if (JSON.stringify(next) !== JSON.stringify(config)) write(path, JSON.stringify(next, null, 2) + '\n');
+  }
+  console.log('Scoped native provider configuration after Capacitor sync.');
+} else throw Error('Use plan, apply or finalize.');

@@ -4,6 +4,24 @@ import { createRequire } from 'node:module';
 
 export const authPlugin = '@capacitor-firebase/authentication';
 export const basePlugins = ['@capacitor/haptics', '@capacitor/share', '@capacitor/filesystem'];
+export const nativeConfigPaths = {
+  ios: 'ios/App/App/capacitor.config.json',
+  android: 'android/app/src/main/assets/capacitor.config.json'
+};
+export function nativeProviderIds(ready) {
+  if (!ready || typeof ready.google !== 'boolean' || typeof ready.apple !== 'boolean') throw Error('Invalid native provider gates.');
+  return ['google', 'apple'].filter(provider => ready[provider]).map(provider => provider + '.com');
+}
+export function scopeNativeAuthConfig(config, ready) {
+  const providers = nativeProviderIds(ready);
+  if (!providers.length && !config.plugins?.FirebaseAuthentication) return config;
+  const scoped = { ...config, plugins: { ...config.plugins } };
+  if (providers.length) scoped.plugins.FirebaseAuthentication = {
+    ...config.plugins?.FirebaseAuthentication, skipNativeAuth: true, providers
+  };
+  else delete scoped.plugins.FirebaseAuthentication;
+  return scoped;
+}
 export const firebaseConnections = ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://firestore.googleapis.com'];
 export const nativeCSP = `default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${firebaseConnections.join(' ')}; frame-src 'none'; worker-src 'none'; form-action 'none'`;
 export function readAuthPlan(root, source, requested = process.env.TAIL_TOWN_NATIVE_AUTH_CONFIG) {

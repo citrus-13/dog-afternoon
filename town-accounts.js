@@ -1,9 +1,9 @@
 import {makeSeal,seal,unseal} from './town-archive.js?v=ink15';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
-import {purgeVault} from './town-vault.js?v=ink15';
+import {purgeVault} from './town-vault.js?v=home16';
 import {journal} from './town-journal.js?v=ink15';
 import {purgeSlot} from './town-session.js?v=ink15';
-import {connect,cloudEnabled,isSimulator,providerReady} from './town-cloud.js?v=ink15';
+import {connect,cloudEnabled,isSimulator,providerReady} from './town-cloud.js?v=home16';
 import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=ink15';
 import {encodeSave,decodeSave} from './town-backup.js?v=snout14';
 import {key} from './town-state.js?v=snout14';
@@ -150,7 +150,7 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
       heading='注销账号';
       const method=authMethod();
       html=note('将永久删除此账号、云端进度、日记、好友关系和本机账号副本。游客进度、其他设备离线副本和自行导出的文件会保留。')+
-        note('先导出需要的存档和日记。删除完成后无法找回。')+
+        note('先导出需要的存档和日记。注销无法撤销，仅保留防止旧设备回传的账号摘要。')+
         (method?'<label>输入“注销”确认<input autocomplete="off" id="eraseWord" maxlength="2"></label>'+
           (method==='password'?'<label>当前密码<input id="erasePassword" type="password" autocomplete="current-password"></label>':'')+
           button('eraseNow',method==='password'?'验证密码并永久删除':'用 '+(method==='google'?'Google':'Apple')+' 验证并永久删除'):note('请用原来的登录方式在浏览器中注销'))+

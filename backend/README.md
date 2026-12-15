@@ -35,3 +35,7 @@ npx firebase emulators:exec --only auth,firestore --project demo-tail-town 'node
 需要调试账号界面时，运行上面的 emulators:start，保持同一个 demo 项目。另开本机静态站点访问 /town.html?emulator=1。仅在 localhost 和 127.0.0.1 且带该参数时连接模拟器。线上永远使用真实项目。
 
 用 esbuild 将 firebase-client.mjs 构建为项目 vendor/town-firebase.js，参数为 `--bundle --platform=browser --target=es2020 --format=esm --minify --legal-comments=eof`。更新前端后，在仓库根目录执行 `node build-town-cache.mjs` 再运行 `node --test tests/*.test.mjs`。服务工作线程会核对资源哈希，全部成功才启用新版本。
+
+## 多端注销
+
+在重新验证身份后，客户端先提交以 SHA-256 摘要为键的空文档，阻止其他设备继续写入进度、日记或重新注册小镇编号，再清理社交、日记、存档和登录身份。只有本人近期重新登录后才能创建同一个空标记。标记禁止读取、列出和删除，不含原始账号编号、邮箱或游戏内容。中断后可由同一账号重新验证并重试。完整规则必须先于客户端发布。旧客户端应更新后再注销。社交片段依赖完整规则中的 accountWritable，独立运行验收时应加载完整 firestore.rules。

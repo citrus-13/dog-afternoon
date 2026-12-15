@@ -13,6 +13,7 @@ node node_modules/@capacitor/cli/bin/capacitor add ios --packagemanager SPM
 node node_modules/@capacitor/cli/bin/capacitor add android
 node scripts/configure-auth.mjs apply --source "${1:-..}"
 node node_modules/@capacitor/cli/bin/capacitor sync
+node scripts/configure-auth.mjs finalize --source "${1:-..}"
 # An SDK on the build Mac can make Capacitor create a machine-specific file.
 if [[ -f android/local.properties ]]; then
   mv android/local.properties .tmp/android-local.properties

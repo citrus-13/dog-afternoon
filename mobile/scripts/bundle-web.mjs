@@ -17,7 +17,7 @@ if (!filesMatch || !releaseMatch) throw Error('Unexpected town-cache.js format; 
 const entries = Object.entries(JSON.parse(filesMatch[1]));
 const release = JSON.parse(releaseMatch[1]);
 const digest = value => createHash('sha256').update(value).digest('hex');
-const manifest = { appId: 'io.github.citrus13.tailtown', version: '1.3.0', generatedAt: new Date().toISOString(), source, sourceCacheRelease: release, sourceCacheSha256: digest(cache), entry: 'town.html?app=1', files: [], staleCacheEntries: [] };
+const manifest = { appId: 'io.github.citrus13.tailtown', version: '1.3.1', generatedAt: new Date().toISOString(), source, sourceCacheRelease: release, sourceCacheSha256: digest(cache), entry: 'town.html?app=1', files: [], staleCacheEntries: [] };
 const authPlan = readAuthPlan(root, source);
 manifest.nativeAuth = { providers: authPlan.ready, configurationMatched: Object.keys(authPlan.platforms), realSignInTested: false };
 const staged = join(root, '.tmp', 'www-next');
