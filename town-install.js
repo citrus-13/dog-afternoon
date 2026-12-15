@@ -4,6 +4,9 @@ let update=null,onUpdate=()=>{},beforeReload=()=>{},reloading=false;
 const standalone=()=>launched||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const $=q=>document.querySelector(q);
 const iOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const release='1.3.1';
+const title='尾巴镇 · '+release;
+const apk='https://github.com/citrus-13/dog-afternoon/releases/download/v'+release+'-beta.1/TailTown-'+release+'.apk';
 const mobile=()=>iOS()||/Android/.test(navigator.userAgent);
 const embedded=()=>/MicroMessenger|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent);
 // Always construct a clean URL: invitation hashes, account and device parameters stay private.
@@ -39,7 +42,7 @@ function reflect(){
     '手机扫码，用 Safari 或 Chrome 打开';
 }
 export function installPanel(popup){
-  popup('尾巴镇 · 1.2','<div id="installPage">'+
+  popup(title,'<div id="installPage">'+
     '<img class="townLogo" width="70" height="70" src="./assets/town-192.png" alt="红领巾哈娜">'+
     (!mobile()&&!standalone()?'<img class="joinCode" width="158" height="158" alt="手机安装二维码" src="./assets/town-join.png">':'')+
     '<p id="installGuide"></p>'+
@@ -54,6 +57,8 @@ export function installPanel(popup){
     '<button class="row primary" id="nativeInstall" hidden>安装尾巴镇</button>'+
     '<button class="row" id="retryOffline" hidden>重新准备离线资源</button>'+
     '<button class="row primary" data-action="close">进入小镇</button>'+
+    (!iOS()&&!embedded()&&!globalThis.__TAIL_TOWN_NATIVE__?
+      '<a class="textAction" id="androidDownload" rel="noopener noreferrer" target="_blank" href="'+apk+'">下载安卓 APK · 邮箱登录</a>':'')+
     '<button class="textAction" id="shareTown">分享小镇链接</button></div>');
   const copy=$('#copySafari');
   if(copy)copy.onclick=async()=>{
@@ -70,7 +75,7 @@ export function installPanel(popup){
   $('#updateTown').onclick=reload;
   $('#shareTown').onclick=async e=>{
     try{
-      if(navigator.share){await navigator.share({title:'尾巴镇 · 1.2',url:join});return;}
+      if(navigator.share){await navigator.share({title,url:join});return;}
       await navigator.clipboard.writeText(join);e.target.textContent='已复制小镇链接';
     }catch(err){
       if(err.name!=='AbortError'&&e.target.isConnected){

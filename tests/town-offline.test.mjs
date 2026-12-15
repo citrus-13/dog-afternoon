@@ -105,7 +105,7 @@ function page(){
     document:{querySelector(selector){return selector.startsWith('script[')?{src:root+'town.js?v=old'}:nodes.get(selector);},createElement:()=>node()}
   });
   vm.runInContext(installSource,context);
-  function panel(){context.installPanel((title,html)=>{popupTitle=title;for(const match of html.matchAll(/id="([^"]+)"/g))nodes.set('#'+match[1],node());});}
+  function panel(){context.installPanel((title,html)=>{popupTitle=title;context.apkURL=html.match(/id="androidDownload"[^>]+href="([^"]+)"/)?.[1];for(const match of html.matchAll(/id="([^"]+)"/g))nodes.set('#'+match[1],node());});}
   return {context,nodes,swEvents,windowEvents,panel,get reloads(){return reloads;},get shared(){return shared;},get popupTitle(){return popupTitle;}};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -122,12 +122,24 @@ test('new active shell prompts without reloading; explicit update waits for savi
 
 test('release install panel shares only a clean game URL and preserves installation QR',async()=>{
   const ui=page();ui.panel();
-  assert.equal(ui.popupTitle,'尾巴镇 · 1.2');
+  const {version}=JSON.parse(await readFile(new URL('../mobile/package.json',import.meta.url),'utf8'));
+  assert.equal(ui.popupTitle,'尾巴镇 · '+version);
+  assert.equal(ui.context.apkURL,'https://github.com/citrus-13/dog-afternoon/releases/download/v'+version+'-beta.1/TailTown-'+version+'.apk');
   await ui.nodes.get('#shareTown').onclick({target:ui.nodes.get('#shareTown')});
   assert.equal(ui.shared.url,root+'town.html');
-  assert.equal(ui.shared.title,'尾巴镇 · 1.2');
+  assert.equal(ui.shared.title,ui.popupTitle);
   assert.match(installSource,/assets\/town-join\.png/);
   assert.doesNotMatch(installSource,/内测|inviteBeta/);
+});
+
+test('signed APK is only offered to ordinary desktop and Android browsers',()=>{
+  for(const [browser,native,offer] of [['Desktop',false,true],['Android Chrome',false,true],['Android MicroMessenger',false,false],['iPhone Safari',false,false],['Android',true,false]]){
+    const ui=page();
+    ui.context.navigator.userAgent=browser;
+    ui.context.__TAIL_TOWN_NATIVE__=native;
+    ui.panel();assert.equal(ui.nodes.has('#androidDownload'),offer,browser);
+    if(offer)assert.doesNotMatch(ui.context.apkURL,/secret|private|invite|[?#]/);
+  }
 });
 
 test('iPhone and in-app Safari instructions do not loop after Home Screen launch',async()=>{
