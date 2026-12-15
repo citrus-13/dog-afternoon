@@ -4,6 +4,7 @@ import {preference,memoryKey} from './town-bond.js?v=snout14';
 // Only completed, deliberate actions are memories. Time away never erases them.
 // Appearance hashes keep dogs separate without storing names or photos twice.
 const kinds={
+  pasture:['牧场的最后一只羊','我放轻脚步，它就肯跟着我们回家了。','再去牧场','paw','rail:pasture','再去牧场'],
   echo:['我们的三声汽笛','我唱一声，你答一声，连山谷也跟着学会了。','再唱一次','paw','rail:echo','再合唱一次'],
   disc:['风把飞盘还给我','接住飞盘那一刻，我先回头，看看你有没有在看。','再抛一次吧','ball','rail:disc','再追飞盘'],
   skiff:['船头的小水花','你一划桨，月亮就碎了。我用爪子捞起三颗。','去捞星星','head','rail:skiff','再去划船'],
@@ -105,7 +106,7 @@ export function drawHeartScene(g,s,kind='',time=0){
   r(18,10,57,51,'#825840');r(21,13,51,45,'#c6e7dc');r(45,13,3,45,'#fff0cf');r(21,34,51,3,'#fff0cf');
   r(172,23,56,4,'#80533f');r(179,12,10,11,'#c68376');r(204,11,13,12,'#93a97d');
   r(82,80,113,22,'#895f4a');r(85,82,107,17,'#d7ad82');r(88,86,101,2,'#f3d9aa');
-  const age=time%4.8,ball=kind==='ball'||kind==='race'||kind==='disc',nap=kind==='nap',paw=['paw','echo','promise','found','host','gift','celebrate'].includes(kind);
+  const age=time%4.8,ball=kind==='ball'||kind==='race'||kind==='disc',nap=kind==='nap',paw=['paw','echo','promise','pasture','found','host','gift','celebrate'].includes(kind);
   const x=ball?126+Math.round(Math.sin(Math.min(age/4.2,1)*Math.PI)*36):126;
   g.save();g.translate(x,89);g.scale(1.7,1.7);
   drawDog(g,s.life?.pet?.breed||'hana',0,0,{time,pet:s.life?.pet,scarf:s.scarf,pose:nap?'sleep':paw?'paw':ball&&age<3.8?'walk':kind.startsWith('ear')?'offer-ear':kind?'pet-head':'idle',dir:ball?(age<2.1?'right':'left'):nap?'right':'down',lean:kind==='earL'?-1:kind==='earR'?1:0,carrying:ball&&age>2&&age<4.2,pressure:.6});

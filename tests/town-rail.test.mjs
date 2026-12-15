@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {act,activeSpots,fresh,key,readTown} from '../town-state.js';
 import {decodeSave,encodeSave} from '../town-backup.js';
 import {heartMemories} from '../town-heart.js';
-import {readRail,stopPage,shift} from '../town-rail.js';
+import {readRail,stopPage,shift,ribbon,cup} from '../town-rail.js';
 import {echoGame,promiseGame} from '../town-rail-games.js';
 
 const now=+new Date(2026,11,15,12);
@@ -57,7 +57,7 @@ test('legacy saves stay untouched until boarding and both paths survive backup a
   }
   assert.equal(s.rail.ends,3);assert.equal(stopPage(s),null);
   assert.deepEqual(order,'echo disc skiff found disc dig echo skiff promise found echo lights disc skiff promise'.split(' '));
-  assert.deepEqual(s.rail.wins,[3,3,3,2]);
+  assert.deepEqual(s.rail.wins,[3,3,3,2,0]);
   assert.ok(s.bonds.puff>=2&&s.bonds.corgi>=2);
   assert.equal(heartMemories(s).filter(m=>['echo','skiff','disc','promise'].includes(m.kind)).length,4);
 });
@@ -90,25 +90,39 @@ test('guest, invalid or mismatched rounds cannot unlock tickets',()=>{
   assert.ok(act(s,move(s,'disc'),now));assert.equal(s.rail.ready,false);
   assert.equal(readRail({ends:1,stop:8,route:0}).route,1);
   assert.equal(readRail({ends:3,stop:-1}).stop,9);
-  assert.deepEqual(readRail({wins:['2',-1,{},Infinity]}).wins,[0,0,0,0]);
+  assert.deepEqual(readRail({wins:['2',-1,{},Infinity]}).wins,[0,0,0,0,0]);
 });
 const canvas={save(){},restore(){},scale(){},fillRect(...nums){assert.ok(nums.every(Number.isFinite));}};
 function tap(game,c){
   game.input('down',c.x,c.y);game.input('up',c.x,c.y);
 }
-test('duet guides a silent player, preserves a good partial answer and requires three phrases',()=>{
+test('duet masks the answer after a visual cue, replays a missed phrase and can require reverse order',()=>{
   for(let level=0;level<3;level++){
     const pet=fresh(now).life.pet,events=[];
     const game=echoGame({pet,seed:13,level,reduced:!!level,signal:k=>events.push(k)});
     game.draw(canvas);tap(game,game.controls[0]);assert.equal(game.count,0);
+    function listen(){
+      const sequence=[];let last='';
+      for(let j=0;j<52;j++){
+        game.update(.1);
+        const label=game.hint.split(' · ')[1],ix=game.controls.findIndex(c=>c.label===label);
+        if(ix>=0&&last!==label)sequence.push(ix);
+        last=label;
+      }
+      assert.doesNotMatch(game.hint,/太阳|叶子|月亮/);
+      return sequence;
+    }
     for(let n=0;n<3;n++){
-      for(let j=0;j<40;j++)game.update(.1);
-      const len=2+level+Number(n===2);
-      for(let j=0;j<len;j++){
-        const c=game.controls.find(c=>game.hint.endsWith(c.label));
-        assert.ok(c);
-        tap(game,game.controls.find(k=>k!==c));assert.equal(game.count,n);
-        tap(game,c);game.draw(canvas);
+      const phrase=listen();
+      assert.equal(phrase.length,2+level+(level?n:Number(n===2)));
+      const answer=level===2&&n?[...phrase].reverse():phrase;
+      if(n===0){
+        tap(game,game.controls[(answer[0]+1)%3]);
+        assert.equal(game.misses,1);assert.deepEqual(listen(),phrase);
+        game.command('listen');assert.deepEqual(listen(),phrase);
+      }
+      for(const ix of answer){
+        tap(game,game.controls[ix]);game.draw(canvas);
       }
       assert.equal(game.count,n+1);
     }
@@ -116,14 +130,50 @@ test('duet guides a silent player, preserves a good partial answer and requires 
     assert.equal(events.filter(x=>x==='found').length,1);
   }
 });
+test('daily cup uses identical layouts, keeps better scores and pays once across restarts',()=>{
+  let s=begin();
+  const board=cup(s);
+  assert.deepEqual(board,cup(begin()));
+  assert.equal(new Set(board.events.map(e=>e.id)).size,3);
+  assert.equal(board.events.at(-1).id,'pasture');
+  assert.equal(ribbon(0,0),2);assert.equal(ribbon(1,0),3);assert.equal(ribbon(2,1),3);
+  const win=(e,misses=0)=>({...move(s,e.id),level:1,meet:s.day,seed:e.seed,misses});
+  for(const a of [{misses:NaN},{meet:s.day+1},{seed:-1},{game:'promise'}]){
+    assert.equal(act(s,{...win(board.events[0]),...a},now),undefined);
+  }
+  for(const e of board.events){
+    const a=win(e),b=s.bones;assert.ok(act(s,a,now));
+    assert.equal(act(s,a,now),undefined);
+    if(e.id==='pasture')assert.equal(s.bones-b,10);
+    s=resume(s);
+  }
+  const bones=s.bones;
+  assert.ok(cup(s).won);assert.equal(cup(s).total,9);
+  assert.ok(act(s,win(board.events[2],4),now));
+  assert.equal(cup(s).total,9);assert.equal(s.bones,bones);
+  const stale=win(board.events[0]);
+  s=resume(s,now+86400000);
+  assert.equal(cup(s).total,0);assert.equal(s.rail.meet.cups,1);
+  assert.equal(act(s,stale,now+86400000),undefined);
+  assert.equal(heartMemories(s).find(m=>m.kind==='pasture').count,1);
+});
 test('ticket responds to the actual body part, not idle time or a repeated held contact',()=>{
   const pet=fresh(now).life.pet,signals=[],game=promiseGame({pet,signal:k=>signals.push(k)});
   for(let i=0;i<3;i++){
     game.draw(canvas);
     for(let j=0;j<10;j++)game.update(.1);
     tap(game,{x:10,y:15});game.input('move',120,45);assert.equal(game.count,i);
-    tap(game,game.controls[0]);game.draw(canvas);
-    if(i<2)tap(game,game.controls[0]);
+    const [x,y]=[[120,45],[96,61],[142,82]][i];
+    if(i<2){
+      tap(game,{x,y});assert.equal(game.count,i);
+      game.input('down',x,y);
+      for(const d of [6,-6,6,-6])game.input('move',x+d,y);
+      game.input('up',x,y);
+    }else{
+      tap(game,{x:98,y:82});assert.equal(game.count,2);tap(game,{x,y});
+    }
+    game.draw(canvas);
+    if(i<2)game.command('left');
     assert.equal(game.count,i+1);
   }
   assert.ok(game.done);assert.deepEqual(signals,['stroke','brush','found']);

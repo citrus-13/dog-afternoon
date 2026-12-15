@@ -52,28 +52,37 @@ function tile(g,x,y,w,h,c){
 const step=dt=>Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;
 export function echoGame({pet,scarf,level=0,seed=1,reduced,signal=()=>{}}){
   const controls=names.map((label,i)=>({label,x:46+74*i,y:127}));
-  let r=seed>>>0,clock=0,age=0,n=0,hit=0,lit=-1,flash=0,phrase=[],cursor=0,tip=0,x=120;
+  let r=seed>>>0,clock=0,age=0,n=0,hit=0,lit=-1,flash=0,phrase=[],cursor=0,tip=0,x=120,misses=0;
+  const reverse=()=>level===2&&n>0;
+  const answer=i=>reverse()?phrase[phrase.length-i-1]:phrase[i];
+  const beat=[.66,.56,.47][level];
+  function listen(){cursor=0;hit=0;age=-.48;lit=-1;flash=0;}
   function start(){
-    phrase=[];cursor=0;hit=0;age=-.15;
-    for(let i=0;i<2+level+Number(n===2);i++){
+    phrase=[];listen();
+    for(let i=0;i<2+level+(level?n:Number(n===2));i++){
       r=(Math.imul(r,1664525)+1013904223)>>>0;
       const prev=phrase.at(-1);
       phrase.push(i?(prev+1+(r>>>31))%3:(r>>>8)%3);
     }
   }
   start();
-  const demo=()=>age<phrase.length*.55;
+  const demo=()=>n<3&&age<phrase.length*beat;
   function note(i){signal('note'+i);lit=i;flash=.4;}
   return {
-    controls,get count(){return n;},get done(){return n===3;},
+    controls,get count(){return n;},get done(){return n===3;},get misses(){return misses;},
+    command(id){
+      if(id!=='listen'||n===3||demo())return;
+      misses++;listen();
+    },
     get hint(){
       if(n===3)return '汽笛响啦！';
-      if(demo())return pet.name+' 在领唱，听一听';
-      return (tip>0?'再试试':'轮到你啦')+' · '+names[phrase[hit]];
+      if(tip>0)return '顺序不对，再听一遍';
+      if(demo())return (reverse()?'听好，待会倒着来':pet.name+' 在领唱')+(cursor?' · '+names[phrase[cursor-1]]:'');
+      return (reverse()?'倒过来敲':'轮到你了')+' · '+hit+' / '+phrase.length;
     },
     update(dt){
       dt=step(dt);clock+=dt;age+=dt;flash-=dt;tip-=dt;
-      if(n<3&&cursor<phrase.length&&age>=cursor*.55)note(phrase[cursor++]);
+      if(n<3&&cursor<phrase.length&&age>=cursor*beat)note(phrase[cursor++]);
       const dest=lit>=0?controls[lit].x:120;
       x=reduced?dest:x+Math.max(-dt*390,Math.min(dt*390,dest-x));
     },
@@ -82,7 +91,7 @@ export function echoGame({pet,scarf,level=0,seed=1,reduced,signal=()=>{}}){
       const i=controls.findIndex(k=>Math.abs(k.x-px)<36);
       if(i<0)return;
       note(i);
-      if(i!==phrase[hit]){tip=.7;return;}
+      if(i!==answer(hit)){misses++;listen();age=-1.05;tip=.9;return;}
       tip=0;
       if(++hit===phrase.length){
         if(++n===3)signal('found');
@@ -94,15 +103,17 @@ export function echoGame({pet,scarf,level=0,seed=1,reduced,signal=()=>{}}){
       twilight(g,t);
       phrase.forEach((v,i)=>{
         const u=120+24*(i-(phrase.length-1)/2);
-        tile(g,u,7,18,21,i<hit?'#a1dfa3':i===hit&&!demo()?hues[v]:'#f4d7a1');
-        glyph(g,i<hit?4:v,u,17,'#60363b',2);
+        const shown=demo()&&i<cursor;
+        tile(g,u,7,18,21,i<hit?'#a1dfa3':shown?hues[v]:'#f4d7a1');
+        if(i<hit||shown)glyph(g,i<hit?4:v,u,17,'#60363b',2);
+        else box(g,u-2,16,5,3,'#c28b61');
         if(i===(demo()?cursor-1:hit))box(g,u-5,30,10,2,'#fff4cf');
       });
       for(const [i,k] of controls.entries()){
         const pressed=lit===i&&flash>0,y=pressed?110:106;
         tile(g,k.x,106,60,39,'#703f43');tile(g,k.x,y,60,34,pressed?'#fff5b4':hues[i]);
         glyph(g,i,k.x,y+16,'#573341',3);
-        if(!demo()&&phrase[hit]===i)box(g,k.x-15,142,30,2,'#ffed97');
+        if(pressed)box(g,k.x-15,142,30,2,'#ffed97');
       }
       const play=flash>0,hop=reduced||!play?0:Math.round(9*Math.sin(flash/.4*Math.PI));
       const u=Math.round(x);
@@ -113,29 +124,65 @@ export function echoGame({pet,scarf,level=0,seed=1,reduced,signal=()=>{}}){
   };
 }
 
-export function promiseGame({pet,scarf,reduced,signal=()=>{}}){
-  const places=[{label:'摸摸头',x:120,y:45},{label:'揉耳朵',x:96,y:61},{label:'碰爪',x:142,y:82}];
-  let n=0,clock=0,glow=0;
+export function promiseGame({pet,scarf,reduced,seed=1,signal=()=>{}}){
+  const ear=(seed&1)?-1:1,paw=(seed&2)?-1:1;
+  const places=[{x:120,y:45},{x:120+24*ear,y:61},{x:120+22*paw,y:82}];
+  let n=0,clock=0,glow=0,contact=null,pressure=0,remind=0;
+  function stamp(){
+    signal(['stroke','brush','found'][n++]);glow=.62;contact=null;remind=0;
+  }
   return {
-    get controls(){return n<3?[places[n]]:[];},
+    get controls(){
+      if(n===3)return [];
+      if(!n)return [{label:'轻轻顺毛',cmd:'head'}];
+      return [-1,1].map(side=>({label:(side<0?'左边':'右边')+(n===1?'耳朵':'爪子'),cmd:side<0?'left':'right'}));
+    },
+    command(id){
+      if(n===3||glow>0)return;
+      if(!n?id==='head':id===((n===1?ear:paw)<0?'left':'right'))stamp();
+      else remind=1.5;
+    },
     get count(){return n;},get done(){return n===3;},
-    get hint(){return ['摸摸它的头顶','左边的耳朵凑过来了','伸手和它碰个爪','这张票上有你们两个人的印记'][n];},
-    update(dt){dt=step(dt);clock+=dt;glow-=dt;},
-    input(kind,x,y){
-      if(kind!=='down'||glow>0||n===3||!Number.isFinite(x+y))return;
-      if(Math.hypot(x-places[n].x,y-places[n].y)>21)return;
-      signal(['stroke','brush','found'][n++]);glow=.62;
+    get hint(){
+      if(remind>0)return ['沿着额头慢慢滑一小段','顺着凑过来的那只耳朵揉一揉','碰一下举起来的爪子'][n];
+      return ['手指在头顶轻轻滑动','它歪头啦，顺着耳朵轻揉','看它举哪只爪，和它碰一下','这张票上有你们两个人的印记'][n];
+    },
+    update(dt){
+      dt=step(dt);clock+=dt;glow-=dt;remind-=dt;
+      pressure+=((contact?contact.force:0)-pressure)*Math.min(1,dt*11);
+    },
+    input(kind,x,y,force){
+      if(kind==='cancel'){contact=null;return;}
+      if(glow>0||n===3||!Number.isFinite(x+y))return;
+      const p=places[n],distance=Math.hypot(x-p.x,y-p.y);
+      if(kind==='down'){
+        if(distance>21){remind=1.5;return;}
+        if(n===2){stamp();return;}
+        contact={x,y,length:0,force:.48};
+      }else if(contact){
+        if(distance>31){contact=null;remind=1.5;return;}
+        if(kind==='move'){
+          const d=Math.hypot(x-contact.x,y-contact.y);
+          contact.length+=Math.min(8,d);contact.x=x;contact.y=y;
+          contact.force=Number.isFinite(force)&&force>0?Math.min(1,force):.45+Math.min(.5,contact.length/40);
+          if(contact.length>=(n===0?13:18))stamp();
+        }else if(kind==='up'){contact=null;remind=1.5;}
+      }
     },
     draw(g){
       const t=reduced?0:clock;
       twilight(g,t);
       box(g,40,87,160,20,'#723d44');box(g,43,89,154,9,'#feac66');
       box(g,43,99,154,3,'#bc604d');box(g,92,99,56,4,'#863e40');
-      const pose=glow>0?['pet-head','pet-ear','paw'][n-1]:['idle','offer-ear','paw','happy'][n];
+      const pose=glow>0?['pet-head','pet-ear','paw'][n-1]:contact?(n?'pet-ear':'pet-head'):['idle','offer-ear','paw','happy'][n];
+      const lean=pose==='paw'?paw:pose==='offer-ear'||pose==='pet-ear'?ear:contact?(contact.x-120)/18:0;
       g.save();g.scale(2,2);
-      drawDog(g,pet.breed,60,51,{pet,scarf,time:t,pose,pressure:glow>0?Math.sin(glow/.62*Math.PI):0,lean:n===1||pose==='pet-ear'?-.9:.9});
+      drawDog(g,pet.breed,60,51,{pet,scarf,time:t,pose,pressure:glow>0?Math.sin(glow/.62*Math.PI):pressure,lean});
       g.restore();
-      if(n===3||glow>0){
+      if(contact){
+        const w=Math.min(34,Math.round(34*contact.length/(n?18:13)));
+        box(g,102,17,36,6,'#593246');box(g,103,18,w,4,'#ffb17e');
+      }else if(n===3||glow>0){
         for(let i=0;i<5;i++)glyph(g,3,57+i*31,Math.round(27+10*Math.sin(t*4+i)),i%2?'#ff8b89':'#fff6af',2);
       }else{
         const {x,y}=places[n],b=reduced?0:Math.round(2*Math.sin(t*6));

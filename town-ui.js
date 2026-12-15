@@ -2,7 +2,7 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=rail22';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=flock24';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
@@ -19,6 +19,10 @@ export function icons(root){
     if(dog(id)){drawDog(g,id,18,33,{pose:'happy',time:.2});continue;}
     if(scarf){drawDog(g,'hana',18,33,{scarf});continue;}
     switch(id){
+      case 'cup':
+        box(0,2,16,6,gold);r(2,3,12,3,cream);box(3,1,10,8,gold);box(5,7,6,4,gold);
+        r(4,3,2,4,cream);r(4,2,8,1,cream);r(6,7,4,2,gold);r(6,10,4,3);r(7,10,2,3,gold);
+        box(3,12,10,4,gold);r(5,13,6,1,cream);break;
       case 'sun':
         for(const [x,y] of [[7,0],[7,14],[0,7],[14,7],[2,2],[2,12],[12,2],[12,12]])r(x,y,2,2,'#c57432');
         box(3,5,10,6,gold);box(5,3,6,10,gold);r(4,5,8,6,gold);r(5,5,3,2,cream);break;
@@ -76,6 +80,7 @@ export function panel(kind,s,i,now,canSave){
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · '+s.life.pet.name+'的日记',
       button('letters','diary','给'+s.life.pet.name+'的一句话','写日记','row primary')+
+      '<div class="pair">'+button('rail:pasture','paw','牧羊试炼')+button('rail:cup','cup','今日三项赛')+'</div>'+
       button('rail','keepsake-bell','星夜小火车',s.rail?.stop===9?'已到站':(1+(s.rail?.stop||0))+' / 9')+
       button('nose','bow','闻见你','跟着鼻子走')+
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('year','diary','明年也坐这里')+'</div>'+

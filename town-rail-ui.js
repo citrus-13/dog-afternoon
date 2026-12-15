@@ -1,11 +1,16 @@
-import {playNames,stopPage,stations,passenger,shift} from './town-rail.js?v=rail22';
-import {drawEngine,drawRail} from './town-rail-art.js?v=rail22';
-import {echoGame,promiseGame} from './town-rail-games.js?v=rail22';
-import {discGame} from './town-disc.js?v=rail22';
-import {skiffGame} from './town-skiff.js?v=rail22';
+import {pastureGame} from './town-pasture.js?v=flock24';
+import {drawPasture,drawLamb} from './town-pasture-art.js?v=flock24';
+import {playNames,stopPage,stations,passenger,shift,ribbon,cup} from './town-rail.js?v=flock24';
+import {drawEngine,drawRail} from './town-rail-art.js?v=flock24';
+import {echoGame,promiseGame} from './town-rail-games.js?v=flock24';
+import {discGame} from './town-disc.js?v=flock24';
+import {skiffGame} from './town-skiff.js?v=flock24';
 
-const games={echo:echoGame,disc:discGame,skiff:skiffGame,promise:promiseGame};
-const tips={echo:'照着爪印敲出旋律',disc:'拖动瞄准，松手抛出',skiff:'点水面，跟鼻尖划船',promise:'摸摸头，揉耳朵，碰爪'};
+const games={echo:echoGame,disc:discGame,skiff:skiffGame,promise:promiseGame,pasture:pastureGame};
+const tips={echo:'看它领唱，记住顺序',disc:'瞄准金圈，指挥起跳',skiff:'绕礁、停船、捞星',promise:'摸摸头，揉耳朵，碰爪',pasture:'画路线，把羊赶进圈'};
+const tiers=['练习','标准','高手'];
+const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const badge=()=>'<canvas width="24" height="24" class="rtLamb" aria-hidden="true"></canvas>';
 const tabs={trip:'旅程',jobs:'委托',play:'游乐场',book:'车票册'};
 const token=r=>({turn:r.turn,stop:r.stop,route:r.route});
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -15,7 +20,7 @@ const line=(title,hint)=>'<div class="rtLine"><strong>'+title+'</strong><span>'+
 const ticket=(r,i,path)=>i<3?i<r.stop:i<r.stop&&path===r.route||!!(r.ends&(1<<path));
 
 export function railway({get,change,popup,body,close,signal,travel,reduced,icon}){
-  let active=null,level=0,outing=null,serial=0;
+  let active=null,level=1,outing=null,serial=0;
   function leave(){
     if(active?.finger!=null)active.game.input('cancel',0,0);
     active=null;
@@ -46,6 +51,7 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
       button(v,name,v===view?'chosen':'')).join('')+'</div>':'';
     popup(title,'<section id="railPage">'+html+nav+'</section>');
     const root=body.querySelector('#railPage');
+    for(const c of root.querySelectorAll('.rtLamb'))drawLamb(c.getContext('2d'),12,20);
     const canvas=root.querySelector('#railScene');
     const slot={root,view,canvas,g:canvas?.getContext('2d'),time:0,last:-1,...options};
     active=slot;
@@ -62,12 +68,24 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
     const s=get(),r=s.rail;
     if(!r)return;
     const stamp=token(r);
-    if(Object.hasOwn(games,view))return launch(view,'play',level);
+    if(Object.hasOwn(games,view))return launch(view,'play',view==='pasture'&&!r.wins[4]?0:level);
+    const race=cup(s);
+    const sizes=tiers.map((v,i)=>button('level:'+i,v,i===level?'chosen':'')).join('');
+    if(view==='cup'){
+      const rows=race.events.map((e,i)=>button('stage:'+i,'<span>'+playNames[e.id]+'</span><b>'+stars(e.best)+' ›</b>','rtJob'+(e.best?' rtRibbon':''))).join('');
+      return show('cup','今日三项赛',line('今日最佳',race.total+' / 9 ★')+
+        '<div class="rtTabs">'+sizes+'</div>'+rows+
+        '<div class="rtNote">'+icon('biscuit')+(race.won?'今日奖杯已到手 · 累计 '+r.meet.cups+' 座':'三项都通关，得奖杯和 10 块饼干')+'</div>'+
+        '<div class="rtRule">练习最高两星 · 标准零失误、高手至多一次失误得三星</div>'+
+        button('play','‹ 游乐场','rtBack'),{stamp,race});
+    }
     if(view==='play'){
-      const sizes=['轻松','活泼','挑战'].map((v,i)=>button('level:'+i,v,i===level?'chosen':'')).join('');
-      const cards=Object.keys(games).map((id,i)=>button('game:'+id,
+      const cards=Object.keys(games).filter(id=>id!=='pasture').map((id,i)=>button('game:'+id,
         icon(['keepsake-bell','ball','keepsake-boat','paw'][i])+'<b>'+playNames[id]+'</b><small>'+tips[id]+'</small><em>玩过 '+r.wins[i]+' 次</em>','rtCard')).join('');
-      return show(view,'车站游乐场','<div class="rtTabs">'+sizes+'</div><div class="rtGrid">'+cards+'</div>',{stamp});
+      return show(view,'车站游乐场','<div class="rtTabs">'+sizes+'</div>'+
+        button('game:pasture',badge()+'<span>牧羊试炼<small>画路线，绕到羊群背后</small></span><b>›</b>','rtMeadow')+
+        button('cup',icon('cup')+'今日三项赛 <b>'+race.total+' / 9 ›</b>','rtMatch')+
+        '<div class="rtGrid">'+cards+'</div>',{stamp});
     }
     if(view==='jobs'){
       const jobs=shift(s),n=jobs.filter(j=>j.done).length;
@@ -102,14 +120,21 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
   }
   function press(slot,cmd){
     const [key,id,path]=cmd.split(':'),s=get(),r=s.rail;
-    if(Object.hasOwn(tabs,key))return open(key);
+    if(Object.hasOwn(tabs,key)||key==='cup')return open(key);
+    if(key==='listen'&&!slot.won){slot.game.command('listen');frame(0,0);return;}
     if(key==='control'){
       const c=slot.game.controls[Number(id)];
       if(!c||slot.won||slot.finger!=null)return;
-      slot.game.input('down',c.x,c.y);slot.game.input('up',c.x,c.y);frame(0,0);return;
+      if(c.cmd)slot.game.command(c.cmd);
+      else {slot.game.input('down',c.x,c.y);slot.game.input('up',c.x,c.y);}
+      frame(0,0);return;
     }
     if(!r||Object.entries(slot.stamp).some(([k,v])=>v!==r[k]))return open();
-    if(key==='level'){level=Number(id);return open('play');}
+    if(key==='level'){level=Number(id);return open(slot.view);}
+    if(key==='stage'){
+      if(s.day!==slot.race.day)return open('cup');
+      const e=slot.race.events[id];return launch(e.id,'cup',level);
+    }
     if(key==='game'&&Object.hasOwn(games,id))return launch(id,slot.from||'play',slot.difficulty??level);
     if(key==='job'){
       const j=slot.jobs[id];
@@ -139,11 +164,19 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
   }
   function launch(id,from,difficulty){
     const s=get(),stamp=token(s.rail);
-    const game=games[id]({pet:{...s.life.pet,crown:s.life.crown},scarf:s.scarf,seed:(Date.now()+ ++serial)>>>0,
+    const meet=from==='cup'?cup(s):null;
+    const event=meet?.events.find(e=>e.id===id);
+    if(meet&&!event)return open('cup');
+    const seed=event?.seed??((Date.now()+ ++serial)>>>0);
+    const game=games[id]({pet:{...s.life.pet,crown:s.life.crown},scarf:s.scarf,seed,paint:drawPasture,
       reduced:reduced.matches,signal,level:difficulty});
-    const slot=show('game',playNames[id],'<canvas id="railScene" width="240" height="152" aria-label="'+tips[id]+'"></canvas>'+
-      '<div class="rtHint"><span role="status"></span><b></b></div><div class="rtPair"></div>'+button(from,'‹ '+tabs[from],'rtBack'),
-      {game,id,stamp,from,difficulty});
+    const back=meet?'三项赛':tabs[from];
+    const help=id==='echo'?button('listen','再听 · 记一次失误','rtBack'):'';
+    const slot=show('game',playNames[id]+(id==='promise'?'':' · '+tiers[difficulty]),
+      '<canvas id="railScene" data-play="'+id+'" width="240" height="'+(game.height||152)+'" aria-label="'+tips[id]+'"></canvas>'+
+      '<div class="rtHint"><span role="status"></span><b></b></div><div class="rtPair"></div>'+
+      '<div class="rtFooter">'+button(from,'‹ '+back,'rtBack')+help+'</div>',
+      {game,id,stamp,from,difficulty,meet,seed,back});
     const c=slot.canvas;
     function pointer(e,kind){
       if(active!==slot||slot.won)return;
@@ -153,7 +186,8 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
       }
       if(slot.finger!==e.pointerId)return;
       const b=c.getBoundingClientRect();
-      game.input(kind,(e.clientX-b.left)*240/b.width,(e.clientY-b.top)*152/b.height);
+      game.input(kind,(e.clientX-b.left)*240/b.width,(e.clientY-b.top)*(game.height||152)/b.height,
+        e.pointerType==='pen'||(e.pointerType==='touch'&&e.pressure!==.5)?e.pressure:undefined);
       if(kind==='up'||kind==='cancel')slot.finger=null;
       frame(0,0);
     }
@@ -178,14 +212,20 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
     if(!v.won&&game.done){
       v.won=true;
       const before=s.bones,wasReady=s.rail?.ready;
-      const ok=change('railWin',{...v.stamp,game:v.id,level:v.difficulty,count:game.count});
+      const misses=game.misses||0;
+      const ok=change('railWin',{...v.stamp,game:v.id,level:v.difficulty,count:game.count,
+        ...(v.meet?{meet:v.meet.day,seed:v.seed,misses}:{})});
       const end=get(),advance=!wasReady&&end.rail?.ready;
       v.stamp=end.rail?token(end.rail):{};
-      const next=advance?'trip':v.from;
-      v.result=ok?(end.bones>before?'委托完成 · 饼干 +'+(end.bones-before):game.hint):'进度有变化，请回车站';
-      v.root.querySelector('.rtPair').innerHTML=button(next,advance?'继续旅程 ›':'回到'+tabs[next],'rtGo')+
-        (advance||!ok?'':button('game:'+v.id,'再玩一次'));
-      v.root.querySelector('.rtBack').hidden=true;
+      const next=advance&&!v.meet?'trip':v.from;
+      const bonus=end.bones-before;
+      const trophy=v.meet&&!v.meet.won&&cup(end).won;
+      const result=(v.id==='promise'?game.hint:stars(ribbon(v.difficulty,misses))+' '+(trophy?'拿到奖杯！':misses?'失误 '+misses+' 次':'零失误'))+
+        (bonus>0?' · 饼干 +'+bonus:'');
+      v.result=ok?result:'进度有变化，请回车站';
+      v.root.querySelector('.rtPair').innerHTML=button(next,next==='trip'?'继续旅程 ›':'回到'+v.back,'rtGo')+
+        (advance&&v.meet?button('trip','继续旅程 ›'):advance||!ok?'':button('game:'+v.id,'再玩一次'));
+      v.root.querySelector('.rtFooter').hidden=true;
     }
     if(dt&&v.time-v.last<.025)return;
     v.last=v.time;game.draw(v.g);
@@ -199,5 +239,5 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
       v.root.querySelector('.rtPair').innerHTML=game.controls.map((c,i)=>button('control:'+i,c.label)).join('');
     }
   }
-  return {leave,open,hud,frame,returning};
+  return {leave,open,hud,frame,returning,playing:()=>!!active?.game};
 }

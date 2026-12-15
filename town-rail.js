@@ -1,6 +1,6 @@
 // The last passenger. Station tickets and the two return trips travel in a
 // normal town save. A game can finish a shift and a story errand together.
-export const playNames={echo:'汪汪乐队',disc:'追风飞盘',skiff:'月河捞星',promise:'掌心车票'};
+export const playNames={echo:'汪汪乐队',disc:'追风飞盘',skiff:'月河捞星',promise:'掌心车票',pasture:'牧羊试炼'};
 const chores={
   dig:['帮阿松找回埋下的车钥匙','闻闻挖宝','sniff'],
   shore:['陪麦麦在沙滩找一颗贝壳','去贝壳湾','coast'],
@@ -13,6 +13,25 @@ const orders={
   skiff:['给小站捞三颗灯芯','送阿松去收河里的星星','为末班车捞三盏夜灯'],
 };
 const count=(n,max=9999999)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
+// The same three trials and seed for every town on its local calendar day.
+// Each event retains its best ribbon. The board awards its bonus only once.
+const sports=['disc','skiff','echo','pasture'];
+export function ribbon(level,misses){
+  if(!Number.isSafeInteger(misses)||misses<0||![0,1,2].includes(level))return 0;
+  if(level>0&&misses<=level-1)return 3;
+  return misses<=level*2?2:1;
+}
+export function cup(s){
+  const day=s.day,n=day%3,m=s.rail?.meet;
+  const events=[sports[n],sports[(n+1)%3],'pasture'].map((id,i)=>({
+    id,seed:(Math.imul(day,1657)+i*53)>>>0,best:m?.day===day?m.marks[i]:0
+  }));
+  return {events,day,total:events.reduce((a,b)=>a+b.best,0),won:events.every(e=>e.best>0)};
+}
+function readMeet(m){
+  const marks=[0,1,2].map(i=>count(m?.marks?.[i],3));
+  return {day:count(m?.day),marks,cups:count(m?.cups)};
+}
 export function readRail(raw){
   const ends=count(raw?.ends,3);
   let route=raw?.route===1?1:0;
@@ -25,7 +44,8 @@ export function readRail(raw){
   }else if(stop===9)stop=8;
   return {stop,route:stop<3?0:route,ends,ready:stop<9&&raw?.ready===true,
     turn:count(raw?.turn),day:count(raw?.day),jobs:count(raw?.jobs,7),shifts:count(raw?.shifts),
-    wins:['echo','disc','skiff','promise'].map((_,i)=>count(raw?.wins?.[i]))};
+    wins:Object.keys(playNames).map((_,i)=>count(raw?.wins?.[i])),
+    ...(raw?.meet?{meet:readMeet(raw.meet)}:{})};
 }
 export function passenger(route){return route?{name:'麦麦',breed:'corgi'}:{name:'福宝',breed:'puff'};}
 export const stations=['贝壳站','枫叶坡','月亮河','松果林','风车岭','石拱桥','白雪山','夜潮湾','星光站'];
@@ -71,6 +91,16 @@ export function railAction(s,a){
   if(a.type==='railWin'){
     const i=Object.keys(playNames).indexOf(a.game);
     if(i<0||a.count!==3||!Number.isInteger(a.level)||a.level<0||a.level>2)return;
+    if(a.meet!==undefined){
+      const board=cup(s),k=board.events.findIndex(e=>e.id===a.game);
+      const points=ribbon(a.level,a.misses);
+      if(!points||k<0||a.meet!==s.day||a.seed!==board.events[k].seed||r.meet?.day>s.day)return;
+      if(r.meet?.day!==s.day)r.meet={day:s.day,marks:[0,0,0],cups:r.meet?.cups||0};
+      r.meet.marks[k]=Math.max(r.meet.marks[k],points);
+      if(!board.won&&r.meet.marks.every(Boolean)){
+        r.meet.cups=Math.min(9999999,r.meet.cups+1);s.bones+=10;
+      }
+    }
     r.wins[i]=Math.min(9999999,r.wins[i]+1);
     r.turn++;s.rail=r;return true;
   }

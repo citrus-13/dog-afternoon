@@ -1,8 +1,8 @@
-import {encodeSave,decodeSave} from './town-backup.js?v=rail22';
-import {makeSeal,writeArchive} from './town-archive.js?v=rail22';
+import {encodeSave,decodeSave} from './town-backup.js?v=flock24';
+import {makeSeal,writeArchive} from './town-archive.js?v=flock24';
 import {localDay,readEntries} from './town-journal.js?v=safe20';
-import {key} from './town-state.js?v=rail22';
-import {activeKey} from './town-session.js?v=rail22';
+import {key} from './town-state.js?v=flock24';
+import {activeKey} from './town-session.js?v=flock24';
 
 // Independent of both the live localStorage keys and the five cloud revisions.
 // Keep one snapshot per local play day. Never prune another player's snapshots.

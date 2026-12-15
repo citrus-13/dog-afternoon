@@ -1,32 +1,32 @@
-import {railway} from './town-rail-ui.js?v=rail22';
+import {railway} from './town-rail-ui.js?v=flock24';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
-import {dailyVault} from './town-vault.js?v=rail22';
+import {dailyVault} from './town-vault.js?v=flock24';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=rail22';
-import {painter,darkness} from './town-art.js?v=rail22';
-import {panel,icons,icon,atlas} from './town-ui.js?v=rail22';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=flock24';
+import {painter,darkness} from './town-art.js?v=flock24';
+import {panel,icons,icon,atlas} from './town-ui.js?v=flock24';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=snout14';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=rail22';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=flock24';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
-import {places} from './town-places.js?v=rail22';
+import {places} from './town-places.js?v=flock24';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=rail22';
-import {localProfile,activeKey} from './town-session.js?v=rail22';
+import {accounts} from './town-accounts.js?v=flock24';
+import {localProfile,activeKey} from './town-session.js?v=flock24';
 import {initInstall,installPanel} from './town-install.js?v=line23';
-import {hiding} from './town-hide.js?v=rail22';
-import {feedback,privacy} from './town-feedback.js?v=rail22';
+import {hiding} from './town-hide.js?v=flock24';
+import {feedback,privacy} from './town-feedback.js?v=flock24';
 
 import {lights} from './town-lights.js?v=hearth12';
 import {page} from './town-story.js?v=hearth12';
 import {letterPage,paintLetter,drawMail} from './town-letters.js?v=hearth12';
-import {porch} from './town-porch.js?v=rail22';
+import {porch} from './town-porch.js?v=flock24';
 import {parseInterior,shareInterior} from './town-furnish.js?v=snout14';
 import {markName} from './town-post.js?v=snout14';
 import {growing} from './town-grow-ui.js?v=ink15';
@@ -808,6 +808,7 @@ function frame(ms){
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
   if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);}
+  if(dialog.open&&rail.playing()){requestAnimationFrame(frame);return;}
   if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
     paintLetter(paper.canvas,state,paper,t);bookTime=t;
   }
@@ -871,7 +872,7 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
   installPanel(popup);
   const clean=new URL(location.href);clean.searchParams.delete('install');history.replaceState(null,'',clean);
 }
-else if(['rail','play','jobs','book'].includes(args.get('place')))clickAction('rail:'+args.get('place'));
+else if(['rail','play','jobs','book','cup','pasture','disc','skiff','echo','promise'].includes(args.get('place')))clickAction('rail:'+args.get('place'));
 else if(['letters','mail','account'].includes(args.get('place')))clickAction(args.get('place'));
 else if(args.get('place')==='dog')clickAction('editor');
 else if(args.get('place')==='home')enter('home');
