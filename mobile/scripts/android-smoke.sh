@@ -32,9 +32,17 @@ for n in {1..95}; do
 done
 [[ "$(device shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { tail -30 avd.log; exit 1; }
 device shell input keyevent 82
-device shell cmd connectivity airplane-mode enable
+# Disable the radios first. Android 35 otherwise shows a Wi-Fi heads-up
+# notification exactly over the letter button on first boot.
 device shell svc wifi disable
 device shell svc data disable
+for n in {1..20}; do
+  [[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]] && break
+  sleep 1
+done
+device shell cmd connectivity airplane-mode enable
+device shell cmd statusbar collapse
+sleep 8
 device shell settings get global airplane_mode_on | grep -q 1
 device install -t tailtown/TailTown-1.3.0-smoke.apk
 app=io.github.citrus13.tailtown
@@ -65,6 +73,8 @@ tap(){
   picture "$3"
 }
 wait_for_game home
+device shell cmd statusbar collapse
+sleep 3
 tap 970 360 letter
 tap 540 1620 bay
 # The coast has a sparse background. A full-size town shot here usually
@@ -77,6 +87,11 @@ device shell am force-stop "$app"
 device shell am start -W -n "$app/.MainActivity"
 wait_for_game restored
 tap 970 360 reopened
+# The phone-width diary is accessible without signing in.
+device shell am force-stop "$app"
+device shell am start -W -n "$app/.MainActivity"
+wait_for_game before-diary
+tap 940 2200 diary
 # Exercise the new room controls after restoring the story.
 device shell am force-stop "$app"
 device shell am start -W -n "$app/.MainActivity"
