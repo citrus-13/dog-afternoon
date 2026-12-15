@@ -3,16 +3,23 @@ set -euo pipefail
 source "$(dirname "$0")/android-avd.sh"
 # Disable the radios first. Android 35 otherwise shows a Wi-Fi heads-up
 # notification exactly over the letter button on first boot.
-device shell svc wifi disable
-device shell svc data disable
-for n in {1..20}; do
-  [[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]] && break
-  sleep 1
+# Boot-completed can precede the telephony service. Require airplane mode
+# and Wi-Fi off even on an AVD that has no cellular radio.
+offline=false
+for n in {1..40}; do
+  if device shell svc wifi disable && device shell cmd connectivity airplane-mode enable &&
+     [[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]] &&
+     [[ "$(device shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]; then
+    offline=true;break
+  fi
+  sleep 2
 done
-device shell cmd connectivity airplane-mode enable
+[[ "$offline" == true ]]
 device shell cmd statusbar collapse
 sleep 8
-device shell settings get global airplane_mode_on | grep -q 1
+[[ "$(device shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+[[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]]
+if device shell ip route show | grep -q '^default ';then echo "Active default route";exit 1;fi
 current=tailtown/TailTown-1.3.2-smoke.apk
 previous=tailtown/TailTown-1.3.1.apk
 if [[ -f "$previous" ]];then device install "$previous";else device install -t "$current";fi
