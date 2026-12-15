@@ -59,7 +59,8 @@ sleep 3
 for attempt in {1..5}; do
   focus=$(device shell dumpsys window | grep -m1 'mCurrentFocus=' || true)
   echo "$focus"
-  if [[ "$focus" == *"ANR"* && "$focus" == *"com.google.android.apps.nexuslauncher"* ]]; then
+  if [[ "$focus" == *"com.google.android.apps.nexuslauncher"* &&
+        ( "$focus" == *"ANR"* || "$focus" == *"Application Not Responding:"* ) ]]; then
     picture "launcher-$attempt"
     device shell am force-stop com.google.android.apps.nexuslauncher
   elif [[ "$focus" == *"$app/"*".MainActivity"* ]]; then
