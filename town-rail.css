@@ -66,3 +66,22 @@ dialog.wood:has(#railPage){max-width:min(462px,95vw);max-height:91dvh}
   #railPage:has(#railScene[data-play]) .rtPair{flex-wrap:wrap}
   #railPage:has(#railScene[data-play]) .rtButton{min-width:48px;font-size:13px}
 }
+.rtMatch.rtLearn{background:#ffefc3;min-height:44px}
+.rtSkill{gap:12px;padding:10px 12px;text-align:left;background:#fff2ca;font-size:13px}
+.rtSkill span{flex:1}
+.rtSkill span b{font-size:16px}
+.rtSkill canvas{width:37px;image-rendering:pixelated}
+.rtSkill small{margin-top:4px;font-size:14px}
+.rtSkill .known{color:#405f24;font-weight:bold}
+.rtNewSkill{padding:7px 10px;color:#374d22;background:#daedab;text-align:center;border-radius:10px;font-size:14px;font-weight:bold}
+.rtTeam{display:flex;gap:7px;align-items:stretch}
+.rtTeam>*{flex:1}
+.rtTeam span{display:grid;place-items:center;color:#70482a;font-size:14px}
+#railPage:has(.rtTeam){gap:7px}
+#railPage:has(.rtTeam) #railScene{max-width:calc((88dvh - 286px) * 1.11)}
+@media(max-height:520px){
+  #railPage:has(.rtTeam) #railScene{grid-row:1/5;max-width:72dvh}
+  #railPage:has(.rtTeam) .rtTeam .rtButton{padding-inline:1px}
+  #railPage:has(.rtTeam) .rtHint{font-size:13px}
+}
+.rtTeam:has(> :nth-child(3)) button{padding-inline:1px;font-size:14px;white-space:nowrap}

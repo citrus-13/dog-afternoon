@@ -1,3 +1,4 @@
+import {memoryKey} from './town-bond.js?v=snout14';
 // The last passenger. Station tickets and the two return trips travel in a
 // normal town save. A game can finish a shift and a story errand together.
 export const playNames={echo:'汪汪乐队',disc:'追风飞盘',skiff:'月河捞星',promise:'掌心车票',pasture:'牧羊试炼'};
@@ -90,6 +91,7 @@ export function railAction(s,a){
   if(a.turn!==r.turn||a.stop!==r.stop||a.route!==r.route||r.turn===9999999)return;
   if(a.type==='railWin'){
     const i=Object.keys(playNames).indexOf(a.game);
+    if(a.owner!==undefined&&a.owner!==memoryKey(s.life))return;
     if(i<0||a.count!==3||!Number.isInteger(a.level)||a.level<0||a.level>2)return;
     if(a.meet!==undefined){
       const board=cup(s),k=board.events.findIndex(e=>e.id===a.game);

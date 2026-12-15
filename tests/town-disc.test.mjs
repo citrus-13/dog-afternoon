@@ -245,3 +245,105 @@ test('seeded wind and input sequences are deterministic, controls are fresh, and
   pixels(discGame({level:NaN,seed:Infinity,signal:null}));
   pixels(discGame({level:-99,seed:-43}));pixels(discGame({level:99,seed:1.5}));
 });
+
+test('training is optional, sanitized, copied, and skill zero preserves the original scene and signals',()=>{
+  const options={level:2,seed:100,reduced:true},base=discGame(options);
+  for(const training of [undefined,null,{}, {skill:0,flank:2},{skill:-9},{skill:NaN},{skill:Infinity},{skill:'2'}]){
+    const game=discGame({...options,training});
+    assert.equal(pixels(game),pixels(base));assert.equal(game.hint,base.hint);
+    assert.deepEqual(game.controls,base.controls);
+  }
+  const training={skill:1,flank:0},game=discGame({...options,training});
+  const before=pixels(game);training.skill=0;training.flank=99;
+  advance(game,20);assert.equal(pixels(game),before,'training is a snapshot and reduced idle stays still');
+  const events=[],untrained=discGame({...options,training:{skill:0},signal:k=>events.push(k)});
+  catchOne(untrained);assert.deepEqual(events,['sniff','paw']);
+});
+
+test('a trained dog points to the chosen ring with a pixel paw and an accessible direction while aiming',()=>{
+  for(const skill of [1,2])for(const reduced of [false,true])for(const seed of [0,1,2]){
+    const game=discGame({level:2,seed,reduced,training:{skill}});
+    const lane=goldLane(game),x={左:112,中:158,右:202}[lane];
+    assert.ok(render(game).some(p=>p[0]==='#765c54'&&p[1]===x-3&&p[3]===6&&p[4]===3),'paw marks this round\'s landing zone');
+    game.input('down',158,116);
+    assert.match(game.hint,new RegExp(`小狗抬爪指向${lane==='中'?'中间':lane+'侧'}金圈`));
+    pixels(game);assert.equal(game.count,0);assert.equal(game.misses,0);
+  }
+});
+
+test('a trained dog gives one short advance call on each viable throw, without jumping for the player',()=>{
+  for(const skill of [1,2])for(const level of [0,1,2])for(const reduced of [false,true]){
+    let clock=0;
+    const events=[],game=discGame({level,seed:100,reduced,training:{skill},signal:k=>events.push({k,t:clock})});
+    const open=[2.25,1.95,1.7][level]-[.98,.82,.68][level]*.78;
+    tap(game,aimControl(game));
+    while(!events.some(e=>e.k==='bark')){clock+=.01;game.update(.01);assert.ok(clock<open);}
+    const bark=events.find(e=>e.k==='bark');
+    assert.ok(open-bark.t>=.16&&open-bark.t<=.18+1e-8,'call comes just before the existing jump window');
+    assert.match(game.hint,/汪.*马上进绿段/);
+    assert.ok(render(game).some(p=>p[0]==='#fff2bb'&&p[3]===3&&p[4]===2),'muzzle call is visible without sound');
+    advance(game,.4);
+    assert.ok(!render(game).some(p=>p[0]==='#fff2bb'&&p[3]===3&&p[4]===2),'the call is brief');
+    until(game,()=>game.misses===1);assert.equal(game.count,0);assert.match(game.hint,/错过起跳/);
+    assert.equal(events.filter(e=>e.k==='bark').length,1);waitReady(game);
+    catchOne(game);assert.equal(events.filter(e=>e.k==='bark').length,2,'a fresh throw can call once again');
+  }
+});
+
+test('skill two visibly side-steps at most six pixels for a horizontal near miss, keeping original timing',()=>{
+  const shadowX=game=>{const p=render(game).find(p=>p[0]==='#a39261');return p[1]+(p[3]-1)/2;};
+  for(const level of [0,1,2])for(const reduced of [false,true])for(const side of [-1,1]){
+    const events=[],opts={level,reduced,seed:100},rx=[18,14,10][level],catchAt=[2.25,1.95,1.7][level];
+    const edge=discGame({...opts,training:{skill:1}}),game=discGame({...opts,training:{skill:2},signal:k=>events.push(k)});
+    const p=aimControl(game);
+    tap(edge,{x:p.x+side*rx,y:p.y});tap(game,{x:p.x+side*(rx+4),y:p.y});
+    assert.match(game.hint,/侧移一小步/);assert.equal(game.count,0);
+    advance(edge,catchAt*.42-.01);advance(game,catchAt*.42-.01);
+    assert.equal(shadowX(game),shadowX(edge),'both dogs follow the same runway before reading the miss');
+    advance(edge,.14);advance(game,.14);
+    const halfway=side*(shadowX(game)-shadowX(edge));
+    assert.ok(halfway>=1&&halfway<=3,'the correction moves through a visible intermediate position');
+    assert.ok(render(game).some(p=>p[0]==='#765c54'&&p[3]===4&&p[4]===1),'feet show a short side-step mark');
+    advance(edge,.14);advance(game,.14);
+    assert.equal(shadowX(game)-shadowX(edge),side*4,'only the small overshoot is corrected');
+    until(game,()=>game.hint.startsWith('靠近了'));tap(game,{x:120,y:73});
+    until(game,()=>game.count===1);assert.equal(game.misses,0);assert.equal(events.filter(k=>k==='bark').length,1);
+    const untrained=discGame({...opts,training:{skill:1}});
+    tap(untrained,{x:p.x+side*(rx+4),y:p.y});advance(untrained,catchAt-.4);tap(untrained,{x:120,y:73});
+    until(untrained,()=>untrained.misses===1);assert.equal(untrained.count,0);assert.match(untrained.hint,/投偏了/);
+  }
+});
+
+test('trained help never rescues bad throws, missing jumps, or early and late jumps',()=>{
+  for(const level of [0,1,2]){
+    const rx=[18,14,10][level],ry=[7,6,5][level],catchAt=[2.25,1.95,1.7][level],duration=[.98,.82,.68][level];
+    for(const kind of ['far','vertical','wrong-lane','early','late','absent']){
+      const events=[],game=discGame({level,seed:100,training:{skill:2},signal:k=>events.push(k)}),p=aimControl(game);
+      const bad=['far','vertical','wrong-lane'].includes(kind);
+      const aim=kind==='wrong-lane'?game.controls[0]:{x:p.x+(kind==='vertical'?0:rx+(kind==='far'?6.1:4)),y:p.y+(kind==='vertical'?ry+.1:0)};
+      tap(game,aim);
+      if(kind!=='absent'){
+        advance(game,kind==='early'?catchAt-duration*.78-.01:kind==='late'?catchAt-duration*.22+.01:catchAt-duration*.5);
+        tap(game,{x:120,y:73});
+      }
+      until(game,()=>game.misses===1);assert.equal(game.count,0);assert.equal(game.done,false);
+      assert.match(game.hint,bad?/投偏了/:kind==='early'?/跳早了/:kind==='late'?/跳晚了/:/错过起跳/);
+      assert.equal(events.filter(k=>k==='bark').length,bad?0:1,`${level}: ${kind}`);
+    }
+  }
+});
+
+test('the six pixel correction boundary is strict on both sides and calls survive coarse frames',()=>{
+  for(const level of [0,1,2])for(const side of [-1,1])for(const overshoot of [6,6.01]){
+    const events=[],game=discGame({level,seed:100,training:{skill:2},signal:k=>events.push(k)}),p=aimControl(game);
+    tap(game,{x:p.x+side*([18,14,10][level]+overshoot),y:p.y});
+    advance(game,[1.6,1.4,1.3][level],.1);tap(game,{x:120,y:73});advance(game,1,.1);
+    assert.equal(game.count,overshoot===6?1:0);assert.equal(game.misses,overshoot===6?0:1);
+    assert.equal(events.filter(k=>k==='bark').length,overshoot===6?1:0);
+  }
+  for(const skill of [1,2]){
+    const events=[],game=discGame({training:{skill},signal:k=>events.push(k)});
+    tap(game,aimControl(game));tap(game,{x:120,y:73});until(game,()=>game.misses===1);
+    assert.match(game.hint,/跳早了/);assert.equal(events.filter(k=>k==='bark').length,0,'a spent jump cannot get a misleading call');
+  }
+});

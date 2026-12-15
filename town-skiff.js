@@ -26,21 +26,24 @@ function catchRing(g,p,c){
  * The little paw above the boat anchors it, then attempts a timed catch.
  * Route buttons are real, changing waypoints, not an automatic collection route.
  * Read controls again for every press. Idle time never costs a star or a miss. */
-export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}={}){
+export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,training={skill:0},signal=()=>{}}={}){
   level=Number.isFinite(level)?clamp(Math.trunc(level),0,2):0;
+  const skill=Number.isInteger(training?.skill)?clamp(training.skill,0,2):0;
   const phase=(Number.isInteger(seed)?seed>>>0:1)%997/997*Math.PI*2;
   const stars=[{x:202,y:96},{x:38,y:119},{x:201,y:124}];
   const boat={x:34,y:110},reef={x:120,y:106,rx:16,ry:8};
   const firstLogY=level===0||((Number.isInteger(seed)?seed:1)&1)?130:82;
   const opening=[.3,.36,.4][level],window=[1.05,.78,.52][level],cycle=opening+window+.48;
   let time=0,waterTime=0,count=0,misses=0,held=false,target=null,catching=0,glow=0;
-  let logY=firstLogY,recovery=0,notice='',noticeTime=0,catchClock=0,lastReady=false,lastSniff=-5,hasMoved=false,collisionStreak=0;
+  let logY=firstLogY,recovery=0,notice='',noticeTime=0,catchClock=0,lastReady=false,lastSniff=-5,hasMoved=false,collisionStreak=0,warning=null;
   const emit=kind=>{if(typeof signal==='function')signal(kind);};
   const position=(i)=>({x:stars[i].x+Math.sin(waterTime*.5+phase+i)*(1+level*.7),
     y:stars[i].y+Math.sin(waterTime*.6+phase+i*2)*(1+level*.5)});
   const log=()=>({x:120+Math.sin(waterTime*.55+phase)*7,y:logY,rx:17,ry:5});
   const logBank=()=>(count+(catching?1:0))%2===0?firstLogY:firstLogY===130?82:130;
-  const near=()=>count<3&&Math.hypot(position(count).x-boat.x,position(count).y-boat.y)<=19;
+  const distance=()=>count<3?Math.hypot(position(count).x-boat.x,position(count).y-boat.y):Infinity;
+  const near=()=>distance()<=(skill===2&&!target?23:19);
+  const reaching=()=>skill===2&&!target&&!recovery&&distance()>19&&distance()<=23;
   const ready=()=>count<3&&!target&&!catching&&!recovery&&near()&&catchClock%cycle>=opening&&catchClock%cycle<opening+window;
   // Keep the entire paw hit box above y=81, including at the lowest bank.
   // Otherwise a recovery waypoint could accidentally become a dog action.
@@ -48,6 +51,25 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
   const obstacles=()=>[reef,log()];
   // The collision ellipse includes the hull; the shallow upper/lower lanes remain open.
   const touches=(p,o)=>((p.x-o.x)/(o.rx+19))**2+((p.y-o.y)/(o.ry+6))**2<1;
+  function watchRoute(){
+    let danger=null;
+    if(skill&&target&&!recovery&&!catching){
+      // Look three quarters of a second ahead along this route, including the
+      // same current and moving log. The dog warns; it never changes the helm.
+      let p={...boat},clock=waterTime,bank=logY;
+      const step=.05,speed=50+level*2;
+      for(let i=0;i<15;i++){
+        clock+=step;bank+=clamp(logBank()-bank,-26*step,26*step);
+        const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy);
+        p=d<=speed*step?{...target}:{x:clamp(p.x+dx/d*speed*step+Math.sin(clock*.8+phase)*(1.8+level*2.2)*step,27,213),
+          y:clamp(p.y+dy/d*speed*step+Math.cos(clock*.65+phase)*(.9+level*.7)*step,81,132)};
+        danger=[reef,{x:120+Math.sin(clock*.55+phase)*7,y:bank,rx:17,ry:5}].find(o=>touches(p,o));
+        if(danger||d<=speed*step)break;
+      }
+    }
+    if(danger&&!warning)emit('sniff');
+    warning=danger||null;
+  }
   function waypoint(lane){
     const p=count<3?position(count):boat,y=lane===0?81:132;
     const crossed=count===1?boat.x<=62:boat.x>=178;
@@ -55,7 +77,7 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
     return {label:lane===0?'上侧水路':'下侧水路',
       x:Math.abs(boat.y-y)<5?p.x:count===1?184:56,y};
   }
-  function anchor(){target=null;held=false;catchClock=0;lastReady=false;}
+  function anchor(){target=null;held=false;catchClock=0;lastReady=false;warning=null;}
   function miss(message){
     misses++;anchor();recovery=.58;notice=message;noticeTime=1.35;emit('water');
   }
@@ -71,6 +93,7 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
     target={x:clamp(x,27,213),y:clamp(y,81,132)};
     catchClock=0;lastReady=false;hasMoved=true;noticeTime=0;
     if(wasStopped)emit('paw');
+    watchRoute();
     return true;
   }
   function input(kind,x,y){
@@ -126,6 +149,7 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
       Object.assign(boat,next);
       if(d<=step)anchor();
     }else if(!recovery&&near())catchClock+=dt;
+    watchRoute();
     const canCatch=ready();
     if(canCatch&&!lastReady){noticeTime=0;emit('sniff');}
     lastReady=canCatch;
@@ -198,13 +222,23 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
     if(target&&!catching){
       box(g,target.x-3,target.y,7,1,'#b1d3cb');box(g,target.x,target.y-3,1,7,'#b1d3cb');
     }
-    const bx=Math.round(boat.x),by=Math.round(boat.y)+bob,dir=count===1?'left':'right';
+    const bx=Math.round(boat.x),by=Math.round(boat.y)+bob,helping=reaching(),p=helping?position(count):null;
+    const dir=helping?(p.x<boat.x?'left':'right'):warning?(warning.x<boat.x?'left':'right'):count===1?'left':'right';
     ripple(g,bx,by+10,25,'#537a85');ripple(g,bx-2,by+15,29,'#3d687d');
     if(target&&!reduced){for(let i=0;i<3;i++)ripple(g,bx-(dir==='right'?1:-1)*(26+i*7),by+5,5+i*2,'#537d88');}
     box(g,bx-22,by-5,44,6,'#b29877');box(g,bx-19,by-8,38,5,'#756951');
     const lean=catching?Math.sin((1-catching/.58)*Math.PI)*6:0;
-    drawDog(g,pet?.breed||'hana',bx+(dir==='right'?lean:-lean),by-5+Math.round(lean*.3),
-      {pet,scarf,dir,pose:count===3?'happy':catching?'sniff':ready()?'paw':'idle',time:t});
+    // A held, four-pixel stretch is readable even with reduced motion enabled.
+    const reachX=helping?(p.x-boat.x)/distance()*4:0,reachY=helping?(p.y-boat.y)/distance()*4:0;
+    drawDog(g,pet?.breed||'hana',bx+(dir==='right'?lean:-lean)+reachX,by-5+Math.round(lean*.3)+reachY,
+      {pet,scarf,dir,pose:count===3?'happy':catching?'sniff':ready()||helping||warning?'paw':'idle',time:t});
+    if(warning){
+      // An original, steady pixel alert above the dog's ears, clear of the paw.
+      const wx=bx+(dir==='right'?12:-12),wy=by-47;
+      box(g,wx-3,wy-2,7,12,'#1c344b');box(g,wx-1,wy,3,5,'#f4c985');
+      box(g,wx-1,wy+7,3,2,'#f4c985');
+      box(g,wx-6,wy+1,2,2,'#f4c985');box(g,wx+5,wy+1,2,2,'#f4c985');
+    }
     box(g,bx-24,by-2,48,3,'#cfb28a');box(g,bx-22,by+1,44,5,'#967452');
     box(g,bx-17,by+6,34,3,'#6f5947');box(g,bx-18,by+2,36,1,'#b28b60');box(g,bx-2,by-2,3,9,'#6b5647');
     const stroke=target&&!reduced?Math.round(Math.sin(time*5)*3):0;
@@ -236,6 +270,7 @@ export function skiffGame({pet,scarf,level=0,seed=1,reduced=false,signal=()=>{}}
       if(count===3)return '三颗星星都上船啦，和小狗一起看月亮。';
       if(catching)return '小狗探出爪子，把星星捞上船。';
       if(noticeTime)return notice;
+      if(warning)return '小狗发现前方有障碍，换条水路。';
       if(near())return target?'到星星旁了，点爪印停船。':ready()?'星圈亮了！点爪印捞星。':'等星圈变金，再点爪印捞星。';
       if(level===0||collisionStreak>=2){
         if(logBank()===82)return '漂木往上边漂，走下侧水路绕礁石。';

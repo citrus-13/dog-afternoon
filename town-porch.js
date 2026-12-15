@@ -1,5 +1,5 @@
 import {bond} from './town-growing.js?v=snout14';
-import {heartPanel,paintHeart} from './town-heart.js?v=flock24';
+import {heartPanel,paintHeart} from './town-heart.js?v=whistle26';
 import {neighborPanel,paintNeighbor} from './town-neighbors.js?v=hearth12';
 import {furnishAction,furnishPanel,paintFurnishPreview} from './town-furnish.js?v=snout14';
 import {postStamps} from './town-life.js?v=snout14';

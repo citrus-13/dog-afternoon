@@ -1,6 +1,6 @@
 import {treasures} from './town-growing.js?v=snout14';
 import {drawDen,drawToy} from './town-den.js?v=snout14';
-import {heartCue,touchCue} from './town-heart.js?v=flock24';
+import {heartCue,touchCue} from './town-heart.js?v=whistle26';
 import {preference} from './town-bond.js?v=snout14';
 import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
@@ -8,13 +8,13 @@ import {beaconRoute} from './town-story.js?v=hearth12';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=flock24';
+import {heart} from './town-art.js?v=whistle26';
 import {precipitation} from './town-weather.js?v=release10';
 import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=snout14';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=flock24';
+import {icons,icon} from './town-ui.js?v=whistle26';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

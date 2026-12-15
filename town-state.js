@@ -1,9 +1,9 @@
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
 import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=snout14';
 
-import {readRail,railAction,observeRail} from './town-rail.js?v=flock24';
+import {readRail,railAction,observeRail} from './town-rail.js?v=whistle26';
 import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
-import {readHeart,rememberHeart} from './town-heart.js?v=flock24';
+import {readHeart,rememberHeart} from './town-heart.js?v=whistle26';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
 import {readInterior,furnishAction} from './town-furnish.js?v=snout14';
 import {readDays,daysAction,forgetScent} from './town-days.js?v=snout14';

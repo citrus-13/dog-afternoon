@@ -37,7 +37,8 @@ export function readHeart(raw){
       if(typeof m?.kind!=='string'||!own(kinds,m.kind)||memories.some(x=>x.kind===m.kind))continue;
       const first=cap(m.first,9999999),last=cap(m.last,9999999),count=cap(m.count,999999);
       if(!first||last<first||!count)continue;
-      memories.push({kind:m.kind,first,last,count,days:Math.max(1,Math.min(cap(m.days,999999),count,last-first+1)),at:cap(m.at,8640000000000000)});
+      const flank=m.kind==='pasture'&&[-1,1].includes(m.flank)?{flank:m.flank}:{};
+      memories.push({kind:m.kind,...flank,first,last,count,days:Math.max(1,Math.min(cap(m.days,999999),count,last-first+1)),at:cap(m.at,8640000000000000)});
     }
     if(memories.length)dogs.push({id:d.id,memories});
   }
@@ -54,11 +55,27 @@ export function rememberHeart(s,a,t,result){
   if(m&&(day<m.last||t<m.at||t-m.at<600))return false;
   if(m){m.count=Math.min(999999,m.count+1);if(day>m.last)m.days=Math.min(999999,m.days+1);m.last=day;m.at=Math.floor(t);}
   else{m={kind,first:day,last:day,count:1,days:1,at:Math.floor(t)};dog.memories.push(m);}
+  if(kind==='pasture'&&a.type==='railWin'&&[-1,0,1].includes(a.flank)){
+    if(a.flank)m.flank=a.flank;
+    else delete m.flank;
+  }
   dog.memories.sort((a,b)=>b.at-a.at);
   s.heart={dogs:[dog,...heart.dogs.filter(d=>d.id!==id)].slice(0,8)};
   return true;
 }
 export function heartMemories(s){return readHeart(s.heart).dogs.find(d=>d.id===memoryKey(s.life))?.memories||[];}
+// Completed outings belong to this dog. Previous saves already hold these
+// memories, so learning survives a rename, a restore and an upgrade.
+export const lessons={
+  pasture:['认出落单的羊','途中调整站位'],
+  disc:['起跳前叫一声','侧身补接'],
+  skiff:['遇险前提醒','探身捞远星']
+};
+export function trainingFor(s,kind){
+  const m=own(lessons,kind)&&heartMemories(s).find(m=>m.kind===kind);
+  const runs=m?.count||0;
+  return {runs,skill:runs>=3?2:runs?1:0,flank:m?.flank||0};
+}
 export function heartCue(s){
   const memories=heartMemories(s),m=memories.find(m=>m.last<s.day);
   if(!m)return null;

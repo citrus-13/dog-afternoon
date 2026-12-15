@@ -2,7 +2,7 @@ import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,la
 import {drawHouse} from './town-houses.js?v=release10';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {stage,activeSpots,wish} from './town-state.js?v=flock24';
+import {stage,activeSpots,wish} from './town-state.js?v=whistle26';
 import {landscape,precipitation} from './town-weather.js?v=release10';
 
 import {beaconRoute,guides} from './town-story.js?v=hearth12';

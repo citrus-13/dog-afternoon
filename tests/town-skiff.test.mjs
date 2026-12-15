@@ -240,3 +240,85 @@ test('drawing preserves player colors and scarves, stays inside every edge, and 
   assert.equal(play(a),play(b));assert.equal(render(a),render(b));
   assert.equal(a.misses,b.misses);
 });
+
+const warned=game=>game.hint.includes('前方有障碍');
+const alertPixels=game=>pixels(game).filter(p=>p[0]==='#f4c985');
+
+test('trained dogs warn once before reef and log impacts, leaving time to steer',()=>{
+  for(const level of [0,1,2])for(const skill of [1,2])for(const obstacle of ['reef','log']){
+    const events=[],game=skiffGame({level,training:{skill},reduced:true,signal:k=>events.push(k)});
+    if(obstacle==='log')row(game,56,132);
+    events.length=0;
+    tap(game,{x:202,y:obstacle==='log'?132:96});
+    until(game,()=>warned(game),3);
+    assert.equal(game.misses,0);assert.equal(game.controls[2].label,'停船');
+    assert.equal(alertPixels(game).length,4,'a steady, hand-drawn alert accompanies the accessible hint');
+    assert.equal(events.filter(k=>k==='sniff').length,1);
+    const lead=until(game,()=>game.misses===1,3);
+    assert.ok(lead>=.5,`warning gives steering time: ${lead}s`);
+    assert.equal(events.filter(k=>k==='sniff').length,1,'one soft signal for a continuous approach');
+    assert.equal(game.count,0,'the warning does not steer or award a star');
+    assert.equal(alertPixels(game).length,0);
+  }
+});
+
+test('safe routes stay quiet and steering away clears a trained dog warning',()=>{
+  for(const level of [0,1,2])for(const skill of [1,2]){
+    const events=[],game=skiffGame({level,training:{skill},signal:k=>events.push(k)});
+    row(game,56,81);events.length=0; // Discard the existing anchored, distant-star nudge.
+    row(game,202,81);
+    assert.equal(events.filter(k=>k==='sniff').length,0);
+    assert.equal(alertPixels(game).length,0);assert.equal(game.misses,0);
+    const retry=skiffGame({level,training:{skill}});
+    tap(retry,{x:202,y:96});until(retry,()=>warned(retry));
+    row(retry,56,81);
+    assert.equal(warned(retry),false);assert.equal(alertPixels(retry).length,0);
+    row(retry,202,81);assert.equal(retry.misses,0);catchAtRest(retry);
+  }
+  for(const training of [undefined,{skill:0},null,{skill:NaN},{skill:1.5}]){
+    const game=skiffGame({training});tap(game,{x:202,y:96});
+    until(game,()=>game.misses===1);
+    assert.equal(warned(game),false);assert.equal(alertPixels(game).length,0);
+  }
+});
+
+function stopBeyondStar(game,gap){
+  row(game,56,81);row(game,202,81);
+  const p=pixels(game).find(p=>p[0]==='#ffe3a0'&&p[3]===3&&p[4]===11);
+  assert.ok(p,'the active star is visible');
+  row(game,p[1]+1-gap,p[2]+5);
+}
+
+test('skill two visibly reaches a nearby star only at rest and still needs the timed tap',()=>{
+  const trained=skiffGame({training:{skill:2},reduced:true}),untrained=skiffGame({training:{skill:1},reduced:true});
+  for(const game of [trained,untrained])stopBeyondStar(game,21);
+  assert.notEqual(render(trained),render(untrained),'the extra reach has a visible held pose');
+  advance(trained,5);advance(untrained,5);
+  assert.equal(trained.count,0);assert.equal(untrained.count,0,'waiting never collects automatically');
+  tap(untrained,nativePaw(untrained));assert.match(untrained.hint,/还远/);
+  catchAtRest(trained);assert.equal(trained.misses,0);
+
+  const early=skiffGame({training:{skill:2}});stopBeyondStar(early,21);
+  tap(early,nativePaw(early));assert.match(early.hint,/没捞住/);
+  assert.equal(early.count,0);assert.equal(early.misses,1,'training preserves the catch window');
+
+  const moving=skiffGame({training:{skill:2}});stopBeyondStar(moving,21);
+  tap(moving,{x:213,y:96});tap(moving,nativePaw(moving));
+  assert.equal(moving.count,0);assert.equal(moving.misses,0);
+  assert.notEqual(moving.controls[2].label,'停船','a moving paw tap only anchors');
+});
+
+test('extra reach stops at 23 pixels and keeps all dog breeds inside the canvas',()=>{
+  for(const breed of ['hana','puff','corgi','bear'])for(const gap of [22,24]){
+    const game=skiffGame({pet:{breed},training:{skill:2},reduced:true});
+    stopBeyondStar(game,gap);pixels(game);
+    if(gap===22){
+      until(game,()=>game.hint.startsWith('星圈亮了'));tap(game,nativePaw(game));
+      for(let i=0;i<40;i++){game.update(1/60);pixels(game);}
+      assert.equal(game.count,1);assert.equal(game.misses,0);
+    }else{
+      advance(game,3);tap(game,nativePaw(game));
+      assert.equal(game.count,0);assert.equal(game.misses,1);assert.match(game.hint,/还远/);
+    }
+  }
+});
