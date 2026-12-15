@@ -2,7 +2,7 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=run28';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=tide33';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
@@ -87,7 +87,8 @@ export function panel(kind,s,i,now,canSave){
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('year','diary','明年也坐这里')+'</div>'+
       button('grow','paw','等我一下',Math.min(6,(s.grow?.chapter||0)+1)+' / 6','row primary')+
       button('dailyPack','daisy','今日小队','一起出发')+
-      button('story','keepsake-boat','灯塔来信',s.story?.endings?'灯塔已点亮':(1+(s.story?.chapter||0))+' / 7')+
+      button('story','keepsake-boat',s.story?.chapter===7?'小满回家':'灯塔来信',s.story?.chapter===7?(s.story.bay?.path.length||0)+' / 6':(1+(s.story?.chapter||0))+' / 7')+
+      button('bayMap','paw','双犬栈桥','十二关 · 每日巡湾')+
       button('heart','paw','心事簿','陪伴的回忆')+
       button('album','diary','爪印相册',Object.keys(s.life.cards).length+' / 6','row primary')+
       adventure(s)+

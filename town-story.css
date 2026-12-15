@@ -6,7 +6,7 @@
 #storyMail.unread:after{content:'';position:absolute;right:-4px;top:-3px;border:2px solid #713a26;width:10px;height:10px;border-radius:50%;background:#fd7356;box-shadow:0 0 0 2px var(--cream)}
 @keyframes deliver{0%,7%,14%,100%{transform:translateY(0)}4%,10%{transform:translateY(-3px)}}
 #visitBar:not([hidden])~#storyMail{top:calc(var(--top) + 129px)}
-#updateGame:not([hidden])~#storyMail{display:none}
+#updateGame:not([hidden])~#storyMail span{display:none}
 .inside #storyMail,#hud[hidden]~#storyMail,.embedded #storyMail{display:none}
 body:not(.inside,.hunting,.lighting) #letterNext{display:none}
 #letterNext{font-size:14px;min-height:42px;padding:0 12px;top:calc(var(--top) + 58px);background:#ffde83}
@@ -38,3 +38,28 @@ body:not(.inside,.hunting,.lighting) #letterNext{display:none}
  .letterPaper p{font-size:14px;line-height:1.45}
 }
 @media (prefers-reduced-motion:reduce){#storyMail.unread canvas{animation:none}}
+
+.bayGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.bayGrid .row{flex-direction:column;gap:2px;min-height:63px;font-size:14px}
+.bayGrid .starred,.letterPaper .resume{background:#ffdf86}
+.bayGrid small{color:#92572b}
+.pierPlay{display:grid;gap:9px}
+.pierPlay canvas{width:100%;height:auto;cursor:pointer;pointer-events:auto;touch-action:none;user-select:none;outline-offset:1px;box-shadow:0 0 0 2px var(--rim);border-radius:8px}
+.pierPlay .row{min-width:0;text-align:center;justify-content:center;min-height:44px;padding:5px;font-size:15px}
+.pierTeam,.pierTools,.pierFoot{display:grid;align-items:center;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pierFoot{grid-template-columns:1fr 1fr}
+.pierFoot .row:not(.primary){background:none;border:none;box-shadow:none;font-size:14px;color:#764125}
+.pierTeam{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.pierTeam b{min-width:68px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+.pierTeam .row{font-size:14px;overflow-wrap:anywhere;line-height:1.15;background:#ffded0;color:#912e1c;box-shadow:inset 0 -3px #f2b391}
+.pierTeam .row:last-child{background:#d3edf9;color:#235379;box-shadow:inset 0 -3px #9dcadc}
+.pierTeam [aria-pressed=true]{border-color:currentColor;outline:2px solid currentColor;outline-offset:-1px}
+.pierHelp{min-height:21px;text-align:center;color:#663c23;font-size:14px;overflow-wrap:anywhere}
+.pierTools button:disabled{opacity:.55}
+@media(max-height:700px){.pierPlay{gap:7px}.pierPlay canvas{width:min(100%,52dvh);justify-self:center}}
+@media(max-height:510px) and (min-width:580px){
+ dialog.wood:has(.pierPlay){max-width:min(690px,95vw)}
+ .pierPlay{grid-template-columns:min(46%,78dvh) 1fr;column-gap:13px;align-items:center}
+ .pierPlay canvas{grid-column:1;grid-row:1 / span 4;width:100%}
+ .pierPlay>:not(canvas){grid-column:2}
+}

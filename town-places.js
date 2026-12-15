@@ -1,20 +1,21 @@
+import {keeper} from './town-homecoming-art.js?v=tide33';
 import {treasures} from './town-growing.js?v=snout14';
 import {drawDen,drawToy} from './town-den.js?v=snout14';
 import {heartCue,touchCue} from './town-heart.js?v=run28';
 import {preference} from './town-bond.js?v=snout14';
 import {ballFlight,ballAt,toyStart,returnSpot,landingPoint} from './town-fetch.js?v=release10';
 import {drawPark,drawObstacle} from './town-park.js?v=release10';
-import {beaconRoute} from './town-story.js?v=hearth12';
+import {beaconRoute} from './town-story.js?v=tide33';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawDog} from './town-dogs.js?v=release10';
 import {drawItem} from './town-items.js?v=release10';
-import {heart} from './town-art.js?v=run28';
+import {heart} from './town-art.js?v=tide33';
 import {precipitation} from './town-weather.js?v=release10';
 import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=snout14';
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=run28';
+import {icons,icon} from './town-ui.js?v=tide33';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -82,6 +83,7 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
   const dressed=()=>({...get().life.pet,crown:get().life.crown});
   const c=document.createElement('canvas');c.width=480;c.height=520;
   const p=c.getContext('2d',{alpha:false});p.imageSmoothingEnabled=false;
+  let companion=null;
   let zone='',d,guest,party,blown,food=0,aim=false,target=null,toy=null,motion=null,fx=[],t=0,round=null,pressed=null;
   let w=0,h=0,loading=false,token=0,digId=-1;
   let idleAt=0,idleTurn=0,ambient=false,lastStroke=-10,wishCueDay=-1,heartCueDay=-1,recall=null;
@@ -140,13 +142,14 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     d={x:240,y:294,pose:'idle',dir:'down',look:0,lean:0};idleAt=t+9;idleTurn=0;ambient=false;
     scene.hidden=tools.hidden=!name;
     document.body.classList.toggle('inside',!!name);
+    companion=name==='home'&&visitor===keeper?{pet:keeper,x:180,y:280,dir:'right',pose:'idle',tapped:-10}:null;
     if(!name)return;
     size();meals=bowls[dogId()];food=meals.state().inBowl;
     toolsFor();
     if(zone==='home'){
       d.y=288;label();
       if(!visitor&&!visiting()&&!birthdayToday(get(),new Date()))greet();
-      if(visitor){if(!visiting())change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visiting()?'一起做客啦':visitor.name+'来串门啦');}
+      if(visitor){if(!visiting()&&!companion)change('host',{pal:visitor.breed?visitor:{...visitor,breed:visitor.id,scarf:visitor.id}});toast(visiting()?'一起做客啦':visitor.name+'来串门啦');}
       else if(birthdayToday(get(),new Date()))toast('今天是'+get().life.pet.name+'的生日！');
     }else if(zone==='coast'){
       $('#placeLabel').textContent='贝壳湾';toast('点闪光的沙堆，和狗狗一起寻宝');
@@ -533,6 +536,12 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
     }
     if(aim){cancelRecall();fetchBall(true,pt);return;}
     if(highFive(pt,e.pointerType==='touch'))return;
+    if(companion&&!toy&&dist(pt,{x:companion.x,y:companion.y-14})<19&&!touchRegion(pt,d,scale())){
+      companion.tapped=t;signal('paw',e.pointerType==='touch');
+      fx.push({id:'heart',start:t,x:companion.x,y:companion.y-31});
+      if(!target&&!motion){d.dir=companion.x<d.x?'left':'right';play('bow',.85);}
+      return;
+    }
     const invitation=fx.find(a=>a.id==='wish'&&t-a.start<4&&dist(pt,a)<15);
     if(invitation){
       const wish=dailyAdventure(get());
@@ -635,6 +644,25 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       p.fillRect(x+sign*(r-3)-1,y-8,2,2);
     }
   }
+  // 小满 reacts to the ball and mirrors a raised paw. Walking to the
+  // second cushion takes time, even if the player reaches the mat first.
+  function drawCompanion(dt){
+    const pal=companion,rest=d.pose==='sleep'||target?.x===305&&target.y===226;
+    const dest=rest?{x:261,y:226}:{x:d.x<219?298:180,y:280};
+    if(quietMotion())Object.assign(pal,dest);
+    if(move(pal,dest,dt,86)){
+      const gaze=toy?ball.x:d.x;
+      pal.dir=gaze>pal.x?'right':'left';
+      if(rest&&d.pose==='sleep'){pal.pose='sleep';pal.dir='left';}
+      else if(t-pal.tapped<1.5){pal.pose=t-pal.tapped<.4?'bow':'happy';pal.dir='down';}
+      else if(motion?.paw){pal.pose='paw';pal.dir='down';pal.lean=-motion.paw.side;}
+      else if(toy||aim)pal.pose=toy?.phase==='drop'?'happy':'bow';
+      else if(d.pose==='happy'||pressed?.kind==='pet')pal.pose='happy';
+      else pal.pose=t%7>5?'sniff':'idle';
+      if(pal.pose!=='paw')pal.lean=0;
+    }
+    pup(p,pal,quietMotion()?0:t+.25,0,1.15);
+  }
   function track(){
     const age=round?t-round.start:0,run=round?.run;
     const opponent=guest||friends[0];
@@ -683,7 +711,8 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
             if(keeps&(1<<i)){const x=i*18-45;drawItem(p,item,237+x,170-Math.round(x*x/300));}
           });
         }
-        if(guest||party){
+        if(companion&&!party)drawCompanion(dt);
+        else if(guest||party){
           const attendees=party?(guest?[guest,...friends.filter(f=>f.id!==guest.id)].slice(0,3):friends):[guest];
           attendees.forEach((f,i)=>{
             const x=[180,295,240][i],y=[280,281,352][i];
@@ -750,5 +779,5 @@ export function places({get,change,toast,popup,homeGift,close,visiting,storage,s
       g.drawImage(c,448,0,32,520,left+480,top,left+1,520);
     }
   }
-  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;if(v)cancelRecall();}};
+  return {enter,frame,perform,live,size,clearContact,where:()=>zone,refreshFood:()=>{food=meals.state().inBowl;},setGuest:v=>{guest=v;companion=null;if(v)cancelRecall();}};
 }

@@ -2,10 +2,12 @@ import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,la
 import {drawHouse} from './town-houses.js?v=release10';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {stage,activeSpots,wish} from './town-state.js?v=run28';
+import {stage,activeSpots,wish} from './town-state.js?v=tide33';
 import {landscape,precipitation} from './town-weather.js?v=release10';
 
-import {beaconRoute,guides} from './town-story.js?v=hearth12';
+import {beaconRoute,guides} from './town-story.js?v=tide33';
+import {keeper} from './town-homecoming-art.js?v=tide33';
+import {keeperSpot,quietEnding,starCount,homePath} from './town-bay.js?v=tide33';
 import {drawBeacon} from './town-story-art.js?v=hearth12';
 const {floor,round,sin,cos,abs}=Math;
 function surface(w,h){
@@ -317,6 +319,22 @@ export function painter(canvas){
       });
     }
     if(s.story?.endings)add(258,()=>drawBeacon(g,373,258,{lit:true,route:beaconRoute(s.story),time:t}));
+    if(s.story?.endings&&s.story.bay){
+      const b=s.story.bay,{x,y}=keeperSpot(b),home=homePath(b);
+      add(y,()=>{
+        if(home&&quietEnding(home)){
+          rect(g,x-15,y-4,30,7,'#405e77');rect(g,x-14,y-3,28,5,'#79adc1');
+          for(let k=-13;k<14;k+=6)rect(g,x+k,y+1,3,2,'#d7e2cc');
+        }else if(home){
+          rect(g,x-15,y-21,2,20,'#724633');rect(g,x-15,y-21,8,2,'#925531');
+          rect(g,x-11,y-19,4,5,'#ffb539');rect(g,x-12,y-15,6,2,'#ffe774');rect(g,x-10,y-13,2,1,'#875126');
+        }
+        shadow(g,x,y,10,3);
+        drawDog(g,keeper.breed,x,y,{dir:'right',time:ambient,scarf:keeper.scarf,pet:{...keeper,crown:starCount(b)===12},
+          pose:home&&night>.55?'sleep':ambient%6>4.8?'paw':'idle'});
+        if(!home||b.reply)sparkle(g,x-6,y-32,ambient);
+      });
+    }
     for(const [i,p] of s.plots.entries())if(p){
       const {x:u,y:v}=beds[i],level=stage(p,now);
       if(p.watered)oval(g,u,v-3,10,6,'#7d4630');

@@ -1,31 +1,34 @@
 import {railway} from './town-rail-ui.js?v=coast30';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
-import {dailyVault,nativeCheckpoint} from './town-vault.js?v=run28';
+import {dailyVault,nativeCheckpoint} from './town-vault.js?v=tide33';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=run28';
-import {painter,darkness} from './town-art.js?v=run28';
-import {panel,icons,icon,atlas} from './town-ui.js?v=run28';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=tide33';
+import {painter,darkness} from './town-art.js?v=tide33';
+import {panel,icons,icon,atlas} from './town-ui.js?v=tide33';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=snout14';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=run28';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=tide33';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
-import {places} from './town-places.js?v=run28';
+import {places} from './town-places.js?v=tide33';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=run28';
-import {localProfile,activeKey} from './town-session.js?v=run28';
+import {accounts} from './town-accounts.js?v=tide33';
+import {localProfile,activeKey} from './town-session.js?v=tide33';
 import {initInstall,installPanel} from './town-install.js?v=coast32';
-import {hiding} from './town-hide.js?v=run28';
+import {hiding} from './town-hide.js?v=tide33';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
 
 import {lights} from './town-lights.js?v=hearth12';
-import {page} from './town-story.js?v=hearth12';
-import {letterPage,paintLetter,drawMail} from './town-letters.js?v=hearth12';
+import {mission,duty,keeperSpot} from './town-bay.js?v=tide33';
+import {keeper} from './town-homecoming-art.js?v=tide33';
+import {pierMarkup,mountPier} from './town-pier-ui.js?v=tide33';
+import {page} from './town-story.js?v=tide33';
+import {letterPage,paintLetter,drawMail} from './town-letters.js?v=tide33';
 import {porch} from './town-porch.js?v=run28';
 import {parseInterior,shareInterior} from './town-furnish.js?v=snout14';
 import {markName} from './town-post.js?v=snout14';
@@ -108,18 +111,19 @@ const social=socialUI({get:()=>state,popup:(title,html)=>popup(title,html,true),
 let guestRoom=null;
 const porchUI=porch({get:()=>state,change,popup,body,close,toast,enter,inside,visiting:()=>visiting?letter:null,
   visit:incoming=>{letter=incoming;acceptLetter();},share:showShare,icon,signal,reduce:reduced.matches});
-let paper=null,bookTime=0,lightTurn=0;
+let pierPlay=null,paper=null,bookTime=0,lightTurn=0;
 const glow=lights({root:$('#lights'),get:()=>state,signal,finish(){
   const ok=change('lights',{turn:lightTurn,count:3});
   lightTurn=state.story.games;
   if(ok)signal('found');
   const q=page(state);
-  $('#lights .lightsHome').textContent=rail.returning()?'回车站':q.ready&&q.event==='lights'?(q.after?'看明信片':'继续拆信'):'回到小镇';
+  $('#lights .lightsHome').textContent=rail.returning()?'回车站':state.story.bay.reply?'读小满的回信':q.ready&&q.event==='lights'?(q.after?'看明信片':'继续拆信'):'回到小镇';
 },exit:win=>{
   const q=page(state);
   leaveLights();
   if(win&&rail.returning())rail.open(rail.returning());
-  else if(win&&q.ready&&q.event==='lights')readLetter();
+  else if(win&&state.story.bay.reply)readLetter('keeper');
+  else if(win&&q.ready&&q.event==='lights')readLetter(q.after?'post':'story');
 }});
 function leaveLights(){
   glow.leave();document.body.classList.remove('lighting');
@@ -135,11 +139,12 @@ function storyHud(){
   mail.hidden=visiting||dashboard;
   const train=$('#railStop');
   train.hidden=mail.hidden;rail.hud(train);
-  mail.classList.toggle('unread',p.ready||(!p.high&&p.chapter===0)||(q.after&&!q.done));
+  const reply=p.bay.reply;
+  mail.classList.toggle('unread',reply||p.ready||(!p.high&&p.chapter===0)||(q.after&&!q.done));
   const tag=mail.querySelector('span');
-  tag.textContent=p.ready?'拆信':q.after&&!q.done?'新来信':!p.high?'灯塔来信':'';
+  tag.textContent=reply?'读回信':p.ready?'拆信':q.after?p.bay.path.length<6?'小满回家':'巡湾':!p.high?'灯塔来信':'故事';
   tag.hidden=!tag.textContent;
-  drawMail(mail.querySelector('canvas'),p.ready||q.done);
+  drawMail(mail.querySelector('canvas'),reply||p.ready||q.done);
   const next=$('#letterNext');
   const here=hide.live()?q.event==='found':inside.live()&&
     ({coast:['shore'],home:['paw','ball','nap'],park:['race']}[inside.where()]||[]).includes(q.event);
@@ -148,8 +153,24 @@ function storyHud(){
   if(back&&!visiting&&!dashboard&&(hide.live()||inside.live())){
     next.hidden=false;next.textContent='回车站 ›';return;
   }
+  if(!visiting&&!dashboard&&reply&&(hide.live()||inside.live())){
+    next.hidden=false;next.dataset.action='keeper';next.textContent='读回信 ›';return;
+  }
+  if(!back&&q.after)next.dataset.action='post';
   next.hidden=visiting||dashboard||!q.ready||!here;
   next.textContent=q.after?'看明信片':'拆信 ›';
+}
+const storySky=()=>({season:climate.season,night,reduced:reduced.matches});
+function playPier(id){
+  if(visiting||dashboard)return;
+  const m=mission(state,/^\d+$/.test(id)?'practice':id,Number(id));
+  if(!m){readLetter();return;}
+  if(inside.live())inside.enter('');
+  if(hide.live())hide.exit();
+  if(glow.live())leaveLights();
+  $('#toast').classList.remove('show');
+  popup((m.kind==='daily'?'巡湾 · ':'')+m.board.name,pierMarkup(m));
+  pierPlay=mountPier(body,m,{get:()=>state,change,sky:storySky,signal,reduced:reduced.matches});
 }
 function readLetter(view='story',which=0){
   if(visiting||dashboard){toast('回自己的小镇再拆信吧');return;}
@@ -161,15 +182,28 @@ function readLetter(view='story',which=0){
   popup(data.title,data.body);
   paper={...data,canvas:$('#postcard'),step:state.story.chapter};
   mode='story';
-  paintLetter(paper.canvas,state,paper,t);
+  paintLetter(paper.canvas,state,paper,t,storySky());
 }
 function advanceBook(type,id){
   const n=Number(id),p=state.story;
   if(visiting||dashboard)return;
-  if(['story','archive','memory','ending','stamp','branch'].includes(type)){
+  if(['story','archive','memory','ending','stamp','branch','lit','keeper','keepsake','souvenir','post','bayMap'].includes(type)){
     readLetter(type,n);return;
   }
   if(mode!=='story'||paper?.step!==p.chapter){readLetter();return;}
+  if(type==='keeperVisit'&&p.bay.endings.some(Boolean)){enter('home',keeper);return;}
+  if(type==='bayAgain'||type==='bayPlan'||type==='bayNext'){
+    const task=duty(state,n);
+    if(!paper.receipt||!change(type,{...paper.receipt,choice:n})||type!=='bayPlan'||!task){readLetter('keeper');return;}
+    if(task.action==='pier')playPier('keeper');else playErrand(task.action,keeper);
+    return;
+  }
+  if(type==='storySprint'){
+    rail.open('sprint');
+    const back=body.querySelector('.rtBack');
+    if(back){back.removeAttribute('data-rail');back.dataset.action='story';back.textContent='‹ 回到故事';}
+    return;
+  }
   if(type==='restLights'){
     if(change(type,{chapter:p.chapter,resting:n===1}))signal('pick');
     readLetter('archive');return;
@@ -178,21 +212,17 @@ function advanceBook(type,id){
     if(change(type,{chapter:p.chapter,route:n}))signal('pick');
     readLetter();return;
   }
-  if(type==='bell'){
-    if(change('bell',{chapter:p.chapter,step:n})){
-      signal(p.chapter===7?'found':'paw');
-      if(p.chapter===7){readLetter('lit',p.route);return;}
-    }
-    readLetter();return;
-  }
   const q=page(state);
   if(q.ready||!q.action){readLetter();return;}
-  const a=q.action;
+  playErrand(q.action);
+}
+function playErrand(a,guest){
   if(a==='toyRun'||a==='fiveRun'||a==='napRun'){
-    enter('home');
+    enter('home',guest);
     inside.perform(a==='toyRun'?'toy':a==='fiveRun'?'five':'nap');
     if(a==='fiveRun')toast('碰一碰亮起来的小爪子');
-  }else clickAction(a);
+  }else if(a==='park'&&guest)enter('park',guest);
+  else clickAction(a);
 }
 
 let paired=false,allowed=false;
@@ -339,7 +369,7 @@ function stop(){
   goal=action=null;path=[];hero.pose='idle';
 }
 function leavePanel(inSocial=false){
-  rail.leave();growth.leave();letters.leave();if(!inSocial)social.leave();
+  pierPlay=null;rail.leave();growth.leave();letters.leave();if(!inSocial)social.leave();
 }
 function close(){leavePanel();if(dialog.open)dialog.close();mode='';$('#machine').hidden=true;}
 function popup(title,html,inSocial=false){
@@ -528,7 +558,8 @@ function clickAction(command){
     if(type==='letters')letters.open();else social.open();
     return;
   }
-  if(['story','storyGo','storyTurn','otherRoute','bell','archive','stamp','memory','ending','branch','restLights'].includes(type)){
+  if(type==='pier'){playPier(id);return;}
+  if(['story','storyGo','storyTurn','otherRoute','lit','keeper','keepsake','souvenir','keeperVisit','bayAgain','bayPlan','bayNext','post','bayMap','storySprint','archive','stamp','memory','ending','branch','restLights'].includes(type)){
     advanceBook(type,id);return;
   }
   if(['grow','pack','dailyPack','nose','year','ramble','albumScents'].includes(type)){
@@ -678,6 +709,7 @@ function hotspots(){
     });
     npcs.forEach((p,i)=>add(p.id,p.name,p,34,state.given[p.id]?32:59,state.given[p.id]?-15:-29,()=>visit(i)));
     for(const i of activeSpots(state))add('spot'+i,'挖宝 '+(i+1),spots[i],27,26,-6,()=>go(spots[i],'dig',i));
+    if(!visiting&&state.story.endings)add('keeper','小满 · 守塔犬',keeperSpot(state.story.bay),31,33,-14,()=>readLetter('keeper'));
     if(company)add('visitor',company.pet.name+' · 做客',company,30,30,-15,()=>showShare());
     if(hero.scent)add('nose','闻见你 · '+hero.scent.name,hero,39,26,-52,()=>hero.scent?.known?growth.walk(hero.scent.who):growth.nose());
     add('hana',state.life.pet.name,hero,29,29,-15,()=>show('hana'));
@@ -818,14 +850,14 @@ function frame(ms){
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
-  if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);}
+  if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);pierPlay?.frame(dt);}
   // A direct game link can open before the first world frame, and changing
   // orientation clears the canvas. Repaint the frozen scene once in either case.
-  const playing=dialog.open&&rail.playing();
+  const playing=dialog.open&&(rail.playing()||!!pierPlay);
   if(playing&&!backdropDirty){requestAnimationFrame(frame);return;}
   backdropDirty=false;
   if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
-    paintLetter(paper.canvas,state,paper,t);bookTime=t;
+    paintLetter(paper.canvas,state,paper,t,storySky());bookTime=t;
   }
   if(glow.live()){
     glow.frame(dt);requestAnimationFrame(frame);return;
@@ -890,6 +922,8 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
 }
 else if(['rail','play','jobs','book','cup','training','sprint','pasture','disc','skiff','echo','promise'].includes(args.get('place')))clickAction('rail:'+args.get('place'));
 else if(['letters','mail','account'].includes(args.get('place')))clickAction(args.get('place'));
+else if(args.get('place')==='pier')readLetter('bayMap');
+else if(args.get('place')==='story')readLetter();
 else if(args.get('place')==='dog')clickAction('editor');
 else if(args.get('place')==='home')enter('home');
 else if(['nose','walk','year'].includes(args.get('place')))growth[args.get('place')]();

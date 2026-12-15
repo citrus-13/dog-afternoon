@@ -1,4 +1,4 @@
-import {readTown,key as townKey} from './town-state.js?v=run28';
+import {readTown,key as townKey} from './town-state.js?v=tide33';
 import {STORAGE_KEY as careKey} from './care.js?v=match-1';
 
 const MAX_BYTES=60000, dogIds=['sheepdog','town_pet'];

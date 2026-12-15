@@ -1,5 +1,5 @@
 // Encrypted portable snapshots. No credentials, original photos or device settings.
-import {decodeSave} from './town-backup.js?v=run28';
+import {decodeSave} from './town-backup.js?v=tide33';
 import {readEntries} from './town-journal.js?v=safe20';
 
 const utf8=new TextEncoder(),format='tail-town-vault-1';

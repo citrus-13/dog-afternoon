@@ -2,7 +2,7 @@ import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release1
 import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=snout14';
 
 import {readRail,railAction,observeRail} from './town-rail.js?v=run28';
-import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
+import {readStory,storyAction,observe} from './town-story.js?v=tide33';
 import {readHeart,rememberHeart} from './town-heart.js?v=run28';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
 import {readInterior,furnishAction} from './town-furnish.js?v=snout14';
@@ -141,7 +141,7 @@ function apply(s,a,t){
       if(result?.ok)return result;
       return;
     }
-    case 'restLights':case 'lights':case 'bell':case 'storyTurn':case 'otherRoute':
+    case 'bayAgain':case 'bayPlan':case 'bayNext':case 'pierMove':case 'restLights':case 'lights':case 'bell':case 'storyTurn':case 'otherRoute':
       return storyAction(s,a);
     case 'wear':
       if(!scarfReady(s,id))return;
