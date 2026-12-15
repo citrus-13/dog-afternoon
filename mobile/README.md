@@ -49,10 +49,12 @@ Android Apple 的插件流程会临时创建原生 Firebase 会话；桥接在�
 
 手动运行 Mobile beta 工作流可生成 Android Release APK、AAB 和 iPhone 模拟器截图。工作流使用只读仓库权限。Android-unsigned 中的两个文件须由发行方在本机签名。Android-beta 中的 smoke 包只用于模拟器验证，使用一次性签名，不能用于分发或覆盖安装。卸载前请导出存档并保存在私人位置，安装后再导入。iOS 模拟器运行结果仅用于开发验收。另一个独立任务用 iphoneos SDK 构建 arm64 版本并检查包内资源。CI 产物为未签名 IPA，无法直接安装。用 Xcode 登录账号并选定开发团队后可给自己的设备签名。
 
+Google 版从 main 手动选择 `google_login`。此开关只读取仓库 Actions 的 `TOWN_IOS_CLIENT_B64` 和 `TOWN_ANDROID_CLIENT_B64`，分别为上述两份 Firebase 公开客户端文件的 Base64 编码。新版配置须匹配应用标识、Firebase 项目和签名指纹。请勿在这里放入服务账号、签名文件、OAuth 密钥或口令。Google 选项默认关闭，缺少配置时显式启用会停止构建。签名包覆盖升级测试会在离线模拟器里核对邮箱和 Google 按钮，不会选择账号。真机应另外检查系统授权、回调、重启和云端恢复。
+
 应用标识暂定为 `io.github.citrus13.tailtown`，上架前需确定发行主体、应用标识、发布签名和隐私申报，再做真机验证。
 
 ## 跨平台存档演练
 
-手动运行 Native account handoff 工作流。Android 测试包用游戏表单注册隔离邮箱，验证后绑定游客的狗和日记。强停重启后，工作流仅转移 demo-tail-town 模拟器的 Auth 和 Firestore 数据。全新 iPhone 模拟器从登录、预览到确认恢复，再冷启动并打开回忆册。两个系统各有独立的本机存储，测试还会单独读回模拟数据库。该工作流使用合成档案。它不会访问生产账号、执行真实邮件发送、使用发行签名或验证真机。
+手动运行 Native account handoff 工作流。按 source 选择 Android 或 iPhone，发起端用游戏表单注册隔离邮箱，验证后绑定游客的狗和日记。强停重启后，工作流仅转移 demo-tail-town 模拟器的 Auth 和 Firestore 数据。另一平台的空白模拟器从登录、预览到确认恢复，再冷启动并打开回忆册。接收端用错误密码确认删除会被拒绝，然后用正确的测试密码注销，检查本机与模拟后台已清理，旧登录失效，空标记仍在。两个系统各有独立的本机存储，测试还会单独读回模拟数据库。该工作流使用合成档案。它不会访问生产账号、执行真实邮件发送、使用发行签名或验证真机。
 
 测试工具只在临时生成的模拟器应用中替换启动入口、限制网络到回环端口并移除生产配置。安卓调试包通过 adb reverse 访问本机模拟器。发布包保留严格的 HTTPS 限制，不含测试入口和探针。原生工程如需再次执行 cap sync，随后请用同一配置运行 node scripts/configure-auth.mjs finalize --source /absolute/path/to/dog-afternoon 和 node scripts/check.mjs，检查两个系统的登录方式没有串用。

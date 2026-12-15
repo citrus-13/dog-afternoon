@@ -91,6 +91,20 @@ wait_for_game return
 tap 975 224 room
 tap 180 2200 stroke
 tap 108 386 heart
+# Verify the released app's own login choices, without entering credentials
+# or sending real player traffic through a hosted device.
+if [[ -f "$previous" ]];then
+  device shell am force-stop "$app"
+  device shell am start -W -n "$app/.MainActivity"
+  wait_for_game before-account
+  tap 106 576 account
+  device shell uiautomator dump /sdcard/tailtown-login.xml
+  device exec-out cat /sdcard/tailtown-login.xml > login.xml
+  grep -Fq '使用 Google 登录' login.xml
+  grep -Fq '邮箱登录' login.xml
+  if grep -Fq '使用 Apple 登录' login.xml; then exit 1;fi
+  echo 'Verified Google and email buttons in the distribution APK. No identity selected.'
+fi
 device shell pidof "$app"
 device logcat -d -s Capacitor/Console:E AndroidRuntime:E | tail -15
 if device logcat -d -s Capacitor/Console:E | grep -F 'Error injecting safe area CSS'; then exit 1;fi
