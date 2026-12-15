@@ -4,7 +4,7 @@ let update=null,onUpdate=()=>{},beforeReload=()=>{},reloading=false;
 const standalone=()=>launched||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const $=q=>document.querySelector(q);
 const iOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const release='1.3.3';
+const release='1.4.0';
 const title='尾巴镇 · '+release;
 const apk='https://github.com/citrus-13/dog-afternoon/releases/download/v'+release+'-beta.1/TailTown-'+release+'.apk';
 const mobile=()=>iOS()||/Android/.test(navigator.userAgent);

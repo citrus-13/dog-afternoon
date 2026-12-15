@@ -64,7 +64,7 @@ test('hide-and-seek migrates old saves, protects progress and only rewards once 
 });
 test('public entry ships versioned scenes and no beta messaging or automatic reload',()=>{
   const file=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-  assert.match(file('town.html'),/town\.js\?v=rail22/);
+  assert.match(file('town.html'),/town\.js\?v=line23/);
   assert.match(file('town-cache.js'),/town-hide\.js\?v=rail22/);
   assert.match(file('town-cache.js'),/town-feedback\.js\?v=rail22/);
   assert.doesNotMatch(file('town-install.js')+file('town.html'),/内测/);
