@@ -34,6 +34,11 @@ function explain(err){return errors[err?.code]||'操作未完成，本机进度�
 export function accounts({slot,popup,syncPosition,toast,letters,vault}){
   let api,loading,user,working=false,mode='home',files=[],pending=null,updateTimer,writing,conflict=false,authEpoch=0,readEpoch=0;
   let erasing=false,backups=[],folderInfo='';
+  // Firebase connect() can finish before its first persisted identity callback.
+  // Mail opened by URL must wait for that callback on an existing account.
+  let ready;
+  const initialAuth=new Promise(resolve=>{ready=resolve;});
+  const waitForSession=()=>slot?.id&&loading&&!authEpoch?initialAuth:null;
   const session=()=>!erasing&&owns()&&localStorage.getItem(activeKey)===slot.id&&api?.user?.()?.uid===slot.id?api.session(slot.id):null;
   const authMethod=()=>user?.providerData?.map(p=>p.providerId.split('.')[0]).find(id=>id==='password'||providerReady(id));
   let status=slot?.id?'检查云存档…':'游客 · 本机保存';
@@ -116,13 +121,13 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
   }
   function start(){
     if(!loading)loading=connect((u,client)=>{
-      api=client;user=u;authEpoch++;readEpoch++;
+      api=client;user=u;authEpoch++;readEpoch++;ready();
       if(slot?.id&&!owns())showStatus('尚未同步 · 请登录原账号');
       if(!slot?.id&&!u)showStatus('游客 · 本机保存');
       if(!slot?.id&&u)showStatus('本机游客进度 · 未绑定');
       if(owns()){checkCloud();letters?.sync();}
       if(root()&&!working&&mode==='home')render();
-    }).catch(err=>{loading=null;throw err;});
+    }).catch(err=>{loading=null;ready();throw err;});
     return loading;
   }
   function render(next='home'){
@@ -429,5 +434,5 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
     if(working)return;
     syncPosition();render();
     if(slot&&cloudEnabled&&!api)start().catch(err=>message(explain(err)));
-  },session};
+  },session,waitForSession};
 }

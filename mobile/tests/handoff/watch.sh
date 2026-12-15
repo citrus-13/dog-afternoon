@@ -24,7 +24,7 @@ else
 fi
 await_state(){
   local target=$1 result='' last='' verified=false
-  for i in {1..100}; do
+  for i in {1..180}; do
     sleep 2
     result=$(state || true)
     if [[ "$result" != "$last" ]]; then echo "Device status: ${result:0:100}";last=$result;fi
@@ -39,6 +39,9 @@ await_state(){
   echo "Did not reach $target"
   return 1
 }
+if [[ "$1" != "$TOWN_SOURCE" ]];then
+  node "$home/tests/handoff/host.mjs" imported
+fi
 launch
 await_state RESTORED
 node "$home/tests/handoff/host.mjs" check

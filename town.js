@@ -1,7 +1,7 @@
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=ink15';
 import {dailyVault} from './town-vault.js?v=home16';
-import {socialUI} from './town-social.js?v=ink15';
+import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
 import {STORAGE_KEY} from './care.js?v=match-1';
@@ -16,7 +16,7 @@ import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
 import {places} from './town-places.js?v=ink15';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=home16';
+import {accounts} from './town-accounts.js?v=mail19';
 import {localProfile,activeKey} from './town-session.js?v=ink15';
 import {initInstall,installPanel} from './town-install.js?v=login18';
 import {hiding} from './town-hide.js?v=snout14';
@@ -91,7 +91,7 @@ const letters=lettersUI({get:()=>state,popup,body,toast,...diary,signal,async do
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }});
 const social=socialUI({get:()=>state,popup:(title,html)=>popup(title,html,true),body,toast,session,signal,
-  account:()=>account?.open(),
+  waitForSession:()=>account?.waitForSession(),account:()=>account?.open(),
   visit(dog){
     if(visiting||dashboard)return;
     if(inside.live())inside.enter('');

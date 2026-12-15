@@ -15,7 +15,8 @@ const colors=['#BF7733','#FCFCF7','#252219'];
 const button=name=>document.querySelector('[data-account="'+name+'"]:not(:disabled)');
 const stage=()=>localStorage.getItem(tag);
 const wait=async (fn,name)=>{
-  const deadline=Date.now()+45000;
+  // Cold WKWebView starts on hosted iOS can outlast the first network call.
+  const deadline=Date.now()+(os==='ios'?110000:45000);
   while(Date.now()<deadline){
     const value=fn();if(value)return value;
     await new Promise(resolve=>setTimeout(resolve,220));
@@ -62,6 +63,19 @@ async function run(){
         await new Promise(resolve=>setTimeout(resolve,1200));
         button('verify')?.click();
       }
+    }
+    if(!source){
+      await report('LOGIN-SUBMITTED');
+      let retried=false;
+      await wait(()=>{
+        if(button('link'))return true;
+        const message=document.querySelector('#accountMessage')?.textContent||'';
+        const submit=document.querySelector('#emailForm button[type=submit]:not(:disabled)');
+        if(submit&&message.includes('网络不稳定')&&!retried){retried=true;submit.click();}
+        else if(submit&&message)throw Error('sign-in-rejected');
+        if(button('verify'))throw Error('import-not-verified');
+      },'verified-session');
+      await report('LOGIN-VERIFIED');
     }
     await click('link');
     if(!source){
@@ -119,6 +133,6 @@ async function review(){
 }
 (new URLSearchParams(location.search).has('review')?review():run()).catch(async e=>{
   const label=String(e.message).replace(/[^a-z0-9-]/gi,'_').slice(0,55);
-  document.body.textContent='FAIL '+label;
+  // Keep the actual screen for diagnosis. This fixture contains synthetic data only.
   await report('FAIL-'+label);
 });

@@ -29,7 +29,7 @@ class Root{
   }
   querySelectorAll(selector){return selector==='button,input'?this.nodes:[];}
 }
-function harness({joined=true,link=true}={}){
+function harness({joined=true,link=true,waitForSession}={}){
   const dog=publicDog({name:'小云',breed:'puff',colors:null,blaze:false,scarf:'puff'}),data=new Map(),writes=[],messages=[],popups=[];
   let pendingRead=null,won=null,login=0;const visits=[],dialog={open:true},db={};
   if(joined)data.set('townProfiles/alice',{v:1,code:codeA,createdAt:at});
@@ -55,7 +55,7 @@ function harness({joined=true,link=true}={}){
   };
   let current={sdk,db,uid:alice};
   const body={root:null,scrollTop:0,contains(root){return this.root===root;},querySelector(selector){return selector==='#townSocial'?this.root:null;}};
-  const api=socialUI({get:()=>({life:{pet:dog},scarf:'puff'}),body,session:()=>current,popup(title,html){popups.push({title,html});body.root=new Root(html,dialog);},
+  const api=socialUI({get:()=>({life:{pet:dog},scarf:'puff'}),body,session:()=>current,waitForSession,popup(title,html){popups.push({title,html});body.root=new Root(html,dialog);},
     toast:message=>messages.push(message),signal(){},account(){login++;},visit:dog=>visits.push(dog),play(_dog,callback){won=callback;}});
   const click=async action=>{
     const node=body.root.querySelector('[data-social-action="'+action+'"]');assert.ok(node,'button exists: '+action);
@@ -69,6 +69,24 @@ function harness({joined=true,link=true}={}){
     replace(){body.root=new Root('<p>different sheet</p>',dialog);},html:()=>body.root.html};
 }
 
+test('a direct mail link waits for saved sign-in and reads the correct friends',async t=>{
+  const auth=deferred(),h=harness({waitForSession:()=>auth.promise});t.after(()=>h.api.leave());
+  h.session(null);const opening=h.api.open();assert.match(h.html(),/正在取来/);assert.doesNotMatch(h.html(),/登录或注册/);
+  h.session(alice);auth.resolve();await opening;assert.match(h.html(),/小麦/);assert.equal(h.writes.length,0);
+});
+test('a late initial identity cannot reopen mail, and a missing identity still offers login',async t=>{
+  for(const action of ['close','replace','missing']){
+    const auth=deferred(),h=harness({waitForSession:()=>auth.promise});t.after(()=>h.api.leave());
+    h.session(null);const opening=h.api.open();
+    if(action==='close')h.api.leave();
+    if(action==='replace')h.replace();
+    if(action!=='missing')h.session(alice);
+    auth.resolve();await opening;
+    assert.doesNotMatch(h.html(),/小麦/);
+    if(action==='missing')assert.match(h.html(),/登录或注册/);
+    else assert.equal(h.popups.length,1);
+  }
+});
 test('social sheet invites explicit opt-in and does not create data just by opening',async t=>{
   const h=harness({joined:false});t.after(()=>h.api.leave());await h.api.open();
   assert.match(h.html(),/开启好友来信/);assert.match(h.html(),/私人日记、照片、邮箱与云存档不会公开/);assert.equal(h.writes.length,0);

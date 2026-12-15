@@ -17,7 +17,7 @@ const errText=error=>({
 // Firestore Lite reads are polled only in this visible sheet. Each response is
 // tied to its account, sheet generation and route so stale work cannot reopen
 // a closed dialog or paint another account's social data.
-export function socialUI({get,popup,body,toast,session,account,visit,play,signal=()=>{}}){
+export function socialUI({get,popup,body,toast,session,waitForSession,account,visit,play,signal=()=>{}}){
   let generation=0,request=0,active=false,root=null,timer=null,context=null,store=null;
   let mine=null,rows=[],dogs=new Map(),history=[],historyKey='',historyLimit=20,view='friends',selected='',found=null,busy=false,status='',playing=0;
   const same=()=>{const s=session();return !!s&&s.uid===context?.uid&&s.db===context?.db;};
@@ -217,6 +217,15 @@ export function socialUI({get,popup,body,toast,session,account,visit,play,signal
   }
   async function open(){
     leave();++playing;context=session();active=true;view='friends';selected='';mine=null;rows=[];dogs.clear();history=[];historyKey='';found=null;status='';
+    const starting=!context&&waitForSession?.();
+    if(starting){
+      const ticket=generation;
+      draw('好友来信',note('正在取来小镇信箱…'));
+      const sheet=root;
+      await starting;
+      if(ticket!==generation||!active||!sheet||sheet!==root||!body.contains(sheet)||sheet.closest('dialog')?.open===false)return;
+      context=session();
+    }
     if(!context){
       draw('好友来信',note('登录并验证邮箱后，就能领小镇号、交换好友申请。养成进度和私人日记始终属于你自己。')+button('account','登录或注册',true));
       const login=root?.querySelector('[data-social-action="account"]');if(login)login.onclick=e=>{e.stopPropagation();leave();account();};return;

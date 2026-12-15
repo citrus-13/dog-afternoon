@@ -11,6 +11,17 @@ const get=async url=>{
 };
 const root=db+'/v1/projects/'+project+'/databases/(default)/documents';
 const record=process.env.RUNNER_TEMP+'/demo-uid.txt';
+if(process.argv[2]==='imported'){
+  const response=await fetch(auth+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local-emulator',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email,password:'demo-only-local-42',returnSecureToken:true}),redirect:'error'});
+  assert.equal(response.status,200);
+  const identity=await response.json();
+  assert.equal(identity.email,email);
+  const imported=await get(root+'/players/'+identity.localId);
+  assert.equal(JSON.parse(imported.fields.payload.stringValue).town.life.pet.name,'晴豆');
+  console.log('PASS imported synthetic credentials resolve to the original dog before opening the empty device');
+}
 if(process.argv[2]==='removed'){
   const uid=readFileSync(record,'utf8');
   assert.match(uid,/^[a-zA-Z0-9_-]+$/);
