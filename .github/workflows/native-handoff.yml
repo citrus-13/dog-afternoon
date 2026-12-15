@@ -1,16 +1,24 @@
 name: Native account handoff
 on:
   workflow_dispatch:
+    inputs:
+      source:
+        description: Register on this platform, restore and test deletion on the other
+        type: choice
+        options: [android, ios]
+        default: android
 permissions:
   contents: read
 env:
   TOWN_DEMO: loopback
-  TOWN_RUNNER: github-hosted
+  TOWN_SOURCE: ${{ inputs.source }}
   TZ: UTC
 jobs:
   source:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    runs-on: ${{ inputs.source == 'ios' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 22
+    env:
+      PLATFORM: ${{ inputs.source == 'ios' && 'ios' || 'android' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -19,14 +27,18 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Build temporary loopback-only Android app
-        run: bash mobile/tests/handoff/build.sh android
+      - name: Build temporary loopback-only simulator app
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/tests/handoff/build.sh "$PLATFORM"
       - name: Register, verify, bind dog and diary, cold start and read again
-        run: bash mobile/tests/handoff/emulate.sh android
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/tests/handoff/emulate.sh "$PLATFORM"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: handoff-android
+          name: handoff-${{ env.PLATFORM }}
           path: ${{ runner.temp }}/screens/
           retention-days: 3
       - name: Transfer synthetic emulator records only
@@ -36,29 +48,12 @@ jobs:
           path: ${{ runner.temp }}/demo-data/
           if-no-files-found: error
           retention-days: 1
-  build-iphone:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - name: Build temporary loopback-only iPhone simulator app
-        run: bash mobile/tests/handoff/build.sh ios
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: demo-iphone
-          path: ${{ runner.temp }}/TailTown-iOS-Simulator.zip
-          retention-days: 1
-          if-no-files-found: error
   receiver:
-    needs: [source, build-iphone]
-    runs-on: macos-15
-    timeout-minutes: 18
+    needs: source
+    runs-on: ${{ inputs.source == 'ios' && 'ubuntu-24.04' || 'macos-15' }}
+    timeout-minutes: 22
+    env:
+      PLATFORM: ${{ inputs.source == 'ios' && 'android' || 'ios' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -67,19 +62,21 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: demo-iphone
-          path: ${{ runner.temp }}
+      - name: Build temporary loopback-only simulator app
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/tests/handoff/build.sh "$PLATFORM"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: demo-data
           path: ${{ runner.temp }}/demo-data/
-      - name: Sign in on an empty iPhone, restore from Android and verify after restart
-        run: bash mobile/tests/handoff/emulate.sh ios
+      - name: Sign in on empty device, restore, restart, test account removal
+        env:
+          TOWN_RUNNER: ${{ runner.environment }}
+        run: bash mobile/tests/handoff/emulate.sh "$PLATFORM"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: handoff-iphone
+          name: handoff-${{ env.PLATFORM }}
           path: ${{ runner.temp }}/screens/
           retention-days: 3

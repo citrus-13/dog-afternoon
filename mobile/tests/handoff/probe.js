@@ -8,7 +8,7 @@ import {journal} from './town-journal.js';
 const cap=globalThis.Capacitor, os=cap?.getPlatform?.();
 if(!isSimulator||!cap?.isNativePlatform?.()||!['android','ios'].includes(os)||!globalThis.__TAIL_TOWN_NATIVE__)throw Error('Requires the disposable native test build');
 const filesystem=cap.Plugins?.Filesystem||cap.registerPlugin('Filesystem');
-const source=os==='android', tag='demo-handoff';
+const source=os==='__SOURCE_OS__', tag='demo-handoff';
 const email='hand-off@example.invalid',password='demo-only-local-42';
 const first='晴豆把小海星放在了我的鞋尖上。';
 const colors=['#BF7733','#FCFCF7','#252219'];
@@ -44,6 +44,11 @@ async function run(){
     localStorage.setItem(tag,'login');
   }
   await import('./town.js');
+  if(stage()==='removed'){
+    assert(!source&&!uid&&!Object.keys(localStorage).some(k=>k.startsWith('tail-town.user.')),'stale-local-profile');
+    await wait(()=>button('login'),'logged-out');
+    await report('REMOVED');return;
+  }
   if(stage()==='login'){
     assert(!uid,'unexpected-local-account');
     await click(source?'register':'login');
@@ -74,6 +79,17 @@ async function run(){
   assert(uid,'no-active-account');
   await wait(()=>button('sync'),'persisted-auth');
   assert(document.querySelector('#owner').textContent===email,'wrong-user');
+  if(stage()==='delete'){
+    assert(!source&&email.endsWith('@example.invalid')&&isSimulator,'refuse-non-demo-removal');
+    await click('erase');
+    const word=document.querySelector('#eraseWord'),field=document.querySelector('#erasePassword');
+    word.value='注销';field.value=password+'-wrong';
+    await click('eraseNow');
+    await wait(()=>button('eraseNow')&&document.querySelector('#accountMessage').textContent.includes('邮箱或密码不正确'),'wrong-password');
+    assert(localStorage.getItem(activeKey)===uid&&profile(localStorage,uid).getItem(key),'removed-with-wrong-password');
+    field.value=password;localStorage.setItem(tag,'removed');await click('eraseNow');
+    await wait(()=>false,'deletion');return;
+  }
   const slot=profile(localStorage,uid),dog=JSON.parse(slot.getItem(key));
   assert(dog.life.pet.name==='晴豆'&&dog.life.pet.breed==='corgi'&&dog.life.pet.blaze,'dog');
   assert(JSON.stringify(dog.life.pet.colors)===JSON.stringify(colors),'coat');
@@ -98,6 +114,7 @@ async function review(){
   const book=await wait(()=>document.querySelector('[data-letters-action="memoir"]'),'book');
   book.click();
   await wait(()=>document.querySelector('dialog')?.textContent.includes(first),'memoir');
+  if(!source)localStorage.setItem(tag,'delete');
   await report('PASS');
 }
 (new URLSearchParams(location.search).has('review')?review():run()).catch(async e=>{

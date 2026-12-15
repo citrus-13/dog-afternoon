@@ -1,4 +1,4 @@
-import {readFileSync as read, writeFileSync as write,copyFileSync,mkdirSync,realpathSync} from 'node:fs';
+import {readFileSync as read, writeFileSync as write,mkdirSync,realpathSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
@@ -25,7 +25,9 @@ for(const path of ['index.html','town.html']){
 }
 // Fail closed even if the simulator query parameter is lost.
 write(pub+'/town-config.js','export const firebaseConfig=null;\n');
-copyFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'probe.js'),pub+'/probe.js');
+assert.ok(['android','ios'].includes(process.env.TOWN_SOURCE));
+const probe=read(resolve(dirname(fileURLToPath(import.meta.url)),'probe.js'),'utf8');
+write(pub+'/probe.js',probe.replace('__SOURCE_OS__',process.env.TOWN_SOURCE));
 if(android){
   const debug='android/app/src/debug';
   mkdirSync(debug+'/res/xml',{recursive:true});

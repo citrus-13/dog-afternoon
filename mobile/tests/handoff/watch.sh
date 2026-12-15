@@ -51,3 +51,9 @@ shot memoir
 node "$home/tests/handoff/host.mjs" check
 terminate
 echo "PASS $1 native cold restart, matching profile, restored diary rendered in the memoir"
+if [[ "$1" != "$TOWN_SOURCE" ]];then
+  launch
+  await_state REMOVED
+  node "$home/tests/handoff/host.mjs" removed
+  terminate
+fi
