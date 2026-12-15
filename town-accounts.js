@@ -1,10 +1,10 @@
-import {makeSeal,seal,unseal} from './town-archive.js?v=ink15';
+import {makeSeal,seal,unseal} from './town-archive.js?v=safe20';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
-import {purgeVault} from './town-vault.js?v=home16';
-import {journal} from './town-journal.js?v=ink15';
-import {purgeSlot} from './town-session.js?v=ink15';
-import {connect,cloudEnabled,isSimulator,providerReady} from './town-cloud.js?v=home16';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=ink15';
+import {purgeVault} from './town-vault.js?v=safe20';
+import {journal} from './town-journal.js?v=safe20';
+import {purgeSlot} from './town-session.js?v=safe20';
+import {connect,cloudEnabled,isSimulator,providerReady} from './town-cloud.js?v=safe20';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=safe20';
 import {encodeSave,decodeSave} from './town-backup.js?v=snout14';
 import {key} from './town-state.js?v=snout14';
 import {portrait} from './town-portrait.js?v=snout14';
@@ -27,13 +27,14 @@ const errors={
   'auth/operation-not-supported-in-this-environment':'请用 Safari 或 Chrome 打开',
   'permission-denied':'暂时没有云存档权限，请重新登录','unverified':'请先打开邮箱里的验证链接',
   'conflict':'另一台设备有新进度，请选择保留的存档','INVALID_SAVE':'无法识别这份存档',
+  'STORAGE_ROLLBACK_FAILED':'恢复中断，请先保留原备份，检查本机空间后重试',
   'SAVE_TOO_LARGE':'这个文件太大了','STORAGE_WRITE_FAILED':'本机储存空间不足','sign-in':'请先登录并验证邮箱'
 };
 function explain(err){return errors[err?.code]||'操作未完成，本机进度仍在。请检查网络或重试';}
 
 export function accounts({slot,popup,syncPosition,toast,letters,vault}){
   let api,loading,user,working=false,mode='home',files=[],pending=null,updateTimer,writing,conflict=false,authEpoch=0,readEpoch=0;
-  let erasing=false,backups=[],folderInfo='';
+  let erasing=false,backups=[],folderInfo='',backupWarning='';
   // Firebase connect() can finish before its first persisted identity callback.
   // Mail opened by URL must wait for that callback on an existing account.
   let ready;
@@ -139,8 +140,9 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
     if(next==='vault'){
       heading='本机自动备份';
       html=note('每天留一份，最多 14 个游戏日。恢复时只补回缺失的日记。')+
+        (backupWarning?note(backupWarning):'')+
         backups.map((b,i)=>button('vault-'+i,new Date(b.at).toLocaleDateString('zh-CN')+' · '+decodeSave(b.text).town.life.pet.name+' · '+JSON.parse(b.letters).entries.length+' 篇')).join('')+
-        (!backups.length?note('这台设备还没有备份'):'')+
+        (!backups.length&&!backupWarning?note('这台设备还没有备份'):'')+
         (globalThis.crypto?.subtle?button('portableBackup','独立加密备份',true):'')+
         (folderInfo?note(folderInfo):'')+button('home','返回');
     }else if(next==='portableBackup'){
@@ -149,8 +151,8 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
         '<label>备份口令<input id="sealWord" type="password" autocomplete="new-password" maxlength="256"></label>'+
         pair(button('seal','保存文件',true),button('unseal','打开文件'))+
         '<input id="loadArchive" hidden type="file" accept=".json,application/json">'+
-        (globalThis.showDirectoryPicker&&!nativeApp?'<hr>'+note('可选择自己的文件夹。游戏开启并有新进度时，每天更新一份加密文件，不自动清理旧文件。')+
-          (folderInfo?note(folderInfo)+button('detach','停止文件夹备份'):'')+button('folder','选择自动备份文件夹'):'')+button('vault','返回');
+        (globalThis.showDirectoryPicker&&globalThis.indexedDB&&!nativeApp?'<hr>'+note('可选择自己的文件夹。游戏开启并有新进度时，每天更新一份加密文件，不自动清理旧文件。')+
+          (folderInfo?note(folderInfo)+button('detach','停止文件夹备份'):'')+button('folder','选择自动备份文件夹'):'')+button(globalThis.indexedDB?'vault':'home','返回');
     }else if(next==='erase'){
       heading='注销账号';
       const method=authMethod();
@@ -207,6 +209,7 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
       if(slot)html+='<hr>'+actions;
       if(slot)html+=button('pasteSave','粘贴存档副本');
       if(slot&&globalThis.indexedDB)html+=button('vault','本机自动备份');
+      else if(slot&&globalThis.crypto?.subtle)html+=button('portableBackup','独立加密备份');
       if(user)html+=button('logout','退出登录')+button('erase','注销账号');
       html+=(nativeApp?'':'<button type="button" class="textAction" data-action="install">安装与离线</button>')+
         '<button type="button" class="textAction" data-action="privacy">隐私说明</button>';
@@ -308,7 +311,13 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
         const text=await file.text();if(root())localRestore(text);return;
       }
       if(action==='vault'){
-        backups=await vault.versions();folderInfo=await vault.folderStatus();if(root())render('vault');return;
+        backups=[];folderInfo='';backupWarning='';
+        try{
+          backups=await vault.versions();
+          if(vault.saveFailed())backupWarning='这次备份没写入，请检查空间。仍可打开已有备份。';
+        }catch{backupWarning='本机备份暂时无法读取，仍可使用独立加密文件。';}
+        try{folderInfo=await vault.folderStatus();}catch{}
+        if(root())render('vault');return;
       }
       if(action==='detach'){
         await vault.detach();folderInfo='';if(root()){render('portableBackup');message('已停止自动写入，已有文件仍保留');}return;
@@ -341,9 +350,10 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
       }
       if(action.startsWith('vault-')){
         const b=backups[Number(action.slice(6))];
-        preview(b.text,'恢复备份',new Date(b.at).toLocaleDateString('zh-CN')+' · '+JSON.parse(b.letters).entries.length+' 篇日记。当前进度保留一份撤销副本。已有日记不变。','恢复',()=>{
+        const target=slot.id?'当前账号，联网后会同步':'本机游客小镇';
+        preview(b.text,'恢复备份',new Date(b.at).toLocaleDateString('zh-CN')+' · '+JSON.parse(b.letters).entries.length+' 篇日记。将恢复到'+target+'。原进度可撤销，日记只补缺失日期。','恢复',()=>{
           if((localStorage.getItem(activeKey)||'')!==slot.id)throw Object.assign(Error(),{code:'sign-in'});
-          letters.merge(b.letters);restore(slot,b.text);activate(slot.id);
+          restore(slot,b.text,{letters,raw:b.letters});activate(slot.id);
         });return;
       }
       if(action==='undo'){localRestore(slot.getItem('rollback'));return;}

@@ -2,9 +2,9 @@ import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {journal,localDay} from '../town-journal.js';
-import {retention,archiveQueue} from '../town-vault.js';
+import {retention,archiveQueue,dailyVault} from '../town-vault.js';
 import {seal,unseal,makeSeal,writeArchive} from '../town-archive.js';
-import {profile,purgeSlot} from '../town-session.js';
+import {profile,purgeSlot,activeKey} from '../town-session.js';
 import {fresh,key} from '../town-state.js';
 import {encodeSave,decodeSave} from '../town-backup.js';
 import {recover} from '../recovery/reader.js';
@@ -118,4 +118,39 @@ test('folder serializes a slow disk, flushes newest pending edit and reports fai
   assert.deepEqual(writes,[1,3]);assert.equal(active,0);
   q.schedule({at:at+3,n:4});await q.flush();assert.deepEqual(errors,['disk']);
   q.schedule({at:at+4,n:5});await q.flush();assert.deepEqual(writes,[1,3,5]);
+});
+
+test('quota while making a new daily copy still allows reading only this player’s valid older days',async t=>{
+  const {slot,own,storage}=setup();
+  storage.setItem(activeKey,slot.id);own.write('小脚印');
+  const vault=dailyVault(slot,own),copy=vault.snapshot();
+  const records=[
+    ['user.alice/2026-02-01',copy],
+    ['user.alice/2026-02-02',{...copy,letters:'{"entries":[]}'}],
+    ['user.bob/2026-01-02',{...copy,at:1}]
+  ];
+  let attempts=0,reads=0;
+  const db={close(){},transaction(_,mode){
+    const tx={objectStore:()=>({
+      put(){attempts++;throw new Error('quota');},
+      getAll([lo,hi]){
+        assert.equal(mode,'readonly');reads++;
+        const req={result:records.filter(([id])=>id>=lo&&id<=hi).map(([,value])=>value)};
+        queueMicrotask(()=>{req.onsuccess();tx.oncomplete();});
+        return req;
+      }
+    })};
+    return tx;
+  }};
+  const globals={localStorage:storage,IDBKeyRange:{bound:(lo,hi)=>[lo,hi]},
+    indexedDB:{open(){const req={result:db};queueMicrotask(()=>req.onsuccess());return req;}}};
+  for(const [name,value] of Object.entries(globals)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name];});
+  }
+  vault.queue();
+  assert.deepEqual(await vault.versions(),[copy]);assert.equal(vault.saveFailed(),true);
+  assert.equal(attempts,1);assert.equal(reads,1);
+  await vault.stop();
 });

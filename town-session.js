@@ -31,16 +31,32 @@ export function localProfile(onChange){
     return profile(localStorage,id,onChange);
   }catch{return null;}
 }
-export function restore(slot,text){
+export function restore(slot,text,diary){
   // Invalid imports must not consume the last undo copy.
   decodeSave(text);
   const before=slot.getItem(key)?encodeSave(slot):null;
   // Preserve the last working copy before touching either of the live keys.
-  if(before!==null){
-    slot.setItem('rollback',before);
-    if(slot.getItem('rollback')!==before)throw Object.assign(Error('STORAGE_WRITE_FAILED'),{code:'STORAGE_WRITE_FAILED'});
+  const undo=slot.getItem('rollback');
+  try{
+    if(before!==null){
+      slot.setItem('rollback',before);
+      if(slot.getItem('rollback')!==before)throw Error('STORAGE_WRITE_FAILED');
+    }
+    const commit=()=>applySave(slot,text);
+    // The diary stages only missing days. Commit the town synchronously before
+    // any of those days can be queued for backup or uploaded to the account.
+    if(diary)diary.letters.merge(diary.raw,commit);
+    else commit();
+  }catch(err){
+    try{
+      if(slot.getItem('rollback')!==undo){
+        if(undo===null)slot.removeItem('rollback');else slot.setItem('rollback',undo);
+        if(slot.getItem('rollback')!==undo)throw Error();
+      }
+    }catch{throw Object.assign(Error('STORAGE_ROLLBACK_FAILED'),{code:'STORAGE_ROLLBACK_FAILED'});}
+    if(err?.code==='STORAGE_ROLLBACK_FAILED')throw err;
+    throw Object.assign(Error('STORAGE_WRITE_FAILED'),{code:'STORAGE_WRITE_FAILED',cause:err});
   }
-  applySave(slot,text);
 }
 export function syncState(slot){
   const text=encodeSave(slot);

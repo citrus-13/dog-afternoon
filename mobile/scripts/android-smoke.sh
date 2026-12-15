@@ -20,8 +20,8 @@ sleep 8
 [[ "$(device shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 [[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]]
 if device shell ip route show | grep -q '^default ';then echo "Active default route";exit 1;fi
-current=tailtown/TailTown-1.3.2-smoke.apk
-previous=tailtown/TailTown-1.3.1.apk
+current=tailtown/TailTown-1.3.3-smoke.apk
+previous=tailtown/TailTown-1.3.2.apk
 if [[ -f "$previous" ]];then device install "$previous";else device install -t "$current";fi
 app=io.github.citrus13.tailtown
 device shell am start -W -n "$app/.MainActivity"
@@ -82,7 +82,7 @@ device shell am force-stop "$app"
 if [[ -f "$previous" ]];then
   device install -r "$current"
   device shell dumpsys package "$app" > updated.txt
-  grep -F 'versionName=1.3.2' updated.txt
+  grep -F 'versionName=1.3.3' updated.txt
 fi
 device shell am start -W -n "$app/.MainActivity"
 wait_for_game restored

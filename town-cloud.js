@@ -1,7 +1,7 @@
 import {firebaseConfig} from './town-config.js?v=release10';
 
 import {nativeCredential,nativeProviderReady} from './town-native-auth.js?v=ink15';
-import {eraseLetters} from './town-journal.js?v=ink15';
+import {eraseLetters} from './town-journal.js?v=safe20';
 import {eraseSocial} from './town-social-data.js?v=ink15';
 
 const native=!!globalThis.__TAIL_TOWN_NATIVE__;

@@ -69,15 +69,24 @@ export function journal({slot,get,session=()=>null,changed=()=>{},clock=()=>new 
       createdAt:before?.entry.createdAt||+now,updatedAt:+now});
     store(slot,{...before,entry,rev:before?.rev||0,dirty:true});push();return entry;
   }
-  function merge(raw){
+  function merge(raw,commit){
     const entries=readEntries(raw),added=[];
     if(stopped)throw Error('请重新打开日记');
     try{
       for(const entry of entries){
-        if(!load(slot,entry.day)){store(slot,{entry,dirty:true,rev:0});added.push(entry.day);}
+        if(!load(slot,entry.day)){added.push(entry.day);store(slot,{entry,dirty:true,rev:0});}
       }
+      commit?.();
     }catch(err){
-      for(const day of added)slot.removeItem(prefix+day);
+      let failed=false;
+      for(const day of added){
+        try{
+          const key=prefix+day;
+          if(slot.getItem(key)!==null)slot.removeItem(key);
+          if(slot.getItem(key)!==null)failed=true;
+        }catch{failed=true;}
+      }
+      if(failed)throw Object.assign(Error('STORAGE_ROLLBACK_FAILED'),{code:'STORAGE_ROLLBACK_FAILED'});
       throw err;
     }
     if(added.length)push();

@@ -1,8 +1,8 @@
 import {encodeSave,decodeSave} from './town-backup.js?v=snout14';
-import {makeSeal,writeArchive} from './town-archive.js?v=ink15';
-import {localDay} from './town-journal.js?v=ink15';
+import {makeSeal,writeArchive} from './town-archive.js?v=safe20';
+import {localDay,readEntries} from './town-journal.js?v=safe20';
 import {key} from './town-state.js?v=snout14';
-import {activeKey} from './town-session.js?v=ink15';
+import {activeKey} from './town-session.js?v=safe20';
 
 // Independent of both the live localStorage keys and the five cloud revisions.
 // Keep one snapshot per local play day. Never prune another player's snapshots.
@@ -31,9 +31,14 @@ async function transaction(fn,mode='readwrite'){
 }
 const range=prefix=>IDBKeyRange.bound(prefix,prefix+'\uffff');
 const owner=id=>(id?'user.'+id:'guest')+'/';
+// One tab may stop or rotate an automatic backup while another is still open.
+function withFolderLock(prefix,fn){
+  const locks=globalThis.navigator?.locks;
+  return locks?locks.request('tail-town-backup:'+prefix,fn):fn();
+}
 export async function purgeVault(id){
   if(!id||!globalThis.indexedDB)return;
-  await transaction(store=>store.delete(range(owner(id))));
+  await withFolderLock(owner(id),()=>transaction(store=>store.delete(range(owner(id)))));
 }
 // A slow disk or a second edit in the same minute must not drop the last
 // version. Keep one trailing snapshot and serialize writes to the daily file.
@@ -70,43 +75,51 @@ export function archiveQueue(write,onError){
 export function dailyVault(slot,letters){
   const prefix=owner(slot?.id);
   const folderKey=prefix+'folder';
-  let timer,stopped=false,pending,scheduled=false,dirty=false,destination,folderFailed=false;
+  let timer,stopped=false,pending,scheduled=false,dirty=false,folderFailed=false,saveFailed=false;
   const files=archiveQueue(mirror,()=>{folderFailed=true;});
   const snapshot=()=>({at:Date.now(),text:encodeSave(slot),letters:letters.exportText()});
   async function settings(){
-    if(destination===undefined)destination=await transaction((store,done)=>{
+    return transaction((store,done)=>{
       const r=store.get(folderKey);r.onsuccess=()=>done(r.result||null);
     },'readonly');
-    return destination;
   }
-  async function mirror(data){
-    const dest=await settings();
-    if(stopped||!dest||(localStorage.getItem(activeKey)||'')!==slot.id)return;
+  const active=()=>!stopped&&(localStorage.getItem(activeKey)||'')===slot.id;
+  async function writeTo(dest,data){
+    if(!dest||!active())return;
     const day=localDay(new Date(data.at));
     await writeArchive(dest,data,day);
-    if(stopped||dest!==destination)return;
-    const next={...dest,day,at:data.at};
-    await transaction(store=>store.put(next,folderKey));
-    if(stopped||dest!==destination)return;
-    destination=next;folderFailed=false;return true;
+    if(!active())return;
+    await transaction(store=>store.put({...dest,day,at:data.at},folderKey));
+    folderFailed=false;return true;
+  }
+  function mirror(data){
+    if(!globalThis.showDirectoryPicker)return;
+    return withFolderLock(prefix,async()=>{
+      const dest=await settings();
+      if(!dest||data.at<dest.at)return;
+      return writeTo(dest,data);
+    });
   }
   async function folder(password){
     const dir=await globalThis.showDirectoryPicker({mode:'readwrite',id:'tail-town-backup'});
     const seal=await makeSeal(password);
     if(stopped)return;
     await files.flush();
-    const old=await settings();
-    if(stopped||(localStorage.getItem(activeKey)||'')!==slot.id)throw Error('account');
-    destination={dir,seal,tag:crypto.randomUUID().slice(0,12)};
-    try{if(!await mirror(snapshot()))throw Error('account');}catch(e){destination=old;throw e;}
+    await withFolderLock(prefix,async()=>{
+      if(!active())throw Error('account');
+      const dest={dir,seal,tag:crypto.randomUUID().slice(0,12)};
+      if(!await writeTo(dest,snapshot()))throw Error('account');
+    });
   }
   async function detach(){
-    destination=null;await files.cancel();destination=null;
-    await transaction(store=>store.delete(folderKey));folderFailed=false;
+    await files.cancel();
+    await withFolderLock(prefix,()=>transaction(store=>store.delete(folderKey)));folderFailed=false;
   }
   async function folderStatus(){
     const dest=await settings();if(!dest)return '';
-    return folderFailed?'文件夹备份暂停，请重新选择文件夹':'文件夹最近写入 '+new Date(dest.at).toLocaleString('zh-CN');
+    let granted=false;
+    try{granted=await dest.dir.queryPermission({mode:'readwrite'})==='granted';}catch{}
+    return folderFailed||!granted?'文件夹备份暂停，请重新选择文件夹':'文件夹最近写入 '+new Date(dest.at).toLocaleString('zh-CN');
   }
   async function save(force=true){
     clearTimeout(timer);timer=null;
@@ -118,9 +131,8 @@ export function dailyVault(slot,letters){
     }
     if(!dirty){if(force)await files.flush();return;}
     if((localStorage.getItem(activeKey)||'')!==slot.id||!slot.getItem(key))return;
+    const data=snapshot(),id=prefix+localDay(new Date(data.at));
     dirty=false;
-    const at=Date.now(),id=prefix+localDay(new Date(at));
-    const data=snapshot();
     pending=transaction(store=>{
       if(stopped)return;
       store.put(data,id);
@@ -128,12 +140,13 @@ export function dailyVault(slot,letters){
       keys.onsuccess=()=>{for(const k of retention(keys.result.filter(k=>k!==folderKey),prefix))store.delete(k);};
     });
     try{
-      await pending;
+      await pending;saveFailed=false;
+    }catch(e){dirty=true;saveFailed=true;throw e;}finally{
+      // An exhausted IndexedDB quota must not also block the independent file.
       if(!stopped)files.schedule(data);
-    }catch(e){dirty=true;throw e;}finally{
       pending=null;if(scheduled&&!stopped){scheduled=false;queue();}
+      if(force)await files.flush();
     }
-    if(force)await files.flush();
   }
   function queue(){
     if(!slot||stopped||!globalThis.indexedDB)return;
@@ -141,14 +154,15 @@ export function dailyVault(slot,letters){
     if(!timer)timer=setTimeout(()=>save(false).catch(()=>{}),4500);
   }
   async function versions(){
-    await save();
+    // A failed new snapshot must not hide an older, readable rescue copy.
+    try{await save();}catch{saveFailed=true;}
     const entries=await transaction((store,done)=>{
       const r=store.getAll(range(prefix));r.onsuccess=()=>done(r.result);
     },'readonly');
     return entries.reverse().filter(item=>item?.text).filter(item=>{
-      try{decodeSave(item.text);return Number.isFinite(item.at)&&Array.isArray(JSON.parse(item.letters)?.entries);}
+      try{decodeSave(item.text);readEntries(item.letters);return Number.isFinite(item.at);}
       catch{return false;}
     });
   }
-  return {queue,save,versions,snapshot,folder,folderStatus,detach,async stop(){stopped=true;clearTimeout(timer);timer=null;await pending?.catch(()=>{});await files.cancel();},resume(){stopped=false;}};
+  return {queue,save,versions,snapshot,folder,folderStatus,detach,saveFailed:()=>saveFailed,async stop(){stopped=true;clearTimeout(timer);timer=null;await pending?.catch(()=>{});await files.cancel();},resume(){stopped=false;}};
 }

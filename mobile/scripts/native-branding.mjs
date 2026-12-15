@@ -15,9 +15,9 @@ const resize = (size, target) => {
   if (result.status !== 0) throw Error('Icon generation failed: '+(result.stderr || result.error));
 };
 const pbx = 'ios/App/App.xcodeproj/project.pbxproj';
-write(pbx, text(pbx).replace(/MARKETING_VERSION = [^;]+;/g, 'MARKETING_VERSION = 1.3.2;').replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, 'CURRENT_PROJECT_VERSION = 5;'));
+write(pbx, text(pbx).replace(/MARKETING_VERSION = [^;]+;/g, 'MARKETING_VERSION = 1.3.3;').replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, 'CURRENT_PROJECT_VERSION = 6;'));
 const gradle = 'android/app/build.gradle';
-write(gradle, text(gradle).replace(/versionName "[^"]+"/, 'versionName "1.3.2"').replace(/versionCode \d+/, 'versionCode 5'));
+write(gradle, text(gradle).replace(/versionName "[^"]+"/, 'versionName "1.3.3"').replace(/versionCode \d+/, 'versionCode 6'));
 // Match the exact npm runtime version; sync may regenerate this file, so pin after each sync.
 const spm = 'ios/App/CapApp-SPM/Package.swift';
 write(spm, text(spm).replace(/\.package\(url: "https:\/\/github.com\/ionic-team\/capacitor-swift-pm.git", (?:from|exact): "[^"]+"\)/, '.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.7.1")'));
@@ -53,4 +53,4 @@ write(`${res}/values/styles.xml`, `<?xml version="1.0" encoding="utf-8"?>
   <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen"><item name="windowSplashScreenBackground">#344939</item><item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item><item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item></style>
 </resources>
 `);
-console.log('Pinned native version 1.3.2, runtime 8.7.1, and generated platform icon sizes from the existing 512px town icon.');
+console.log('Pinned native version 1.3.3, runtime 8.7.1, and generated platform icon sizes from the existing 512px town icon.');

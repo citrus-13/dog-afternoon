@@ -1,6 +1,6 @@
 import {lettersUI} from './town-letters-ui.js?v=ink15';
-import {journal,localDay} from './town-journal.js?v=ink15';
-import {dailyVault} from './town-vault.js?v=home16';
+import {journal,localDay} from './town-journal.js?v=safe20';
+import {dailyVault} from './town-vault.js?v=safe20';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
@@ -16,8 +16,8 @@ import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
 import {places} from './town-places.js?v=ink15';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=mail19';
-import {localProfile,activeKey} from './town-session.js?v=ink15';
+import {accounts} from './town-accounts.js?v=safe20';
+import {localProfile,activeKey} from './town-session.js?v=safe20';
 import {initInstall,installPanel} from './town-install.js?v=login18';
 import {hiding} from './town-hide.js?v=snout14';
 import {feedback,privacy} from './town-feedback.js?v=ink15';
@@ -79,7 +79,10 @@ const growth=growing({get:()=>state,weather:()=>climate,editDog,change,popup,bod
 const session=()=>account?.session()||null;
 let diaryRefresh;
 const diary=journal({slot,get:()=>state,session,changed:refreshPage=>{
-  vault?.queue();if(!refreshPage)return;
+  vault?.queue();
+  // A deliberate diary edit merits a full checkpoint before the phone sleeps.
+  // Cloud pulls may update many days and still use the batched timer.
+  if(!refreshPage){vault?.save().catch(()=>{});return;}
   clearTimeout(diaryRefresh);diaryRefresh=setTimeout(()=>letters.refresh(),250);
 }});
 vault=dailyVault(slot,diary);

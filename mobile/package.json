@@ -1,6 +1,7 @@
 {
   "name": "tail-town-mobile",
-  "version": "1.3.2",
+  "version": "1.3.3",
+  "publishedAndroidVersion": "1.3.2",
   "private": true,
   "description": "Offline bundled Tail Town iOS and Android prototype",
   "type": "module",

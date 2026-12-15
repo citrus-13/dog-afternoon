@@ -122,7 +122,9 @@ test('new active shell prompts without reloading; explicit update waits for savi
 
 test('release install panel shares only a clean game URL and preserves installation QR',async()=>{
   const ui=page();ui.panel();
-  const {version}=JSON.parse(await readFile(new URL('../mobile/package.json',import.meta.url),'utf8'));
+  // A new native build must not expose a broken link before its signed APK is published.
+  const {publishedAndroidVersion:version}=JSON.parse(await readFile(new URL('../mobile/package.json',import.meta.url),'utf8'));
+  assert.match(version,/^\d+\.\d+\.\d+$/);
   assert.equal(ui.popupTitle,'尾巴镇 · '+version);
   assert.equal(ui.context.apkURL,'https://github.com/citrus-13/dog-afternoon/releases/download/v'+version+'-beta.1/TailTown-'+version+'.apk');
   await ui.nodes.get('#shareTown').onclick({target:ui.nodes.get('#shareTown')});

@@ -111,3 +111,38 @@ test('failed guest diary migration leaves binding retryable and then transfers a
   assert.equal(journal({slot:dest}).exportText(),source);assert.equal(h.letters.exportText(),source);
   assert.equal(syncState(dest).rev,1);assert.equal(h.reloads(),1);
 });
+
+for(const fail of ['undo','letter','care','town',null]){
+  test('combined archive restore '+(fail?'rolls back after a failed '+fail+' write':'commits before publishing imported days'),()=>{
+    const base=new Storage(),slot=profile(base,'alice'),state=fresh(Date.now());
+    slot.setItem(key,JSON.stringify(state));slot.setItem('rollback','older undo');
+    const beforeTown=encodeSave(slot),other=profile(base,'bob');
+    other.setItem('rollback','other undo');
+    const changes=[];
+    const letters=journal({slot,get:()=>state,clock:()=>new Date(2026,1,1,12),changed(){
+      changes.push(JSON.parse(slot.getItem(key)).bones);
+    }});
+    const first=letters.write('已有的内容');changes.length=0;
+    const raw=JSON.stringify({...JSON.parse(letters.exportText()),entries:[
+      {...first,text:'旧的内容'},{...first,day:'2026-02-02',text:'补回这一天'},{...first,day:'2026-02-03',text:'和小狗一起回家'}
+    ]});
+    const incoming=JSON.parse(beforeTown);incoming.town.bones=87;
+    const snapshot=new Map(base.data),original=slot.setItem;
+    let once=true;
+    slot.setItem=(k,v)=>{
+      const step=k===key?'town':k==='rollback'?'undo':k.startsWith('tail-town.letter.v1.')?'letter':'care';
+      if(once&&fail===step&&(step!=='letter'||k.endsWith('02-03'))){once=false;throw Error('quota');}
+      original(k,v);
+    };
+    const importAll=()=>restore(slot,JSON.stringify(incoming),{letters,raw});
+    if(fail){
+      assert.throws(importAll,{code:'STORAGE_WRITE_FAILED'});
+      assert.equal(once,false);assert.deepEqual(changes,[]);
+      assert.deepEqual(base.data,snapshot);
+    }
+    importAll();
+    assert.deepEqual(changes,[87]);assert.equal(slot.getItem('rollback'),beforeTown);
+    assert.deepEqual(letters.list().map(e=>e.text),['和小狗一起回家','补回这一天','已有的内容']);
+    assert.equal(other.getItem('rollback'),'other undo');
+  });
+}

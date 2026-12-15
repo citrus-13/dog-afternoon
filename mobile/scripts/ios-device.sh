@@ -13,8 +13,8 @@ test -x "$app/App"
 xcrun lipo "$app/App" -archs
 xcrun lipo "$app/App" -verify_arch arm64
 [[ "$(plutil -extract DTPlatformName raw "$info")" == iphoneos ]]
-[[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == 1.3.2 ]]
-[[ "$(plutil -extract CFBundleVersion raw "$info")" == 5 ]]
+[[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == 1.3.3 ]]
+[[ "$(plutil -extract CFBundleVersion raw "$info")" == 6 ]]
 [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == io.github.citrus13.tailtown ]]
 for asset in www/*; do
   [[ ! -f "$asset" ]] || cmp "$asset" "$app/public/${asset#www/}"
@@ -22,7 +22,7 @@ done
 mkdir -p "$RUNNER_TEMP/Payload"
 ditto "$app" "$RUNNER_TEMP/Payload/App.app"
 cd "$RUNNER_TEMP"
-ditto -c -k --keepParent Payload TailTown-1.3.2-unsigned.ipa
-unzip -tq TailTown-1.3.2-unsigned.ipa
-shasum -a 256 TailTown-1.3.2-unsigned.ipa
+ditto -c -k --keepParent Payload TailTown-1.3.3-unsigned.ipa
+unzip -tq TailTown-1.3.3-unsigned.ipa
+shasum -a 256 TailTown-1.3.3-unsigned.ipa
 echo "Device SDK and bundled game verified. Unsigned CI artifact only. Requires signing and provisioning."
