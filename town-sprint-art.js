@@ -1,5 +1,6 @@
-import {drawCoast} from './town-sprint-coast.js?v=run28';
-import {drawRunner} from './town-sprint-pup.js?v=run28';
+import {drawCoast} from './town-sprint-coast.js?v=coast30';
+import {drawRunner} from './town-sprint-pup.js?v=coast30';
+import {precipitation} from './town-weather.js?v=release10';
 import {projection,chargeNeeded} from './town-sprint.js?v=run28';
 
 // Indigo outlines, sunlit roofs and a cream stripe tie the three little
@@ -73,11 +74,11 @@ export function biscuit(g,x,y,s=1){
   b(-7,-5,3,2,'#fffde4');b(-4,-2,8,1,'#fffde4');b(4,4,5,1,'#ffca44');
 }
 function glint(g,x,y,c){box(g,x-2,y,5,1,c);box(g,x,y-2,1,5,c);}
-export function drawSprint(g,game,pet,scarf,reduced){
+export function drawSprint(g,game,pet,scarf,reduced,{climate,night=0}={}){
   const s=game.state,t=s.clock,d=s.distance;
   const bend=reduced?0:Math.sin(d*.012+.32)*22+Math.sin(d*.027)*6;
   const shift=reduced?0:-s.lane*10;
-  drawCoast(g,{distance:d,time:t,bend,shift,reduced});
+  drawCoast(g,{distance:d,time:t,bend,shift,reduced,climate,night});
   const player=projection(s.lane,0,bend,shift);
   function puppy(){
     const x=player.x,y=player.y;
@@ -115,6 +116,7 @@ export function drawSprint(g,game,pet,scarf,reduced){
     }else for(const c of r.cars)car(g,projection(c.lane,z,bend,shift),c,reduced?0:t);
   }
   if(!drawn)puppy();
+  if(climate?.weather&&climate.weather!=='晴')precipitation(g,240,320,reduced?0:t,climate.weather);
   // Peripheral streaks stay off the centreline even on tight corners.
   if(!reduced&&s.mode==='run'&&s.speed>15){
     for(let i=0;i<12;i++){

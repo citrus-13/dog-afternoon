@@ -1,5 +1,5 @@
 import {sprintGame,chargeNeeded} from './town-sprint.js?v=run28';
-import {drawSprint} from './town-sprint-art.js?v=run28';
+import {drawSprint} from './town-sprint-art.js?v=coast30';
 import {goalMetres,sprintRecord} from './town-sprint-record.js?v=run28';
 import {memoryKey} from './town-bond.js?v=snout14';
 
@@ -18,8 +18,9 @@ export const runMarkup=`<section class="seaDash">
   <div class="dashWheel">${btn('left','◀')}${btn('go','开跑','rtGo')}${btn('right','▶')}</div>
 </section>`;
 
-export function mountSprint(root,{get,change,signal,reduced,level,onLevel}){
-  const q=x=>root.querySelector(x),canvas=q('#dashScene'),g=canvas.getContext('2d');
+export function mountSprint(root,{get,sky,change,signal,reduced,level,onLevel}){
+  const q=x=>root.querySelector(x),canvas=q('#dashScene'),g=canvas.getContext('2d',{alpha:false});
+  g.imageSmoothingEnabled=false;
   const go=q('[data-run=go]'),left=q('[data-run=left]'),right=q('[data-run=right]');
   const choices=q('.dashOptions'),strip=q('.dashStrip'),power=q('.dashPower'),hint=q('[data-hint]');
   const route=q('.dashRoute');
@@ -86,7 +87,7 @@ export function mountSprint(root,{get,change,signal,reduced,level,onLevel}){
       set(speed,Math.round(s.speed*3.6)+' km/h');
     }
   }
-  function paint(){drawSprint(g,game,pet,scarf,reduced.matches);status();}
+  function paint(){drawSprint(g,game,pet,scarf,reduced.matches,sky?.());status();}
   function pause(){
     pointer=null;
     if(s.mode==='run'){game.pause();save();paint();}

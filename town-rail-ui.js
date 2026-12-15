@@ -1,4 +1,4 @@
-import {mountSprint,runMarkup} from './town-sprint-ui.js?v=run28';
+import {mountSprint,runMarkup} from './town-sprint-ui.js?v=coast30';
 import {sprintRecord} from './town-sprint-record.js?v=run28';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {lessons,trainingFor} from './town-heart.js?v=run28';
@@ -23,7 +23,7 @@ const scene='<canvas id="railScene" width="240" height="112" aria-hidden="true">
 const line=(title,hint)=>'<div class="rtLine"><strong>'+title+'</strong><span>'+hint+'</span></div>';
 const ticket=(r,i,path)=>i<3?i<r.stop:i<r.stop&&path===r.route||!!(r.ends&(1<<path));
 
-export function railway({get,change,popup,body,close,signal,travel,reduced,icon}){
+export function railway({get,sky,change,popup,body,close,signal,travel,reduced,icon}){
   let active=null,level=1,outing=null,serial=0;
   function leave(){
     active?.dash?.leave();
@@ -75,7 +75,7 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
     const stamp=token(r);
     if(view==='sprint'){
       const slot=show(view,'海风快跑',runMarkup+button('play','‹ 游乐场','rtBack'),{stamp});
-      slot.dash=mountSprint(slot.root,{get,change,signal,reduced,level,onLevel:n=>{level=n;}});
+      slot.dash=mountSprint(slot.root,{get,sky,change,signal,reduced,level,onLevel:n=>{level=n;}});
       return slot;
     }
     if(Object.hasOwn(games,view))return launch(view,'play',view==='pasture'&&!r.wins[4]?0:level);

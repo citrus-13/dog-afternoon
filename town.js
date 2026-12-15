@@ -1,4 +1,4 @@
-import {railway} from './town-rail-ui.js?v=run28';
+import {railway} from './town-rail-ui.js?v=coast30';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
 import {dailyVault,nativeCheckpoint} from './town-vault.js?v=run28';
@@ -77,7 +77,7 @@ const inside=places({get:()=>state,interior:()=>visiting?guestRoom:state.interio
 const nativeApp=window.__TAIL_TOWN_NATIVE__===true;
 const siteBase=nativeApp?'https://citrus-13.github.io/dog-afternoon/town.html':location.href;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const rail=railway({get:()=>state,change,popup,body,close,signal,travel:clickAction,reduced,icon});
+const rail=railway({get:()=>state,sky:()=>({climate,night}),change,popup,body,close,signal,travel:clickAction,reduced,icon});
 const growth=growing({get:()=>state,weather:()=>climate,editDog,change,popup,body,signal,reduce:reduced,siteBase,icon,
   shareButtons:navigator.share||nativeApp?'<button class="row" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':''});
 const session=()=>account?.session()||null;
