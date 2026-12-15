@@ -41,3 +41,12 @@
  #townGuide button[data-action="guide"]{display:none}
 }
 @media(prefers-reduced-motion:reduce){.guided,#letterNext:not([hidden]){animation:none!important}}
+
+.echoShelf{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.echoShelf button{padding:0;min-width:0;display:grid;place-items:center;min-height:42px;border-radius:10px;border:2px solid #aa7342;background:#ffedbb;box-shadow:inset 0 -3px #efc682}
+.echoShelf button:disabled{opacity:1;color:#ad7142;border:2px dashed #d3ac74;background:#f8e7bf;box-shadow:none}
+.echoShelf canvas{width:100%;max-width:40px;height:auto;image-rendering:pixelated}
+.echoBook .echoPicture{width:100%;height:auto;border-radius:10px;display:block;image-rendering:pixelated;border:2px solid #855233}
+.echoBook>button.row{justify-content:center;text-align:center;min-height:46px}
+.echoBook>p{text-align:left;overflow-wrap:anywhere}
+.echoBook>p b{color:#865230}

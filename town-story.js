@@ -1,3 +1,4 @@
+import {readEcho} from './town-scent-path.js?v=paws37';
 import {readBay,bayAction,pierAction,noticeKeeper} from './town-bay.js?v=tide33';
 // The quest listens to successful game events. Opening a scene, losing focus,
 // a rejected action or tapping through a letter cannot complete an errand.
@@ -6,11 +7,13 @@ export function readStory(raw){
   const flags=int(raw?.endings,3),chapter=int(raw?.chapter,7);
   const route=raw?.route===1?1:0;
   const valid=chapter!==7||!!(flags&(1<<route));
-  return {bay:readBay(raw?.bay,!!flags),chapter:valid?chapter:0,route,ready:valid&&chapter<6&&raw?.ready===true,
+  const story={bay:readBay(raw?.bay,!!flags),chapter:valid?chapter:0,route,ready:valid&&chapter<6&&raw?.ready===true,
     endings:flags,high:flags?7:int(raw?.high,6),
     resting:!!flags&&raw?.resting===true,guideDay:flags?int(raw?.guideDay,9999999):0,bells:chapter===6?int(raw?.bells,2):0,
     games:int(raw?.games,999999),mail:flags?int(raw?.mail,999999):0,
     last:flags?int(raw?.last,9999999):0};
+  story.echo=readEcho(story,raw?.echo);
+  return story;
 }
 const mail=[
   ['贝壳湾的小客人','退潮后有一排比爪子还小的脚印。陪我翻开沙堆看看？','和小螃蟹合了影。它横着走，我也试了试。','shore','coast','去挖沙',0],

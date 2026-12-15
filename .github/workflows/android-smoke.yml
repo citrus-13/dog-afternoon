@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: 1.8.1 build ID or signed v1.8.1-beta.1 over v1.8.0-beta.1
+        description: 1.9.0 build ID or signed v1.9.0-beta.1 over v1.8.1-beta.1
         required: true
       sha256:
         description: Expected SHA-256 printed by the Android build
@@ -27,18 +27,18 @@ jobs:
           DIGEST: ${{ inputs.sha256 }}
         run: |
           [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
-          if [[ "$RUN" == v1.8.1-beta.1 ]]; then
-            gh release download "$RUN" -R "$GITHUB_REPOSITORY" -p TailTown-1.8.1.apk -D "$RUNNER_TEMP/tailtown"
-            gh release download v1.8.0-beta.1 -R "$GITHUB_REPOSITORY" -p TailTown-1.8.0.apk -D "$RUNNER_TEMP/tailtown"
+          if [[ "$RUN" == v1.9.0-beta.1 ]]; then
+            gh release download "$RUN" -R "$GITHUB_REPOSITORY" -p TailTown-1.9.0.apk -D "$RUNNER_TEMP/tailtown"
+            gh release download v1.8.1-beta.1 -R "$GITHUB_REPOSITORY" -p TailTown-1.8.1.apk -D "$RUNNER_TEMP/tailtown"
             cd "$RUNNER_TEMP/tailtown"
-            echo 'ccc58f2c3030010831c8b8d4e7ae6697cf84ae6b0602a199b0949dda6b1487d7  TailTown-1.8.0.apk' | sha256sum --check
-            echo "$DIGEST  TailTown-1.8.1.apk" | sha256sum --check
+            echo '173f585c9963fe43a29cfc208f41667bf7c50b77de2e0cfdde6f0e8c1e31bf6e  TailTown-1.8.1.apk' | sha256sum --check
+            echo "$DIGEST  TailTown-1.9.0.apk" | sha256sum --check
             tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
-            for apk in TailTown-1.8.0.apk TailTown-1.8.1.apk;do
+            for apk in TailTown-1.8.1.apk TailTown-1.9.0.apk;do
               "$tools/apksigner" verify --print-certs "$apk" > certs.txt
               grep -F 'certificate SHA-256 digest: e08ca3e4910b8ffe691bad7778930fe9c69110001df04922c5df53d80c621992' certs.txt
             done
-            mv TailTown-1.8.1.apk TailTown-1.8.1-smoke.apk
+            mv TailTown-1.9.0.apk TailTown-1.9.0-smoke.apk
             exit 0
           fi
           [[ "$RUN" =~ ^[0-9]+$ ]]
@@ -46,7 +46,7 @@ jobs:
             '.path == ".github/workflows/mobile-beta.yml" and .head_branch == "main" and .event == "workflow_dispatch"'
           gh run download "$RUN" -n Android-beta -D "$RUNNER_TEMP/tailtown"
           cd "$RUNNER_TEMP/tailtown"
-          echo "$DIGEST  TailTown-1.8.1-smoke.apk" | sha256sum --check
+          echo "$DIGEST  TailTown-1.9.0-smoke.apk" | sha256sum --check
       - name: Install on a disposable Android 35 emulator and launch offline
         env:
           TOWN_RUNNER: ${{ runner.environment }}

@@ -1,4 +1,4 @@
-import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=tide33';
+import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=paws37';
 import {drawStory} from './town-story-art.js?v=hearth12';
 
 import {homecomingPage,bookLinks} from './town-homecoming.js?v=tide33';
@@ -22,7 +22,7 @@ export function letterPage(s,view='story',which=0){
     const lights=p.endings?'<div class="postmark">萤火伙伴 · '+guides(p).length+' / 3　'+
       (p.endings!==3?'另一条路也有一只':p.mail<7?'集齐明信片再来一只':'全员到齐')+'</div>'+
       btn('restLights:'+(p.resting?0:1),p.resting?'带上萤火虫':'让萤火虫回家休息'):'';
-    return show('贝壳湾 · '+opened+' / 7',btn('story','接着读','primary')+btn('bayMap','双犬栈桥 · 航图')+bookLinks(s)+'<h2>第一卷 · 回家的灯</h2>'+chapters+lights+(ends?'<h2>两盏灯 · 两个约定</h2>'+ends:'')+
+    return show('贝壳湾 · '+opened+' / 7',btn('story','接着读','primary')+btn('trail:book','回声小径 · '+(p.echo?.path.length||0)+' / 6')+btn('bayMap','双犬栈桥 · 航图')+bookLinks(s)+'<h2>第一卷 · 回家的灯</h2>'+chapters+lights+(ends?'<h2>两盏灯 · 两个约定</h2>'+ends:'')+
       (cards?'<h2>守塔犬的明信片 · '+Math.min(7,p.mail)+' / 7</h2>'+cards:'')+
       (q.after&&p.endings!==3?btn('branch','看看另一条小路'):''));
   }

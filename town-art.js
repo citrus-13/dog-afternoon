@@ -2,10 +2,10 @@ import {W,H,trees,stream,radius,bridges,fences,houses,beds,random,spots,slots,la
 import {drawHouse} from './town-houses.js?v=release10';
 import {drawItem,drawDecor,drawCrop} from './town-items.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {stage,activeSpots,wish} from './town-state.js?v=tide33';
+import {stage,activeSpots,wish} from './town-state.js?v=paws37';
 import {landscape,precipitation} from './town-weather.js?v=release10';
 
-import {beaconRoute,guides} from './town-story.js?v=tide33';
+import {beaconRoute,guides} from './town-story.js?v=paws37';
 import {keeper} from './town-homecoming-art.js?v=tide33';
 import {keeperSpot,quietEnding,starCount,homePath} from './town-bay.js?v=tide33';
 import {drawBeacon} from './town-story-art.js?v=hearth12';
@@ -375,7 +375,7 @@ export function painter(canvas){
     }
     for(const a of [...npcs,hero]){
       const u=round(a.x),v=round(a.y);
-      add(v,()=>{
+      add(a===hero&&a.tracking?H+1:v,()=>{
         shadow(g,u+1,v,13,4);
         drawDog(g,a.id,u,v,{time:t,dir:a.dir,pose:a.pose,phase:a.phase,scarf:a===hero?s.scarf:a.id,pet:a===hero?{...s.life.pet,crown:s.life.crown}:null});
       });
@@ -387,7 +387,7 @@ export function painter(canvas){
         drawDog(g,dog.breed,0,0,{time:ambient,pose:dog.known?'paw':'sniff',pet:dog,scarf:dog.scarf});g.restore();
         for(let i=0;i<2;i++)for(let j=0;j<9;j++)rect(g,u+6+i*4+sin(j*.8+ambient*4),y-j+3,2,1,'#589685');
       });
-      if(a!==hero&&!s.given[a.id]&&s.buddy!==a.id&&!editing&&!ball&&Math.hypot(a.x-hero.x,a.y-hero.y)>34)
+      if(a!==hero&&!s.given[a.id]&&s.buddy!==a.id&&!editing&&!ball&&Math.hypot(a.x-hero.x,a.y-hero.y)>(hero.tracking?82:34))
         front.push(()=>bubble(g,u,v-48,wish(s,a.friend),t));
     }
     if(company){

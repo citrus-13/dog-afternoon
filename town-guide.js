@@ -1,4 +1,5 @@
-import {page} from './town-story.js?v=tide33';
+import {echoReady} from './town-scent-path.js?v=paws37';
+import {page} from './town-story.js?v=paws37';
 import {duty,mission,starCount} from './town-bay.js?v=tide33';
 import {memoryKey} from './town-bond.js?v=snout14';
 
@@ -6,6 +7,7 @@ const cue=(stage,text,action='',target='')=>({stage,text,action,target});
 const mail=(stage,text,action='story')=>cue(stage,text,action,'#storyMail');
 const nav=action=>'#placeNav [data-action="'+action+'"]';
 const touched=s=>s.life.habits?.some(h=>h.id===memoryKey(s.life)&&h.recent.some(v=>['head','back','earL','earR','tail'].includes(v)));
+const discovered=s=>s.dug>0||s.story.echo.path.length>0;
 const beginning=s=>!s.story.chapter&&!s.story.high&&!s.story.ready&&!s.story.endings;
 const bookOne=['打开灯塔来信','找出花丛里的朋友','找材料修补船帆','跑到岬角去送信','引三束萤火去灯塔','跟小狗击掌三次','两只狗一起守灯'];
 const bookTwo=['陪小满进门','去车站找红邮包','过桥捡回落水的信','回应小满的暗号','把值夜表送上灯塔','给小满留个家'];
@@ -24,12 +26,13 @@ export function townGoal(s,skip=false){
     }
   }
   if(beginning(s)&&!skip){
-    if(!s.dug)return cue('初见 1/3','点「闻闻」找第一件宝藏','sniff','#sniff');
-    if(!touched(s))return cue('初见 2/3','回家摸摸小狗','room','#hud [data-action="room"]');
+    if(!discovered(s))return cue('初见 1/3','点「闻闻」找第一件宝藏','sniff','#sniff');
+    if(!touched(s))return cue('初见 2/3',s.story.echo.path?'带纸船回家，摸摸它':'回家摸摸小狗','room','#hud [data-action="room"]');
     return mail('初见 3/3','打开灯塔来信');
   }
   if(p.chapter<7){
-    const text=p.chapter===1?'在花丛找'+(p.route?'麦麦':'福宝')+'三次':bookOne[p.chapter];
+    const text=p.chapter===1?'在花丛找'+(p.route?'麦麦':'福宝')+'三次':
+      p.chapter===2?(p.route?'把球抛给它，叼回线头':'让它闻闻，找帆上的木扣'):bookOne[p.chapter];
     return mail('灯塔 · '+(p.chapter+1)+'/7',text);
   }
   if(b.path.length<6){
@@ -67,7 +70,7 @@ export function sceneGoal(s,ctx={}){
     if(event==='ball')return cue('玩球','点「玩球」，再点地毯','toy',nav('toy'));
     return cue('陪伴','点「小睡」，陪它睡一会','nap',nav('nap'));
   }
-  if(!skip&&beginning(s)&&s.dug){
+  if(!skip&&beginning(s)&&discovered(s)){
     if(touched(s))return cue('初见 3/3','收到灯塔来信，去拆信','story');
     return cue('初见 2/3','摸摸头，或点「摸摸」','stroke',nav('stroke'));
   }
@@ -88,6 +91,8 @@ export function guidePage(s,skip){
   const next=townGoal(s,skip);
   const row=(action,icon,title,detail,primary='')=>'<button class="row '+primary+'" data-action="tour:'+action+'"><canvas data-icon="'+icon+'"></canvas><span><b>'+escape(title)+'</b><small>'+escape(detail)+'</small></span><i>›</i></button>';
   return '<div class="guidePage">'+row('next','paw',next.stage,next.text,'primary')+
+    row('lead','hana','让小狗带路','跟着脚印，等它回头再点它')+
+    row('trail','keepsake-bell','回声小径 · '+s.story.echo.path.length+'/6',echoReady(s.story)?'它闻到线索了，去看看':'翻看小狗捡回来的东西')+
     (beginning(s)&&!skip?row('story','keepsake-boat','直接开始故事','打开灯塔来信，跳过初见指引'):
       row('story','keepsake-boat','继续故事','读右上角的信，做完任务再拆信'))+
     row('sniff','shovel','找宝藏','点地面走路，点「闻闻」追踪气味')+
