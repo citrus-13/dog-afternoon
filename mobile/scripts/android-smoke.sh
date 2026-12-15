@@ -5,21 +5,29 @@ source "$(dirname "$0")/android-avd.sh"
 # notification exactly over the letter button on first boot.
 # Boot-completed can precede the telephony service. Require airplane mode
 # and Wi-Fi off even on an AVD that has no cellular radio.
-offline=false
+# First-boot provisioning can turn Wi-Fi back on after the first successful
+# check. Require a continuous eight-second offline window before installation.
+echo 'Waiting for stable offline state'
+stable=0
 for n in {1..40}; do
-  if device shell svc wifi disable && device shell cmd connectivity airplane-mode enable &&
-     [[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]] &&
-     [[ "$(device shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]; then
-    offline=true;break
+  if [[ "$stable" == 0 ]];then
+    device shell svc wifi disable && device shell cmd connectivity airplane-mode enable || { sleep 2;continue; }
+  fi
+  wifi=$(device shell settings get global wifi_on | tr -d '\r')
+  airplane=$(device shell settings get global airplane_mode_on | tr -d '\r')
+  routes=$(device shell ip route show)
+  echo "Radio check $n: Wi-Fi $wifi, airplane $airplane, prior stable samples $stable"
+  if [[ "$wifi" == 0 && "$airplane" == 1 ]] && ! grep -q '^default ' <<<"$routes";then
+    stable=$((stable+1))
+    if ((stable>=5));then break;fi
+  else
+    stable=0
   fi
   sleep 2
 done
-[[ "$offline" == true ]]
+if ((stable<5));then echo 'Could not confirm an offline emulator';exit 1;fi
 device shell cmd statusbar collapse
-sleep 8
-[[ "$(device shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
-[[ "$(device shell settings get global wifi_on | tr -d '\r')" == 0 ]]
-if device shell ip route show | grep -q '^default ';then echo "Active default route";exit 1;fi
+echo 'Installing the offline build'
 current=tailtown/TailTown-1.3.3-smoke.apk
 previous=tailtown/TailTown-1.3.2.apk
 if [[ -f "$previous" ]];then device install "$previous";else device install -t "$current";fi
