@@ -2,7 +2,7 @@ import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {journal,localDay} from '../town-journal.js';
-import {retention} from '../town-vault.js';
+import {retention,archiveQueue} from '../town-vault.js';
 import {seal,unseal,makeSeal,writeArchive} from '../town-archive.js';
 import {profile,purgeSlot} from '../town-session.js';
 import {fresh,key} from '../town-state.js';
@@ -69,4 +69,34 @@ test('daily snapshot rotation never deletes another account and deployed social 
   assert.deepEqual(retention(['guest/01','guest/02',...Array.from({length:15},(_,i)=>'me/'+(10+i))],'me/'),['me/10']);
   const file=name=>readFileSync(new URL('../backend/'+name,import.meta.url),'utf8');
   assert.ok(file('firestore.rules').includes(file('social.rules').trimEnd()));
+});
+
+test('folder backs up final edit even if play stops inside the one minute window',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const writes=[],q=archiveQueue(async data=>{writes.push(data.n);return true;},assert.fail);
+  const at=+new Date(2026,1,1,12);
+  q.schedule({at,n:1});await q.flush();
+  t.mock.timers.tick(10000);q.schedule({at:at+10000,n:2});
+  t.mock.timers.tick(22000);q.schedule({at:at+32000,n:3});
+  t.mock.timers.tick(27999);assert.deepEqual(writes,[1]);
+  t.mock.timers.tick(1);assert.deepEqual(writes,[1,3]);await q.flush();
+  q.schedule({at:at+61000,n:4});await q.flush();assert.deepEqual(writes,[1,3,4]);
+  q.schedule({at:at+63000,n:5});await q.cancel();
+  t.mock.timers.tick(90000);assert.deepEqual(writes,[1,3,4]);
+});
+test('folder serializes a slow disk, flushes newest pending edit and reports failure',async()=>{
+  const writes=[],errors=[],at=Date.now();
+  let release,active=0;
+  const q=archiveQueue(async data=>{
+    active++;assert.equal(active,1);
+    if(data.n===1)await new Promise(r=>{release=r;});
+    active--;
+    if(data.n===4)throw Error('disk');
+    writes.push(data.n);return true;
+  },e=>errors.push(e.message));
+  q.schedule({at,n:1});q.schedule({at:at+1,n:2});q.schedule({at:at+2,n:3});
+  const done=q.flush();release();await done;
+  assert.deepEqual(writes,[1,3]);assert.equal(active,0);
+  q.schedule({at:at+3,n:4});await q.flush();assert.deepEqual(errors,['disk']);
+  q.schedule({at:at+4,n:5});await q.flush();assert.deepEqual(writes,[1,3,5]);
 });
