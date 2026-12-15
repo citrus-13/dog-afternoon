@@ -1,8 +1,10 @@
+import {mountSprint,runMarkup} from './town-sprint-ui.js?v=run28';
+import {sprintRecord} from './town-sprint-record.js?v=run28';
 import {memoryKey} from './town-bond.js?v=snout14';
-import {lessons,trainingFor} from './town-heart.js?v=whistle26';
+import {lessons,trainingFor} from './town-heart.js?v=run28';
 import {pastureGame} from './town-pasture.js?v=whistle26';
 import {drawPasture,drawLamb} from './town-pasture-art.js?v=whistle26';
-import {playNames,stopPage,stations,passenger,shift,ribbon,cup} from './town-rail.js?v=whistle26';
+import {playNames,stopPage,stations,passenger,shift,ribbon,cup} from './town-rail.js?v=run28';
 import {drawEngine,drawRail} from './town-rail-art.js?v=whistle26';
 import {echoGame,promiseGame} from './town-rail-games.js?v=whistle26';
 import {discGame} from './town-disc.js?v=whistle26';
@@ -24,6 +26,7 @@ const ticket=(r,i,path)=>i<3?i<r.stop:i<r.stop&&path===r.route||!!(r.ends&(1<<pa
 export function railway({get,change,popup,body,close,signal,travel,reduced,icon}){
   let active=null,level=1,outing=null,serial=0;
   function leave(){
+    active?.dash?.leave();
     if(active?.finger!=null)active.game.input('cancel',0,0);
     active=null;
   }
@@ -70,6 +73,11 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
     const s=get(),r=s.rail;
     if(!r)return;
     const stamp=token(r);
+    if(view==='sprint'){
+      const slot=show(view,'海风快跑',runMarkup+button('play','‹ 游乐场','rtBack'),{stamp});
+      slot.dash=mountSprint(slot.root,{get,change,signal,reduced,level,onLevel:n=>{level=n;}});
+      return slot;
+    }
     if(Object.hasOwn(games,view))return launch(view,'play',view==='pasture'&&!r.wins[4]?0:level);
     const race=cup(s);
     const sizes=tiers.map((v,i)=>button('level:'+i,v,i===level?'chosen':'')).join('');
@@ -98,6 +106,7 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
         icon(['keepsake-bell','ball','keepsake-boat','paw'][i])+'<b>'+playNames[id]+'</b><small>'+tips[id]+'</small><em>玩过 '+r.wins[i]+' 次</em>','rtCard')).join('');
       const learned=Object.keys(lessons).reduce((n,k)=>n+trainingFor(s,k).skill,0);
       return show(view,'车站游乐场','<div class="rtTabs">'+sizes+'</div>'+
+        button('sprint',icon('paw')+'<span>海风快跑<small>左右拖动 · 躲车捡骨头</small></span><b>'+sprintRecord(s,level).best+' m ›</b>','rtMeadow rtSprint')+
         button('training',icon('paw')+'默契手册 <b>'+learned+' / 6 ›</b>','rtMatch rtLearn')+
         button('game:pasture',badge()+'<span>牧羊试炼<small>画路线，绕到羊群背后</small></span><b>›</b>','rtMeadow')+
         button('cup',icon('cup')+'今日三项赛 <b>'+race.total+' / 9 ›</b>','rtMatch')+
@@ -136,7 +145,7 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
   }
   function press(slot,cmd){
     const [key,id,path]=cmd.split(':'),s=get(),r=s.rail;
-    if(Object.hasOwn(tabs,key)||key==='cup'||key==='training')return open(key);
+    if(Object.hasOwn(tabs,key)||key==='sprint'||key==='cup'||key==='training')return open(key);
     if(key==='train'&&slot.view==='training'&&Object.hasOwn(lessons,id))return launch(id,'training',level);
     if(key==='team'&&!slot.won&&slot.finger==null&&slot.game?.teamwork?.some(c=>c.cmd===id)){
       slot.game.command(id);frame(0,0);return;
@@ -218,6 +227,7 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
   }
   function frame(dt,t){
     const v=active;
+    if(v?.dash)return v.dash.frame(dt);
     if(!v||!v.g||document.hidden)return;
     v.time+=dt;
     const s=get();
@@ -282,5 +292,5 @@ export function railway({get,change,popup,body,close,signal,travel,reduced,icon}
       v.root.querySelector('.rtPair').innerHTML=game.controls.map((c,i)=>button('control:'+i,c.label)).join('');
     }
   }
-  return {leave,open,hud,frame,returning,playing:()=>!!active?.game};
+  return {leave,open,hud,frame,returning,playing:()=>!!(active?.game||active?.dash)};
 }

@@ -2,7 +2,7 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=whistle26';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=run28';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
@@ -80,6 +80,7 @@ export function panel(kind,s,i,now,canSave){
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · '+s.life.pet.name+'的日记',
       button('letters','diary','给'+s.life.pet.name+'的一句话','写日记','row primary')+
+      button('rail:sprint','paw','海风快跑')+
       '<div class="pair">'+button('rail:pasture','paw','牧羊试炼')+button('rail:cup','cup','今日三项赛')+'</div>'+
       button('rail','keepsake-bell','星夜小火车',s.rail?.stop===9?'已到站':(1+(s.rail?.stop||0))+' / 9')+
       '<div class="pair">'+button('nose','bow','闻见你')+button('rail:training','diary','默契手册')+'</div>'+

@@ -1,4 +1,5 @@
 import {memoryKey} from './town-bond.js?v=snout14';
+import {readSprint,recordSprint} from './town-sprint-record.js?v=run28';
 // The last passenger. Station tickets and the two return trips travel in a
 // normal town save. A game can finish a shift and a story errand together.
 export const playNames={echo:'汪汪乐队',disc:'追风飞盘',skiff:'月河捞星',promise:'掌心车票',pasture:'牧羊试炼'};
@@ -46,6 +47,7 @@ export function readRail(raw){
   return {stop,route:stop<3?0:route,ends,ready:stop<9&&raw?.ready===true,
     turn:count(raw?.turn),day:count(raw?.day),jobs:count(raw?.jobs,7),shifts:count(raw?.shifts),
     wins:Object.keys(playNames).map((_,i)=>count(raw?.wins?.[i])),
+    ...(raw?.sprint?{sprint:readSprint(raw.sprint)}:{}),
     ...(raw?.meet?{meet:readMeet(raw.meet)}:{})};
 }
 export function passenger(route){return route?{name:'麦麦',breed:'corgi'}:{name:'福宝',breed:'puff'};}
@@ -83,6 +85,7 @@ export function shift(s){
 }
 export function railAction(s,a){
   if(a.away)return;
+  if(a.type==='sprint')return recordSprint(s,a);
   const r=s.rail||readRail();
   if(a.type==='railStart'){
     if(s.rail)return;

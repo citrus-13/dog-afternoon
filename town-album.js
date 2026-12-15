@@ -4,7 +4,7 @@ import {drawPark,drawObstacle} from './town-park.js?v=release10';
 import {drawCoast,drawBeachItem} from './town-coast.js?v=hearth12';
 import {drawItem} from './town-items.js?v=release10';
 import {stamps} from './town-life.js?v=snout14';
-import {heart} from './town-art.js?v=whistle26';
+import {heart} from './town-art.js?v=run28';
 
 export function renderCard(node,type,card){
   const scene=document.createElement('canvas');scene.width=480;scene.height=520;

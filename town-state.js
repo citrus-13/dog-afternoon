@@ -1,9 +1,9 @@
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
 import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=snout14';
 
-import {readRail,railAction,observeRail} from './town-rail.js?v=whistle26';
+import {readRail,railAction,observeRail} from './town-rail.js?v=run28';
 import {readStory,storyAction,observe} from './town-story.js?v=hearth12';
-import {readHeart,rememberHeart} from './town-heart.js?v=whistle26';
+import {readHeart,rememberHeart} from './town-heart.js?v=run28';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
 import {readInterior,furnishAction} from './town-furnish.js?v=snout14';
 import {readDays,daysAction,forgetScent} from './town-days.js?v=snout14';
@@ -120,7 +120,7 @@ function apply(s,a,t){
   const f=friends.find(f=>f.id===id);
   if(today(t)>s.day)resetDay(s,today(t));
   switch(a.type){
-    case 'railStart':case 'railWin':case 'railTurn':case 'railAgain':return railAction(s,a);
+    case 'sprint':case 'railStart':case 'railWin':case 'railTurn':case 'railAgain':return railAction(s,a);
     case 'hideScent':case 'findScent':case 'walkWin':case 'yearTurn':return daysAction(s,a,postAction,decor);
     case 'growthPage':case 'growthWin':case 'teamAccept':return growthAction(s,a,postAction,decor);
     case 'openDoor':
