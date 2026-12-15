@@ -4,6 +4,10 @@ import {preference,memoryKey} from './town-bond.js?v=snout14';
 // Only completed, deliberate actions are memories. Time away never erases them.
 // Appearance hashes keep dogs separate without storing names or photos twice.
 const kinds={
+  echo:['我们的三声汽笛','我唱一声，你答一声，连山谷也跟着学会了。','再唱一次','paw','rail:echo','再合唱一次'],
+  disc:['风把飞盘还给我','接住飞盘那一刻，我先回头，看看你有没有在看。','再抛一次吧','ball','rail:disc','再追飞盘'],
+  skiff:['船头的小水花','你一划桨，月亮就碎了。我用爪子捞起三颗。','去捞星星','head','rail:skiff','再去划船'],
+  promise:['两个人的车票','这次我先把爪子伸出来。就知道你会接住。','还想碰爪','paw','rail:promise','再碰一次爪'],
   head:['手心的温度','你把手放在我头上，我就不用到处找你了。','脑袋给你','head','pet','再摸摸头'],
   earL:['左耳的小秘密','左边这只耳朵，交给你啦。','左耳给你','ear','pet','再揉揉耳朵'],
   earR:['右耳的小秘密','你找到我右耳边最舒服的地方了。','右耳给你','ear','pet','再揉揉耳朵'],
@@ -40,7 +44,7 @@ export function readHeart(raw){
 }
 export function rememberHeart(s,a,t,result){
   if(!result||!a||a.away||!s.life?.pet||!Number.isFinite(t))return false;
-  const kind=a.type==='learn'?a.gesture:a.type;
+  const kind=a.type==='learn'?a.gesture:a.type==='railWin'?a.game:a.type;
   if(typeof kind!=='string'||!own(kinds,kind))return false;
   const day=cap(s.day,9999999);if(!day)return false;
   const heart=readHeart(s.heart),id=memoryKey(s.life);
@@ -101,14 +105,17 @@ export function drawHeartScene(g,s,kind='',time=0){
   r(18,10,57,51,'#825840');r(21,13,51,45,'#c6e7dc');r(45,13,3,45,'#fff0cf');r(21,34,51,3,'#fff0cf');
   r(172,23,56,4,'#80533f');r(179,12,10,11,'#c68376');r(204,11,13,12,'#93a97d');
   r(82,80,113,22,'#895f4a');r(85,82,107,17,'#d7ad82');r(88,86,101,2,'#f3d9aa');
-  const age=time%4.8,ball=kind==='ball'||kind==='race',nap=kind==='nap',paw=['paw','found','host','gift','celebrate'].includes(kind);
+  const age=time%4.8,ball=kind==='ball'||kind==='race'||kind==='disc',nap=kind==='nap',paw=['paw','echo','promise','found','host','gift','celebrate'].includes(kind);
   const x=ball?126+Math.round(Math.sin(Math.min(age/4.2,1)*Math.PI)*36):126;
   g.save();g.translate(x,89);g.scale(1.7,1.7);
   drawDog(g,s.life?.pet?.breed||'hana',0,0,{time,pet:s.life?.pet,scarf:s.scarf,pose:nap?'sleep':paw?'paw':ball&&age<3.8?'walk':kind.startsWith('ear')?'offer-ear':kind?'pet-head':'idle',dir:ball?(age<2.1?'right':'left'):nap?'right':'down',lean:kind==='earL'?-1:kind==='earR'?1:0,carrying:ball&&age>2&&age<4.2,pressure:.6});
   g.restore();
-  if(ball&&age<2){r(181,78,8,7,'#a94e45');r(183,79,4,2,'#ffdea6');}
+  if(kind==='disc'&&age<2){r(173,67,18,4,'#a94e45');r(176,66,12,2,'#ffdea6');}
+  else if(ball&&age<2){r(181,78,8,7,'#a94e45');r(183,79,4,2,'#ffdea6');}
   if(kind==='shore'){r(211,82,15,4,'#fff3d4');r(214,78,9,4,'#dc9c8b');r(217,76,3,6,'#fff3d4');}
-  if(kind==='lights')for(let i=0;i<3;i++){r(95+i*34,32+Math.round(Math.sin(time*2+i)*4),3,3,'#fff6b0');r(96+i*34,31,1,1,'#e1a34b');}
+  if(kind==='echo')for(let i=0;i<3;i++){const y=50-10*Math.sin(i+time*3);r(61+i*12,y,5,4,'#613c35');r(65+i*12,y-8,2,10,'#613c35');}
+  if(kind==='promise'){r(155,76,33,14,'#fff0c1');r(160,78,2,10,'#c78153');r(181,78,2,10,'#c78153');}
+  if(kind==='lights'||kind==='skiff')for(let i=0;i<3;i++){r(95+i*34,32+Math.round(Math.sin(time*2+i)*4),3,3,'#fff6b0');r(96+i*34,31,1,1,'#e1a34b');}
   if(nap){r(155,46,7,2,'#76503e');r(159,48,3,2,'#76503e');r(155,50,7,2,'#76503e');}
   else if(kind){const y=31-Math.round(Math.sin(time*3)*2);r(130,y,4,3,'#d67471');r(137,y,4,3,'#d67471');r(129,y+3,13,4,'#d67471');r(132,y+7,7,3,'#d67471');r(134,y+10,3,2,'#d67471');}
 }

@@ -2,7 +2,7 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=snout14';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=rail22';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
@@ -76,6 +76,7 @@ export function panel(kind,s,i,now,canSave){
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · '+s.life.pet.name+'的日记',
       button('letters','diary','给'+s.life.pet.name+'的一句话','写日记','row primary')+
+      button('rail','keepsake-bell','星夜小火车',s.rail?.stop===9?'已到站':(1+(s.rail?.stop||0))+' / 9')+
       button('nose','bow','闻见你','跟着鼻子走')+
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('year','diary','明年也坐这里')+'</div>'+
       button('grow','paw','等我一下',Math.min(6,(s.grow?.chapter||0)+1)+' / 6','row primary')+
@@ -90,6 +91,7 @@ export function panel(kind,s,i,now,canSave){
       note(canSave?'进度自动保存在本机':'暂时无法存档，离开后进度可能丢失')+
       '<div class="pair phoneActions">'+button('account','diary','账号与存档')+button('install','home','安装与离线')+'</div>'];
     case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
+      '<div class="pair">'+button('rail','keepsake-bell','星夜小火车')+button('rail:play','ball','游乐场')+'</div>'+
       '<div class="pair">'+button('story','keepsake-boat','灯塔来信')+button('glow','keepsake-bell','提灯引萤')+'</div>'+
       button('hide','paw','捉迷藏',s.life.seekWins?'完成 '+s.life.seekWins+' 局':'一起找朋友','row primary')+
       grid(tile('coast','shell','贝壳湾')+tile('park','ball','运动会')+tile('birthday','bow','生日会')+
@@ -121,6 +123,7 @@ export function panel(kind,s,i,now,canSave){
         (p.watered?note('已经浇过水了'):button('water','can','浇水','剩余时间减半','row primary')))];
     case 'friends':return ['狗狗邻居',
       button('mail','diary','好友来信','小镇号 · 信箱','row primary')+
+      button('rail','keepsake-bell','星夜小火车',s.rail?.stop===9?'已到站':(1+(s.rail?.stop||0))+' / 9')+
       button('nose','bow','闻见你','藏一件礼物')+
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('albumScents','diary','气味册')+'</div>'+
       button('pack','paw','搭档任务','一起找宝贝','row primary')+

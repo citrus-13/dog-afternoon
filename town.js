@@ -1,31 +1,32 @@
+import {railway} from './town-rail-ui.js?v=rail22';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
-import {dailyVault} from './town-vault.js?v=safe20';
+import {dailyVault} from './town-vault.js?v=rail22';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=snout14';
-import {painter,darkness} from './town-art.js?v=snout14';
-import {panel,icons,icon,atlas} from './town-ui.js?v=ink15';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=rail22';
+import {painter,darkness} from './town-art.js?v=rail22';
+import {panel,icons,icon,atlas} from './town-ui.js?v=rail22';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=snout14';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=snout14';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=rail22';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
-import {places} from './town-places.js?v=ink15';
+import {places} from './town-places.js?v=rail22';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=safe20';
-import {localProfile,activeKey} from './town-session.js?v=safe20';
+import {accounts} from './town-accounts.js?v=rail22';
+import {localProfile,activeKey} from './town-session.js?v=rail22';
 import {initInstall,installPanel} from './town-install.js?v=pack21';
-import {hiding} from './town-hide.js?v=snout14';
-import {feedback,privacy} from './town-feedback.js?v=ink15';
+import {hiding} from './town-hide.js?v=rail22';
+import {feedback,privacy} from './town-feedback.js?v=rail22';
 
 import {lights} from './town-lights.js?v=hearth12';
 import {page} from './town-story.js?v=hearth12';
 import {letterPage,paintLetter,drawMail} from './town-letters.js?v=hearth12';
-import {porch} from './town-porch.js?v=snout14';
+import {porch} from './town-porch.js?v=rail22';
 import {parseInterior,shareInterior} from './town-furnish.js?v=snout14';
 import {markName} from './town-post.js?v=snout14';
 import {growing} from './town-grow-ui.js?v=ink15';
@@ -74,6 +75,7 @@ const inside=places({get:()=>state,interior:()=>visiting?guestRoom:state.interio
 const nativeApp=window.__TAIL_TOWN_NATIVE__===true;
 const siteBase=nativeApp?'https://citrus-13.github.io/dog-afternoon/town.html':location.href;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const rail=railway({get:()=>state,change,popup,body,close,signal,travel:clickAction,reduced,icon});
 const growth=growing({get:()=>state,weather:()=>climate,editDog,change,popup,body,signal,reduce:reduced,siteBase,icon,
   shareButtons:navigator.share||nativeApp?'<button class="row" data-action="sendInvite">'+icon('paw')+'分享给朋友</button>':''});
 const session=()=>account?.session()||null;
@@ -110,11 +112,12 @@ const glow=lights({root:$('#lights'),get:()=>state,signal,finish(){
   lightTurn=state.story.games;
   if(ok)signal('found');
   const q=page(state);
-  $('#lights .lightsHome').textContent=q.ready&&q.event==='lights'?(q.after?'看明信片':'继续拆信'):'回到小镇';
+  $('#lights .lightsHome').textContent=rail.returning()?'回车站':q.ready&&q.event==='lights'?(q.after?'看明信片':'继续拆信'):'回到小镇';
 },exit:win=>{
   const q=page(state);
   leaveLights();
-  if(win&&q.ready&&q.event==='lights')readLetter();
+  if(win&&rail.returning())rail.open(rail.returning());
+  else if(win&&q.ready&&q.event==='lights')readLetter();
 }});
 function leaveLights(){
   glow.leave();document.body.classList.remove('lighting');
@@ -128,6 +131,8 @@ function playLights(){
 function storyHud(){
   const mail=$('#storyMail'),p=state.story,q=page(state);
   mail.hidden=visiting||dashboard;
+  const train=$('#railStop');
+  train.hidden=mail.hidden;rail.hud(train);
   mail.classList.toggle('unread',p.ready||(!p.high&&p.chapter===0)||(q.after&&!q.done));
   const tag=mail.querySelector('span');
   tag.textContent=p.ready?'拆信':q.after&&!q.done?'新来信':!p.high?'灯塔来信':'';
@@ -136,6 +141,11 @@ function storyHud(){
   const next=$('#letterNext');
   const here=hide.live()?q.event==='found':inside.live()&&
     ({coast:['shore'],home:['paw','ball','nap'],park:['race']}[inside.where()]||[]).includes(q.event);
+  const back=rail.returning();
+  next.dataset.action=back?'rail:'+back:'story';
+  if(back&&!visiting&&!dashboard&&(hide.live()||inside.live())){
+    next.hidden=false;next.textContent='回车站 ›';return;
+  }
   next.hidden=visiting||dashboard||!q.ready||!here;
   next.textContent=q.after?'看明信片':'拆信 ›';
 }
@@ -318,7 +328,7 @@ function stop(){
   goal=action=null;path=[];hero.pose='idle';
 }
 function leavePanel(inSocial=false){
-  growth.leave();letters.leave();if(!inSocial)social.leave();
+  rail.leave();growth.leave();letters.leave();if(!inSocial)social.leave();
 }
 function close(){leavePanel();if(dialog.open)dialog.close();mode='';$('#machine').hidden=true;}
 function popup(title,html,inSocial=false){
@@ -494,6 +504,14 @@ function clickAction(command){
   const [type,id]=command.split(':'),f=friends[index],i=index;
   refresh();
   if(type==='close'){close();return;}
+  if(type==='rail'){
+    if(visiting||dashboard){toast('先回自己的小镇吧');return;}
+    if(inside.live())inside.enter('');
+    if(hide.live())hide.exit();
+    if(glow.live())leaveLights();
+    $('#toast').classList.remove('show');
+    rail.open(id||rail.returning()||'trip');return;
+  }
   if(type==='letters'||type==='mail'){
     if(visiting||dashboard){toast('先回自己的小镇吧');return;}
     if(type==='letters')letters.open();else social.open();
@@ -789,7 +807,7 @@ function frame(ms){
   last=ms;t+=dt;
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
-  if(dialog.open)porchUI.animate(dt,t);
+  if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);}
   if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
     paintLetter(paper.canvas,state,paper,t);bookTime=t;
   }
@@ -853,6 +871,7 @@ else if(args.has('install')&&window.top===window&&navigator.standalone!==true&&!
   installPanel(popup);
   const clean=new URL(location.href);clean.searchParams.delete('install');history.replaceState(null,'',clean);
 }
+else if(['rail','play','jobs','book'].includes(args.get('place')))clickAction('rail:'+args.get('place'));
 else if(['letters','mail','account'].includes(args.get('place')))clickAction(args.get('place'));
 else if(args.get('place')==='dog')clickAction('editor');
 else if(args.get('place')==='home')enter('home');

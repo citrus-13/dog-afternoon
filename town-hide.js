@@ -1,6 +1,6 @@
 import {drawPark} from './town-park.js?v=release10';
 import {drawDog} from './town-dogs.js?v=release10';
-import {heart} from './town-art.js?v=snout14';
+import {heart} from './town-art.js?v=rail22';
 import {precipitation} from './town-weather.js?v=release10';
 import {friends,random} from './town-world.js?v=release10';
 

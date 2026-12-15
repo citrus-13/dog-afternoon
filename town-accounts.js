@@ -1,12 +1,12 @@
-import {makeSeal,seal,unseal} from './town-archive.js?v=safe20';
+import {makeSeal,seal,unseal} from './town-archive.js?v=rail22';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
-import {purgeVault} from './town-vault.js?v=safe20';
+import {purgeVault} from './town-vault.js?v=rail22';
 import {journal} from './town-journal.js?v=safe20';
-import {purgeSlot} from './town-session.js?v=safe20';
+import {purgeSlot} from './town-session.js?v=rail22';
 import {connect,cloudEnabled,isSimulator,providerReady} from './town-cloud.js?v=safe20';
-import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=safe20';
-import {encodeSave,decodeSave} from './town-backup.js?v=snout14';
-import {key} from './town-state.js?v=snout14';
+import {profile,activeKey,restore,synced,syncState} from './town-session.js?v=rail22';
+import {encodeSave,decodeSave} from './town-backup.js?v=rail22';
+import {key} from './town-state.js?v=rail22';
 import {portrait} from './town-portrait.js?v=snout14';
 
 const $=q=>document.querySelector(q);

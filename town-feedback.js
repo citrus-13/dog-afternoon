@@ -21,7 +21,7 @@ export function feedback(){
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&ctx?.state==='running')ctx.suspend().catch(()=>{});
   });
-  const tones={stroke:[392,494],brush:[440],paw:[587,880],sniff:[330,392],found:[523,659,784,1047],
+  const tones={note0:[392],note1:[494],note2:[587],stroke:[392,494],brush:[440],paw:[587,880],sniff:[330,392],found:[523,659,784,1047],
     dig:[440,659,880],pick:[494,740],gift:[523,659,784],fetch:[392,523,659],shore:[659,988],
     race:[440,554,659],celebrate:[523,659,784,1047],water:[587,494],plant:[330,523],place:[392,523]};
   function signal(kind,tactile=true){

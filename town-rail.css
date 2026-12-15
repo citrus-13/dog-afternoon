@@ -1,0 +1,49 @@
+#railStop{position:absolute;top:calc(var(--top) + 145px);right:max(13px,env(safe-area-inset-right));z-index:2;min-height:48px;min-width:50px;display:grid;place-items:center}
+#railStop canvas{width:42px;height:auto}
+#railStop span{font-size:12px;line-height:1.4;padding:0 6px 5px}
+#railStop.waiting:after{content:'';position:absolute;right:-4px;top:-3px;border:2px solid #713a26;width:10px;height:10px;border-radius:50%;background:#79ba70;box-shadow:0 0 0 2px var(--cream)}
+#visitBar:not([hidden])~#railStop{top:calc(var(--top) + 202px)}
+#updateGame:not([hidden])~#railStop,.inside #railStop,#hud[hidden]~#railStop,.embedded #railStop{display:none}
+dialog.wood:has(#railPage){max-width:min(462px,95vw);max-height:91dvh}
+#railPage{display:grid;gap:11px;padding:1px 3px 4px;min-width:0}
+#railPage p{font-size:15px;margin:0 4px;line-height:1.65;text-wrap:pretty}
+#railScene{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 3px #643938,0 4px #c38947;background:#45446f}
+#railScene[height="152"]{touch-action:none;pointer-events:auto;cursor:pointer}
+.rtLine,.rtHint,.rtNote{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 3px}
+.rtLine strong{font-size:17px}
+.rtLine span,.rtHint b{font-size:13px;border-radius:20px;padding:4px 9px;background:#794333;color:#fff4c0;white-space:nowrap}
+.rtHint{min-height:43px;font-size:14px}
+.rtNote{justify-content:center;color:#773c22;font-size:14px}
+.rtNote canvas{width:22px}
+.rtTrack{display:flex;justify-content:space-between;align-items:center;margin:3px 6px 0;background:linear-gradient(#ba7547,#ba7547) center / 100% 3px no-repeat}
+.rtTrack i{width:10px;height:10px;border-radius:50%;border:2px solid #9a5c38;background:#fff2c4}
+.rtTrack i.past{background:#619962;border-color:#516538}
+.rtTrack i.here{width:15px;height:15px;border:3px solid #91482b;background:#ffb734;box-shadow:0 0 0 3px #ffe599}
+.rtButton{display:flex;align-items:center;justify-content:center;min-height:47px;gap:4px;padding:6px;border:2px solid #76412b;border-radius:12px;box-shadow:inset 0 3px #fffa, inset 0 -4px #aa5a2c2e,0 2px #c68849;background:#ffdf91;line-height:1.45}
+.rtButton:active{transform:translateY(2px);box-shadow:none}
+.rtGo{font-size:16px;background:#aedb82;color:#304625;border-color:#43552a;font-weight:800}
+.rtTabs,.rtPair{display:flex;gap:7px;align-items:stretch}
+.rtPair>*{flex:1}
+.rtTabs{gap:2px;padding:4px;border-radius:14px;background:#e6ac64}
+.rtTabs>*{flex:1;min-height:40px;padding:4px 1px;font-size:14px;background:none;border-color:transparent;box-shadow:none}
+.rtTabs .chosen{background:#fff3c9;border-color:#965634;box-shadow:0 2px #ae713e}
+.rtJob,.rtDone{justify-content:space-between;text-align:left;background:#fff3cf;padding:9px 12px}
+.rtJob b,.rtDone b,.rtJob small{flex-shrink:0}
+.rtDone{opacity:.79;background:#d4eaa7}
+.rtButton small{display:block;color:#714123;font-size:13px}
+.rtGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rtCard{flex-direction:column;background:#fff4cb;min-height:140px;padding:9px 2px}
+.rtCard canvas{width:40px}
+.rtCard em{font-size:12px;font-style:normal;color:#5a6530}
+.rtBack{box-shadow:none;background:none;border-color:transparent;min-height:38px;font-size:14px}
+@media(max-height:520px){
+  #railStop{top:calc(var(--top) + 127px)}
+  #visitBar:not([hidden])~#railStop{display:none}
+  #railStop span{display:none}
+  #railPage{gap:8px}
+  dialog.wood:has(#railScene[height="152"]){max-width:min(640px,95vw);max-height:96dvh}
+  #railPage:has(#railScene[height="152"]){grid-template-columns:60% 1fr}
+  #railScene[height="152"]{grid-row:1/4;max-width:107dvh;align-self:center;justify-self:center}
+  #railPage:has(#railScene[height="152"]) .rtPair{flex-wrap:wrap}
+  #railPage:has(#railScene[height="152"]) .rtButton{min-width:48px;font-size:13px}
+}
