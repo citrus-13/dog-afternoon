@@ -277,8 +277,10 @@ function homeGift(){
 function updateClock(now){
   const date=new Date(now),text=[date.getHours(),date.getMinutes()].map(n=>String(n).padStart(2,'0')).join('∶');
   if(text!==stamp){
-    stamp=text;night=darkness(date);
-    climate=forecast(date,preview);hud();
+    const light=darkness(date),next=forecast(date,preview);
+    if(light!==night||next.season!==climate.season||next.weather!==climate.weather)backdropDirty=true;
+    stamp=text;night=light;
+    climate=next;hud();
     $('#sky').innerHTML=icon(night>.45?'moon':'sun');icons($('#sky'));
     $('time').textContent=text;
     if(forecast(date).rain){
@@ -295,7 +297,9 @@ function updateClock(now){
     else show('bed',index);
   }
 }
+let backdropDirty=true;
 function resize(){
+  backdropDirty=true;
   if(inside.live())inside.size();
   if(hide.live())hide.resize();
   if(glow.live())glow.resize();
@@ -815,7 +819,11 @@ function frame(ms){
   const now=Date.now();
   if(lastSecond!==Math.floor(now/1000)){lastSecond=Math.floor(now/1000);updateClock(now);}
   if(dialog.open){porchUI.animate(dt,t);rail.frame(dt,t);}
-  if(dialog.open&&rail.playing()){requestAnimationFrame(frame);return;}
+  // A direct game link can open before the first world frame, and changing
+  // orientation clears the canvas. Repaint the frozen scene once in either case.
+  const playing=dialog.open&&rail.playing();
+  if(playing&&!backdropDirty){requestAnimationFrame(frame);return;}
+  backdropDirty=false;
   if(dialog.open&&mode==='story'&&paper?.canvas&&!reduced.matches&&t-bookTime>=1/12){
     paintLetter(paper.canvas,state,paper,t);bookTime=t;
   }
@@ -828,10 +836,11 @@ function frame(ms){
   if(inside.live()){
     inside.frame(dt,night,climate,dialog.open);requestAnimationFrame(frame);return;
   }
-  update(dt);followGuest(dt);fx=fx.filter(a=>t-a.start<a.life);
+  if(!playing){update(dt);followGuest(dt);fx=fx.filter(a=>t-a.start<a.life);}
   const sceneState=visiting?{...state,story:null,yard:letter.yard}:state;
   draw({cam,s:sceneState,hero,npcs,t,now,night,path,fx,editing,target:goal?.kind,guide:goal?.kind==='dig'?path[0]:spots[action?.i],ball:game?.ball,climate,company});
-  hotspots();requestAnimationFrame(frame);
+  if(!playing)hotspots();
+  requestAnimationFrame(frame);
 }
 window.addEventListener('resize',resize);
 window.addEventListener('storage',e=>{
