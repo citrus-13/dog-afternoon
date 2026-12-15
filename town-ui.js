@@ -2,7 +2,7 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=paws37';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=paws39';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);

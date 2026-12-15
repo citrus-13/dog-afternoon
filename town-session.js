@@ -1,7 +1,7 @@
 // The original guest keys continue working. Account slots cannot see one another's bowls.
-import {key} from './town-state.js?v=paws37';
+import {key} from './town-state.js?v=paws39';
 import {STORAGE_KEY} from './care.js?v=match-1';
-import {encodeSave,decodeSave,applySave} from './town-backup.js?v=paws37';
+import {encodeSave,decodeSave,applySave} from './town-backup.js?v=paws39';
 export const activeKey='tail-town.active.v1';
 export function profile(base,id='',onChange=()=>{}){
   if(id&&!/^[a-zA-Z0-9_-]{1,128}$/.test(id))throw Error('Invalid slot');

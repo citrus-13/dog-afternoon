@@ -50,3 +50,4 @@
 .echoBook>button.row{justify-content:center;text-align:center;min-height:46px}
 .echoBook>p{text-align:left;overflow-wrap:anywhere}
 .echoBook>p b{color:#865230}
+#targets button.leading,#targets button[data-id="trailCall"],#targets button[data-id^="trailBush"]{z-index:1}

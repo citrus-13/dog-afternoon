@@ -1,5 +1,5 @@
-import {echoReady} from './town-scent-path.js?v=paws37';
-import {page} from './town-story.js?v=paws37';
+import {echoReady} from './town-scent-path.js?v=paws39';
+import {page} from './town-story.js?v=paws39';
 import {duty,mission,starCount} from './town-bay.js?v=tide33';
 import {memoryKey} from './town-bond.js?v=snout14';
 

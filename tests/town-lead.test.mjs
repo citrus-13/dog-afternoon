@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,readTown,act,key} from '../town-state.js';
 import {encodeSave,decodeSave} from '../town-backup.js';
-import {leadTask,leadWalk} from '../town-lead.js';
+import {leadTask,leadWalk,asidePoint} from '../town-lead.js';
 import {echoReady,echoTicket,openStops,sites,scentSide,leg} from '../town-scent-path.js';
 import {trailPage} from '../town-echo-ui.js';
 import {townGoal} from '../town-guide.js';
@@ -117,4 +117,12 @@ test('ordinary town task walks require consent and return control without mutati
   const h=harness(fresh(now));h.game.start(true);h.hero.x+=3;
   h.game.cancel();assert.equal(h.game.view(),null);
   for(const p of sites)for(const d of sites)if(p!==d)assert.ok(distance(leg(p,d,false).at(-1),d)<1);
+});
+test('neighbours step clear of the lead dog and the two touch targets at every clue',()=>{
+  for(const site of sites)for(const p of [site,...site.spots]){
+    const target=asidePoint(p,site,{phase:'search',spots:site.spots});
+    assert.ok(free(target));assert.ok(distance(target,site)>30);
+    assert.ok(site.spots.every(b=>distance(b,target)>29));
+    assert.ok(distance(leg(p,target,false).at(-1),target)<5);
+  }
 });

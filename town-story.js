@@ -1,4 +1,4 @@
-import {readEcho} from './town-scent-path.js?v=paws37';
+import {readEcho} from './town-scent-path.js?v=paws39';
 import {readBay,bayAction,pierAction,noticeKeeper} from './town-bay.js?v=tide33';
 // The quest listens to successful game events. Opening a scene, losing focus,
 // a rejected action or tapping through a letter cannot complete an errand.

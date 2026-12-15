@@ -1,6 +1,6 @@
-import {echoPage,echoEnding} from './town-echo.js?v=paws37';
-import {sites,echoReady,echoTicket} from './town-scent-path.js?v=paws37';
-import {drawToken} from './town-lead-art.js?v=paws37';
+import {echoPage,echoEnding} from './town-echo.js?v=paws39';
+import {sites,echoReady,echoTicket} from './town-scent-path.js?v=paws39';
+import {drawToken} from './town-lead-art.js?v=paws39';
 import {drawDog} from './town-dogs.js?v=release10';
 import {keeper} from './town-homecoming-art.js?v=tide33';
 const esc=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');

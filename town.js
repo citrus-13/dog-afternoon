@@ -1,38 +1,38 @@
-import {leadWalk} from './town-lead.js?v=paws37';
-import {drawLead} from './town-lead-art.js?v=paws37';
-import {trailPage,paintTrail} from './town-echo-ui.js?v=paws37';
+import {leadWalk,asidePoint} from './town-lead.js?v=paws39';
+import {drawLead} from './town-lead-art.js?v=paws39';
+import {trailPage,paintTrail} from './town-echo-ui.js?v=paws39';
 import {railway} from './town-rail-ui.js?v=coast30';
 import {lettersUI} from './town-letters-ui.js?v=ink15';
 import {journal,localDay} from './town-journal.js?v=safe20';
-import {dailyVault,nativeCheckpoint} from './town-vault.js?v=paws37';
+import {dailyVault,nativeCheckpoint} from './town-vault.js?v=paws39';
 import {socialUI} from './town-social.js?v=mail19';
 import {shareNativeFile} from './town-native-auth.js?v=ink15';
 
 import {STORAGE_KEY} from './care.js?v=match-1';
 import {readLife,lifeView} from './hana-life.js?v=match-1';
 import {beds,spots,friends,houses,slots,W,H,free,distance,route,spawn} from './town-world.js?v=release10';
-import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=paws37';
-import {painter,darkness} from './town-art.js?v=paws37';
-import {panel,icons,icon,atlas} from './town-ui.js?v=paws37';
+import {key,readTown,today,act,stage,names,activeSpots,wish,decor} from './town-state.js?v=paws39';
+import {painter,darkness} from './town-art.js?v=paws39';
+import {panel,icons,icon,atlas} from './town-ui.js?v=paws39';
 import {forecast,seasons,invitation,parseInvitation,stamps} from './town-life.js?v=snout14';
-import {album,detail,renderCard,downloadCard} from './town-album.js?v=paws37';
+import {album,detail,renderCard,downloadCard} from './town-album.js?v=paws39';
 import {memoryKey} from './town-bond.js?v=snout14';
 import {editor,portrait} from './town-portrait.js?v=snout14';
-import {places} from './town-places.js?v=paws37';
+import {places} from './town-places.js?v=paws39';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
-import {accounts} from './town-accounts.js?v=paws37';
-import {localProfile,activeKey} from './town-session.js?v=paws37';
+import {accounts} from './town-accounts.js?v=paws39';
+import {localProfile,activeKey} from './town-session.js?v=paws39';
 import {initInstall,installPanel} from './town-install.js?v=guide36';
-import {hiding} from './town-hide.js?v=paws37';
+import {hiding} from './town-hide.js?v=paws39';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
 
 import {lights} from './town-lights.js?v=hearth12';
 import {mission,duty,keeperSpot} from './town-bay.js?v=tide33';
 import {keeper} from './town-homecoming-art.js?v=tide33';
 import {pierMarkup,mountPier} from './town-pier-ui.js?v=guide35';
-import {guideSettings,guideBar,guidePage,townGoal,sceneGoal} from './town-guide.js?v=paws37';
-import {page} from './town-story.js?v=paws37';
-import {letterPage,paintLetter,drawMail} from './town-letters.js?v=paws37';
+import {guideSettings,guideBar,guidePage,townGoal,sceneGoal} from './town-guide.js?v=paws39';
+import {page} from './town-story.js?v=paws39';
+import {letterPage,paintLetter,drawMail} from './town-letters.js?v=paws39';
 import {porch} from './town-porch.js?v=run28';
 import {parseInterior,shareInterior} from './town-furnish.js?v=snout14';
 import {markName} from './town-post.js?v=snout14';
@@ -798,7 +798,8 @@ function hotspots(){
     if(company)add('visitor',company.pet.name+' · 做客',company,30,30,-15,()=>showShare());
     if(hero.scent)add('nose','闻见你 · '+hero.scent.name,hero,39,26,-52,()=>hero.scent?.known?growth.walk(hero.scent.who):growth.nose());
     const v=trail.view(),waiting=v?.phase==='invite'||v?.phase==='wait';
-    add('hana',state.life.pet.name,hero,29,29,-15,()=>waiting?trail.step():show('hana'));
+    add('hana',state.life.pet.name,hero,waiting?44:29,waiting?46:29,waiting?-12:-15,()=>waiting?trail.step():show('hana'));
+    hits.get('hana')?.classList.toggle('leading',waiting);
     if(waiting)add('trailCall','跟着小狗去'+v.site.name,hero,42,33,-47,()=>trail.step());
     if(v?.phase==='search')v.spots.forEach((p,i)=>add('trailBush'+i,(i?'右':'左')+'边的草丛',p,39,36,0,()=>trail.tap(i)));
   }
@@ -920,6 +921,20 @@ function update(dt){
     if(game?.dog===p)continue;
     if(dialog.open||goal?.kind==='friend'&&goal.i===i){p.pose=p.cheer>t?'happy':'idle';continue;}
     const buddy=state.buddy===p.id;
+    const lead=trail.view();
+    // Give the leader a clear silhouette at the pause and leave both
+    // interactive patches free. Rejoin the normal walk on the next leg.
+    if(lead&&lead.phase!=='run'&&lead.phase!=='invite'&&
+        (p.aside||distance(hero,p)<31||lead.phase==='search'&&lead.spots.some(q=>distance(q,p)<26))){
+      if(!p.aside){
+        const away=asidePoint(p,hero,lead);
+        p.aside=route(p,away);p.path=[];
+      }
+      if(p.aside.length){advance(p,p.aside,dt*68);p.pose='walk';}
+      else{p.pose='idle';direction(p,hero.x-p.x,hero.y-p.y);}
+      continue;
+    }
+    p.aside=null;
     if(!buddy&&t>p.roam&&distance(p,hero)>62){
       p.roam=t+8+i*1.7;
       p.leg=((p.leg??2)+1)%3;p.outing=walks[i][p.leg];

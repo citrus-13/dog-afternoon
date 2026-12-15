@@ -1,7 +1,7 @@
-import {distance} from './town-world.js?v=release10';
-import {leg,sites,brush,echoReady,echoTicket,scentSide} from './town-scent-path.js?v=paws37';
-import {echoPage} from './town-echo.js?v=paws37';
-import {page} from './town-story.js?v=paws37';
+import {distance,free} from './town-world.js?v=release10';
+import {leg,sites,brush,echoReady,echoTicket,scentSide} from './town-scent-path.js?v=paws39';
+import {echoPage} from './town-echo.js?v=paws39';
+import {page} from './town-story.js?v=paws39';
 import {duty} from './town-bay.js?v=tide33';
 
 // A walk leads to the current errand, even when the optional collection is
@@ -171,4 +171,16 @@ export function leadWalk({hero,get,main,walk,change,signal,found,arrive,notify,q
   }
   return {cancel,start,step,offer,update,tip,tap,down,move,up,
     view:()=>v,pointer:()=>touch?.pointer,release(){touch=null;},resetIdle(){idle=0;}};
+}
+
+// Pick the shortest reachable sidestep on open ground. The active dog
+// stays under the player's finger while the neighbour moves out of the way.
+export function asidePoint(p,hero,v){
+  const patches=v.phase==='search'?v.spots:[];
+  const options=[];
+  for(const [x,y] of [[-36,0],[36,0],[0,38],[0,-60],[-33,34],[33,34],[-36,-40],[36,-40],[-75,0],[75,0]]){
+    const q={x:hero.x+x,y:hero.y+y};
+    if(free(q)&&patches.every(a=>distance(a,q)>29))options.push(q);
+  }
+  return options.sort((a,b)=>distance(a,p)-distance(b,p))[0]||p;
 }

@@ -1,9 +1,9 @@
-import {echoAction} from './town-scent-path.js?v=paws37';
+import {echoAction} from './town-scent-path.js?v=paws39';
 import {beds,slots,spots,friends,spawn,landing} from './town-world.js?v=release10';
 import {restoreLife,livingAction,remember,doorTag} from './town-life.js?v=snout14';
 
 import {readRail,railAction,observeRail} from './town-rail.js?v=run28';
-import {readStory,storyAction,observe} from './town-story.js?v=paws37';
+import {readStory,storyAction,observe} from './town-story.js?v=paws39';
 import {readHeart,rememberHeart} from './town-heart.js?v=run28';
 import {readNeighbors,neighborAction,observeNeighbors} from './town-neighbors.js?v=hearth12';
 import {readInterior,furnishAction} from './town-furnish.js?v=snout14';
