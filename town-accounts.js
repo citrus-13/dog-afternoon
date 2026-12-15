@@ -231,6 +231,7 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
   }
   function localRestore(text){
     preview(text,'恢复本机进度','替换当前小镇，原进度将保留一份可撤销的副本。','确认恢复',()=>{
+      if((localStorage.getItem(activeKey)||'')!==slot.id)throw Object.assign(Error(),{code:'sign-in'});
       restore(slot,text);activate(slot.id);
     });
   }
@@ -244,12 +245,12 @@ export function accounts({slot,popup,syncPosition,toast,letters,vault}){
     const onThisDevice=!!dest.getItem(key);
     const openLocal=async text=>{
       requireCurrent(uid,epoch);
+      // Complete the fallible guest transfer before creating either town copy.
+      // Otherwise a retry sees the destination town and skips its missing diary.
+      if(!onThisDevice&&!slot.id&&letters)journal({slot:dest}).merge(letters.exportText());
       const next=await api.write(uid,revision,text);
       requireCurrent(uid,epoch);
-      if(!onThisDevice){
-        restore(dest,text);
-        if(!slot.id&&letters)journal({slot:dest}).merge(letters.exportText());
-      }
+      if(!onThisDevice)restore(dest,text);
       synced(dest,next,text);activate(uid);
     };
     if(link&&onThisDevice){

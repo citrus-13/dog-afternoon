@@ -1,0 +1,85 @@
+name: Native account handoff
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TOWN_DEMO: loopback
+  TOWN_RUNNER: github-hosted
+  TZ: UTC
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build temporary loopback-only Android app
+        run: bash mobile/tests/handoff/build.sh android
+      - name: Register, verify, bind dog and diary, cold start and read again
+        run: bash mobile/tests/handoff/emulate.sh android
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: handoff-android
+          path: ${{ runner.temp }}/screens/
+          retention-days: 3
+      - name: Transfer synthetic emulator records only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: demo-data
+          path: ${{ runner.temp }}/demo-data/
+          if-no-files-found: error
+          retention-days: 1
+  build-iphone:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build temporary loopback-only iPhone simulator app
+        run: bash mobile/tests/handoff/build.sh ios
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: demo-iphone
+          path: ${{ runner.temp }}/TailTown-iOS-Simulator.zip
+          retention-days: 1
+          if-no-files-found: error
+  receiver:
+    needs: [source, build-iphone]
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: demo-iphone
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: demo-data
+          path: ${{ runner.temp }}/demo-data/
+      - name: Sign in on an empty iPhone, restore from Android and verify after restart
+        run: bash mobile/tests/handoff/emulate.sh ios
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: handoff-iphone
+          path: ${{ runner.temp }}/screens/
+          retention-days: 3

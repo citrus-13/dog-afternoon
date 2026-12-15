@@ -1,0 +1,107 @@
+// Copied into disposable simulator apps only. Every network destination is
+// loopback. Drive the game's actual email, account, preview and diary screens.
+import {isSimulator} from './town-cloud.js';
+import {profile,activeKey} from './town-session.js';
+import {key,fresh} from './town-state.js';
+import {journal} from './town-journal.js';
+
+const cap=globalThis.Capacitor, os=cap?.getPlatform?.();
+if(!isSimulator||!cap?.isNativePlatform?.()||!['android','ios'].includes(os)||!globalThis.__TAIL_TOWN_NATIVE__)throw Error('Requires the disposable native test build');
+const filesystem=cap.Plugins?.Filesystem||cap.registerPlugin('Filesystem');
+const source=os==='android', tag='demo-handoff';
+const email='hand-off@example.invalid',password='demo-only-local-42';
+const first='晴豆把小海星放在了我的鞋尖上。';
+const colors=['#BF7733','#FCFCF7','#252219'];
+const button=name=>document.querySelector('[data-account="'+name+'"]:not(:disabled)');
+const stage=()=>localStorage.getItem(tag);
+const wait=async (fn,name)=>{
+  const deadline=Date.now()+45000;
+  while(Date.now()<deadline){
+    const value=fn();if(value)return value;
+    await new Promise(resolve=>setTimeout(resolve,220));
+  }
+  throw Error('timeout-'+name);
+};
+const click=async name=>(await wait(()=>button(name),name)).click();
+const assert=(ok,label)=>{if(!ok)throw Error(label);};
+const report=async state=>{
+  document.title=state;
+  await filesystem.writeFile({path:'transfer.txt',data:state,directory:'CACHE',encoding:'utf8'});
+};
+async function run(){
+  await report('START');
+  const uid=localStorage.getItem(activeKey);
+  if(!stage()){
+    assert(!uid&&!localStorage.getItem(key),'device-not-empty');
+    if(source){
+      const dog=fresh(Date.now());
+      dog.life.pet={...dog.life.pet,name:'晴豆',breed:'corgi',colors,blaze:true};
+      dog.bones=47;dog.life.birthday='07-19';
+      const slot=profile(localStorage);
+      slot.setItem(key,JSON.stringify(dog));
+      journal({slot,get:()=>dog}).write(first);
+    }
+    localStorage.setItem(tag,'login');
+  }
+  await import('./town.js');
+  if(stage()==='login'){
+    assert(!uid,'unexpected-local-account');
+    await click(source?'register':'login');
+    document.querySelector('#loginEmail').value=email;
+    document.querySelector('#loginPass').value=password;
+    document.querySelector('#emailForm button[type=submit]').click();
+    if(source){
+      await wait(()=>button('verify'),'registration');
+      await report('VERIFY');
+      for(let i=0;i<20&&!button('link');i++){
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        button('verify')?.click();
+      }
+    }
+    await click('link');
+    if(!source){
+      const latest=await wait(()=>button('version0'),'versions');
+      assert(latest.textContent.includes('晴豆'),'remote-name');
+      assert(!button('keepLocal'),'unexpected-local-progress');
+      latest.click();
+    }
+    await wait(()=>button('confirm'),'preview');
+    assert(document.querySelector('#accountPage').textContent.includes('晴豆'),'wrong-preview');
+    localStorage.setItem(tag,'restore');
+    await click('confirm');
+    await wait(()=>false,'reload');return;
+  }
+  assert(uid,'no-active-account');
+  await wait(()=>button('sync'),'persisted-auth');
+  assert(document.querySelector('#owner').textContent===email,'wrong-user');
+  const slot=profile(localStorage,uid),dog=JSON.parse(slot.getItem(key));
+  assert(dog.life.pet.name==='晴豆'&&dog.life.pet.breed==='corgi'&&dog.life.pet.blaze,'dog');
+  assert(JSON.stringify(dog.life.pet.colors)===JSON.stringify(colors),'coat');
+  assert(dog.bones===47&&dog.life.birthday==='07-19','progress');
+  const diary=journal({slot,get:()=>dog});
+  await click('sync');
+  const entry=await wait(()=>diary.list()[0],'diary');
+  assert(entry.text===first&&entry.dog.name==='晴豆','entry');
+  await wait(()=>!JSON.parse(slot.getItem('tail-town.letter.v1.'+entry.day)).dirty,'writeback');
+  if(stage()==='restore'){
+    localStorage.setItem(tag,'restart');
+    await report('RESTORED');return;
+  }
+  assert(stage()==='restart','restart');
+  // Use the ordinary deep link to show the full memoir, including yesterday
+  // if midnight fell between the two runs.
+  location.replace('./town.html?app=1&emulator=1&place=letters&review=1');
+}
+async function review(){
+  assert(stage()==='restart'&&localStorage.getItem(activeKey),'review-before-restart');
+  await import('./town.js');
+  const book=await wait(()=>document.querySelector('[data-letters-action="memoir"]'),'book');
+  book.click();
+  await wait(()=>document.querySelector('dialog')?.textContent.includes(first),'memoir');
+  await report('PASS');
+}
+(new URLSearchParams(location.search).has('review')?review():run()).catch(async e=>{
+  const label=String(e.message).replace(/[^a-z0-9-]/gi,'_').slice(0,55);
+  document.body.textContent='FAIL '+label;
+  await report('FAIL-'+label);
+});

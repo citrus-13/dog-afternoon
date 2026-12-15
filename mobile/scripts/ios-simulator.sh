@@ -33,6 +33,12 @@ xcrun simctl bootstatus "$phone" -b
 echo "Installing simulator build"
 xcrun simctl install "$phone" "$app"
 xcrun simctl get_app_container "$phone" io.github.citrus13.tailtown app
+if [[ "$1" == cloud ]]; then
+  [[ "${TOWN_DEMO:-}" == loopback ]]
+  export TOWN_PHONE="$phone"
+  bash tests/handoff/watch.sh ios
+  exit
+fi
 xcrun simctl launch "$phone" io.github.citrus13.tailtown
 sleep 25
 # Require a live app as well as a screenshot so a crash back to SpringBoard
