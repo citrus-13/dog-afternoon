@@ -98,11 +98,22 @@ if [[ -f "$previous" ]];then
   device shell am start -W -n "$app/.MainActivity"
   wait_for_game before-account
   tap 106 576 account
-  device shell uiautomator dump /sdcard/tailtown-login.xml
-  device exec-out cat /sdcard/tailtown-login.xml > login.xml
-  grep -Fq '使用 Google 登录' login.xml
-  grep -Fq '邮箱登录' login.xml
-  if grep -Fq '使用 Apple 登录' login.xml; then exit 1;fi
+  # Some WebView versions expose only the parent to UI Automator. Always
+  # check the visible labels too, and reject Apple in both the build and UI.
+  if device shell uiautomator dump /sdcard/tailtown-login.xml &&
+      device exec-out cat /sdcard/tailtown-login.xml > login.xml; then
+    if grep -Fq '使用 Apple 登录' login.xml; then exit 1;fi
+    if grep -Fq '使用 Google 登录' login.xml && grep -Fq '邮箱登录' login.xml;then
+      echo 'Android accessibility tree also exposed both providers'
+    fi
+  fi
+  unzip -p "$current" assets/public/town.html > release.html
+  grep -Fq '"android":{"google":true,"apple":false}' release.html
+  if ! python3 -c 'from PIL import Image, ImageChops' >/dev/null 2>&1; then
+    python3 -m pip install --only-binary=:all: --target "$RUNNER_TEMP/screen-tools" Pillow==12.1.1
+    export PYTHONPATH="$RUNNER_TEMP/screen-tools"
+  fi
+  python3 "$GITHUB_WORKSPACE/mobile/tests/check-login-screen.py" screens/android-account.png
   echo 'Verified Google and email buttons in the distribution APK. No identity selected.'
 fi
 device shell pidof "$app"
