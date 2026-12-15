@@ -19,7 +19,7 @@ import {places} from './town-places.js?v=whistle26';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
 import {accounts} from './town-accounts.js?v=save27';
 import {localProfile,activeKey} from './town-session.js?v=save27';
-import {initInstall,installPanel} from './town-install.js?v=whistle26';
+import {initInstall,installPanel} from './town-install.js?v=learn27';
 import {hiding} from './town-hide.js?v=whistle26';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
 
