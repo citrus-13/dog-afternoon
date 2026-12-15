@@ -36,7 +36,7 @@ device shell cmd connectivity airplane-mode enable
 device shell svc wifi disable
 device shell svc data disable
 device shell settings get global airplane_mode_on | grep -q 1
-device install -t tailtown/TailTown-1.2.0-debug.apk
+device install -t tailtown/TailTown-1.3.0-smoke.apk
 app=io.github.citrus13.tailtown
 device shell am start -W -n "$app/.MainActivity"
 # On a busy hosted emulator the WebView can take longer than the splash.

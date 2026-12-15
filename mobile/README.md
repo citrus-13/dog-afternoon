@@ -47,6 +47,6 @@ Android Apple 的插件流程会临时创建原生 Firebase 会话；桥接在�
 
 ## 内测构建
 
-手动运行 Mobile beta 工作流可生成 Android 调试 APK 和 iPhone 模拟器截图。工作流使用只读仓库权限。临时调试签名与每次构建绑定，无法保证覆盖安装。卸载前请导出存档并保存在私人位置，安装后再导入。iOS 模拟器运行结果仅用于开发验收。另一个独立任务用 iphoneos SDK 构建 arm64 版本并检查包内资源。CI 产物为未签名 IPA，无法直接安装。用 Xcode 登录账号并选定开发团队后可给自己的设备签名。
+手动运行 Mobile beta 工作流可生成 Android Release APK、AAB 和 iPhone 模拟器截图。工作流使用只读仓库权限。Android-unsigned 中的两个文件须由发行方在本机签名。Android-beta 中的 smoke 包只用于模拟器验证，使用一次性签名，不能用于分发或覆盖安装。卸载前请导出存档并保存在私人位置，安装后再导入。iOS 模拟器运行结果仅用于开发验收。另一个独立任务用 iphoneos SDK 构建 arm64 版本并检查包内资源。CI 产物为未签名 IPA，无法直接安装。用 Xcode 登录账号并选定开发团队后可给自己的设备签名。
 
 应用标识暂定为 `io.github.citrus13.tailtown`，上架前需确定发行主体、应用标识、发布签名和隐私申报，再做真机验证。
