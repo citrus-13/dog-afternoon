@@ -6,7 +6,8 @@ import {retention,archiveQueue} from '../town-vault.js';
 import {seal,unseal,makeSeal,writeArchive} from '../town-archive.js';
 import {profile,purgeSlot} from '../town-session.js';
 import {fresh,key} from '../town-state.js';
-import {encodeSave} from '../town-backup.js';
+import {encodeSave,decodeSave} from '../town-backup.js';
+import {recover} from '../recovery/reader.js';
 
 function setup(){
   const m=new Map(),storage={get length(){return m.size;},key:i=>Array.from(m.keys())[i],setItem:(k,v)=>m.set(k,v),getItem:k=>m.get(k)??null,removeItem:k=>m.delete(k)};
@@ -17,6 +18,24 @@ function setup(){
   const own=journal({get,slot,clock:()=>new Date(now)});
   return {m,storage,slot,get,now,own};
 }
+test('standalone reader recovers progress, full diary and annual illustrated memoir without live storage',async()=>{
+  const {slot,get,now,own}=setup();
+  get().life.pet={name:'晴豆',breed:'corgi',colors:['#bf7733','#fcfcf7','#252219'],blaze:true};
+  get().bones=47;slot.setItem(key,JSON.stringify(get()));
+  own.write('小脚印');
+  now.setFullYear(2027);own.write('小海星 <script>keep as text</script>');
+  const source={at:+now,text:encodeSave(slot),letters:own.exportText()};
+  const password='offline-fixture',file=new Blob([await seal(source,await makeSeal(password))]);
+  const data=await recover(file,password);
+  assert.equal(data.name,'晴豆');assert.equal(data.count,2);assert.equal(data.latest,'小海星 <script>keep as text</script>');
+  assert.equal(decodeSave(data.progress()).town.bones,47);assert.equal(data.diary(),source.letters);
+  assert.deepEqual(data.years,['2027','2026']);
+  const book=data.memoir('2027');assert.match(book,/<svg /);assert.match(book,/小海星 &lt;script&gt;/);
+  assert.doesNotMatch(book,/小脚印|<script>/);assert.match(data.memoir(''),/小脚印/);
+  await assert.rejects(recover(file,'wrong-password'));
+  await assert.rejects(recover({size:32*1024*1024+1},password),/size/);
+});
+
 test('local midnight separates entries, editing on a day keeps its first timestamp and captures the actual dog',()=>{
   const {own,get,now,slot}=setup(),game=encodeSave(slot);
   const first=own.write('小脚印');

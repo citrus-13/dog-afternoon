@@ -18,7 +18,7 @@ import {places} from './town-places.js?v=ink15';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
 import {accounts} from './town-accounts.js?v=home16';
 import {localProfile,activeKey} from './town-session.js?v=ink15';
-import {initInstall,installPanel} from './town-install.js?v=install17';
+import {initInstall,installPanel} from './town-install.js?v=login18';
 import {hiding} from './town-hide.js?v=snout14';
 import {feedback,privacy} from './town-feedback.js?v=ink15';
 

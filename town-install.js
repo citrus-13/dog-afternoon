@@ -4,7 +4,7 @@ let update=null,onUpdate=()=>{},beforeReload=()=>{},reloading=false;
 const standalone=()=>launched||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const $=q=>document.querySelector(q);
 const iOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const release='1.3.1';
+const release='1.3.2';
 const title='尾巴镇 · '+release;
 const apk='https://github.com/citrus-13/dog-afternoon/releases/download/v'+release+'-beta.1/TailTown-'+release+'.apk';
 const mobile=()=>iOS()||/Android/.test(navigator.userAgent);
@@ -58,7 +58,7 @@ export function installPanel(popup){
     '<button class="row" id="retryOffline" hidden>重新准备离线资源</button>'+
     '<button class="row primary" data-action="close">进入小镇</button>'+
     (!iOS()&&!embedded()&&!globalThis.__TAIL_TOWN_NATIVE__?
-      '<a class="textAction" id="androidDownload" rel="noopener noreferrer" target="_blank" href="'+apk+'">下载安卓 APK · 邮箱登录</a>':'')+
+      '<a class="textAction" id="androidDownload" rel="noopener noreferrer" target="_blank" href="'+apk+'">下载安卓 APK · '+release+'</a>':'')+
     '<button class="textAction" id="shareTown">分享小镇链接</button></div>');
   const copy=$('#copySafari');
   if(copy)copy.onclick=async()=>{
