@@ -75,6 +75,22 @@ tap(){
 wait_for_game home
 device shell cmd statusbar collapse
 sleep 3
+# An Android 35 first-boot Launcher ANR can steal focus after the WebView
+# has drawn. Only handle the launcher's own dialog on this disposable AVD.
+# Any game ANR or an unknown foreground window must fail the check.
+for attempt in {1..5}; do
+  focus=$(device shell dumpsys window | grep -m1 'mCurrentFocus=' || true)
+  echo "$focus"
+  if [[ "$focus" == *"ANR"* && "$focus" == *"com.google.android.apps.nexuslauncher"* ]]; then
+    picture "launcher-$attempt"
+    device shell am force-stop com.google.android.apps.nexuslauncher
+  elif [[ "$focus" == *"$app/"*".MainActivity"* ]]; then
+    break
+  fi
+  sleep 2
+done
+[[ "$focus" == *"$app/"*".MainActivity"* ]] || { picture window; exit 1; }
+picture ready
 tap 970 360 letter
 tap 540 1620 bay
 # The coast has a sparse background. A full-size town shot here usually
