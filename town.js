@@ -19,7 +19,7 @@ import {places} from './town-places.js?v=flock24';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
 import {accounts} from './town-accounts.js?v=flock24';
 import {localProfile,activeKey} from './town-session.js?v=flock24';
-import {initInstall,installPanel} from './town-install.js?v=line23';
+import {initInstall,installPanel} from './town-install.js?v=cup25';
 import {hiding} from './town-hide.js?v=flock24';
 import {feedback,privacy} from './town-feedback.js?v=flock24';
 
