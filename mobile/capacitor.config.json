@@ -4,6 +4,7 @@
   "webDir": "www",
   "backgroundColor": "#344939",
   "loggingBehavior": "debug",
+  "includePlugins": ["@capacitor/haptics", "@capacitor/share", "@capacitor/filesystem"],
   "plugins": {
     "SystemBars": {
       "insetsHandling": "native",

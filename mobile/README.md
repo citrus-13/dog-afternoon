@@ -1,6 +1,8 @@
 # 尾巴镇手机内测工程
 
-游戏离线资源来自同一提交的 town-cache.js，打包前逐项检查 SHA-256。工程只开启本机存档、导入导出、系统分享和触感接口。使用本机照片时只提取毛色。原生内测版不登录云账号，也不连接真实喂食器。
+游戏离线资源来自同一提交的 town-cache.js，打包前逐项检查 SHA-256。原生包包含本机存档、导入导出、日记文件系统分享和触感接口；本机照片只提取毛色。Firebase Web SDK 随包离线提供，有网时可使用已配置项目的邮箱注册、登录和云存档。离线时仍可进入游戏并使用本机进度，不会把未上传的修改说成云备份。真实喂食器仍未连接。
+
+Google 和 Apple 通过原生插件取得凭据，再交给 Web Firebase Auth 管理游戏账号，原生包不使用 WebView 弹窗登录。两平台的社交登录默认关闭，只有本地构建时提供并匹配实际 Firebase 平台配置后才开放对应按钮。网页 Apple 登录的配置不会自动打开原生 Apple 登录。
 
 ## iPhone 试玩
 
@@ -19,6 +21,29 @@ npm run open:android
 ```
 
 生成脚本创建新工程并检查资源、图标、版本与插件。已有 ios 或 android 目录时会停止，以保留本机修改。更新网页时先在源码根目录执行 `node build-town-cache.mjs`。再用空目录重新生成，按需合并原生修改。
+
+## 原生账号配置
+
+默认构建只包含 Haptics、Share、Filesystem 插件。Firebase 原生认证插件锁定为 `@capacitor-firebase/authentication@8.7.0`，仅在某平台配置通过检查时包含该平台插件，避免 Android 在没有 Firebase 原生配置时初始化失败。邮箱登录和 Firestore Lite 存档直接使用随包的 `vendor/town-firebase.js`，无需原生 Firebase 文件。
+
+在仓库外复制 `native-auth.example.json`，为实际要启用的平台填写 `providers`（`["google"]`、`["apple"]` 或两者）及 `firebaseConfig` 的绝对路径。iOS 对应真实 `GoogleService-Info.plist`，Android 对应真实 `google-services.json`。未准备好的平台保留空数组。构建脚本核对项目 ID、应用 ID、客户端字段，拒绝项目错配、服务账号密钥和缺失的 Google OAuth 客户端。不要填写示例身份，也不要把私钥、服务账号或签名放入配置文件。
+
+```sh
+TAIL_TOWN_NATIVE_AUTH_CONFIG=/absolute/local/path/native-auth.json \
+  bash scripts/prepare.sh /absolute/path/to/dog-afternoon
+```
+
+脚本自动把公开原生客户端配置加入生成工程、设置 iOS Google 回调 URL scheme、Apple entitlement、Google 的 Swift Package trait 与 Android 依赖。iOS 社交登录构建需要支持 Swift 6.1 的 Xcode。每次更新网页包也要使用相同环境变量，否则新包会保守地关闭社交登录入口。`evidence/native-auth.json` 记录配置匹配结果，不包含令牌或密钥。
+
+在生成配置之前，发行方仍需在 Firebase 注册与当前 `appId` 一致的 iOS / Android 应用并开启对应 provider；Android 还需登记实际签名 SHA 指纹。iOS Google 的 reversed client ID 来自下载的 plist。Apple 需要已具备的 Apple Developer 身份、正确的 App ID / Sign in with Apple capability、Firebase 中的 Apple provider；Android Apple 还使用 Apple Service ID 和 Firebase HTTPS 回调。Apple 私钥仅在相应控制台配置，不进入本地包。这里的脚本不会创建云项目、开通付费服务或提交控制台配置。参见 [Firebase Apple Android 配置](https://firebase.google.com/docs/auth/android/apple)、[插件 Google 配置](https://github.com/capawesome-team/capacitor-firebase/blob/main/packages/authentication/docs/setup-google.md) 与 [Web SDK 凭据桥接](https://github.com/capawesome-team/capacitor-firebase/blob/main/packages/authentication/docs/firebase-js-sdk.md)。
+
+原生网页 CSP 仅放行 `identitytoolkit.googleapis.com`、`securetoken.googleapis.com` 和 `firestore.googleapis.com` 的 HTTPS 请求；脚本、样式、游戏素材仍本地加载，外部 iframe 和导航保持关闭。启用额外 App Check / reCAPTCHA 强制策略需另行验证，不在当前允许列表中。
+
+Android Apple 的插件流程会临时创建原生 Firebase 会话；桥接在成功或失败后清理该会话，要求 ID token 与原始 nonce 同时存在，再把凭据交给 Web SDK。系统回收页面而丢失 nonce 时会拒绝该结果，需要重新登录。配置检查和模拟桥接测试不能证明真实账号登录成功；需要在已正确签名的真实 iPhone / Android 上完成登录、重启恢复、注销、账号切换和云读写验收。
+
+## 日记文件分享
+
+`shareNativeFile({filename,text})` 把 HTML / JSON 写入应用 `Cache` 目录后调用系统分享面板，无需相册或外部储存权限。为 Android 接收应用保留刚分享的文件，下一次分享时只清理此功能创建且超过一天的缓存目录。iOS 工程加入 Filesystem 所需的文件时间戳使用声明。参见 [Capacitor Filesystem](https://capacitorjs.com/docs/apis/filesystem) 与 [Share](https://capacitorjs.com/docs/apis/share)。
 
 ## 内测构建
 

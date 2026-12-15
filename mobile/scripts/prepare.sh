@@ -7,9 +7,11 @@ if [[ -e ios || -e android ]]; then
   exit 1
 fi
 export CI=true CAPACITOR_TELEMETRY_DISABLED=1
+node scripts/configure-auth.mjs plan --source "${1:-..}"
 node scripts/bundle-web.mjs --source "${1:-..}"
 node node_modules/@capacitor/cli/bin/capacitor add ios --packagemanager SPM
 node node_modules/@capacitor/cli/bin/capacitor add android
+node scripts/configure-auth.mjs apply --source "${1:-..}"
 node node_modules/@capacitor/cli/bin/capacitor sync
 # An SDK on the build Mac can make Capacitor create a machine-specific file.
 if [[ -f android/local.properties ]]; then

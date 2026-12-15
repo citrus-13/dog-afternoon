@@ -1,3 +1,4 @@
+import {mountRamble} from './town-ramble.js?v=snout14';
 import {seasonPages} from './town-seasons-ui.js?v=snout14';
 import {drawReed} from './town-reed-art.js?v=garden13';
 import {chapterText,epilogue} from './town-grow-book.js?v=garden13';
@@ -301,5 +302,9 @@ export function growing({get,change,popup,body,signal,reduce,siteBase,icon,share
   }
   const seasons=seasonPages({get,change,page,host,animate,mine,photo,signal,siteBase,shareButtons,door,icon,weather,editDog,
     picture,scene,act,main,back,hint,stamp,note,dots,pair,team});
-  return {leave,book,board,choose,team,incoming,...seasons};
+  function catchTogether(friend,won){
+    const game=page('和'+friend.name+'一起追球','<div class="growGame"></div>').firstChild;
+    host(game,mountRamble,{kind:'morning',friend,pattern:0},result=>{if(result?.hits===3)won();});
+  }
+  return {leave,book,board,choose,team,incoming,catchTogether,...seasons};
 }

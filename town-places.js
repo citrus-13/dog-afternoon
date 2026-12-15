@@ -14,7 +14,7 @@ import {birthdayToday,shellName,shells,dailyAdventure} from './town-life.js?v=sn
 import {friends} from './town-world.js?v=release10';
 import {YardMeals} from './yard-meal.js?v=mobile1';
 import {DogCare} from './care.js?v=match-1';
-import {icons,icon} from './town-ui.js?v=snout14';
+import {icons,icon} from './town-ui.js?v=ink15';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

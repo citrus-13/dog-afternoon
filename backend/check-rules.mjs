@@ -30,5 +30,14 @@ try{
   await assertSucceeds(setDoc(ref(me),b));await assertFails(setDoc(ref(me),b));
   await assertFails(deleteDoc(ref(other)));
   assert.equal((await getDoc(ref(me))).data().history[0].payload,a.payload);
+  const letter=db=>doc(db,'players',owner,'letters','2026-12-15');
+  const entry={revision:1,at:serverTimestamp(),entry:'private'};
+  await assertSucceeds(setDoc(letter(me),entry));
+  for(const db of [other,unverified,guest]){
+    await assertFails(getDoc(letter(db)));await assertFails(setDoc(letter(db),entry));
+    await assertFails(getDocs(collection(db,'players',owner,'letters')));await assertFails(deleteDoc(letter(db)));
+  }
+  assert.equal((await getDoc(letter(me))).data().entry,'private');
+  console.log('PASS private diary get, list, writes and deletion denied for other verified accounts, guests and unverified users');
   console.log('PASS restricted reads, writes, deletes, collection scans, size, version checks and snapshot preservation');
 }finally{await env.cleanup();}

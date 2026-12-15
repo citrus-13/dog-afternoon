@@ -1,0 +1,29 @@
+.townSocial{min-width:0;text-align:left;overflow-wrap:anywhere;padding:2px 0 8px}
+.townSocial *{box-sizing:border-box}
+.townSocial h2{font-size:17px;margin:18px 0 9px}.townSocial h3{font-size:16px;margin:0 0 7px}
+.townSocial .row{justify-content:center;min-height:44px;width:100%;margin:7px 0;font-size:14px;text-align:center}
+.socialNote{font-size:13px;line-height:1.75;color:#71533f;margin:8px 0}
+.socialCover{text-align:center;background:#ffedc5;border:2px solid #ba8c56;border-radius:16px;padding:15px}
+.socialCover>span{display:block;color:#9d6342;font-size:40px}.socialCover h2{margin:4px 0 10px}
+.socialTabs{position:static;inset:auto;transform:none;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0;margin:0 0 14px}
+.socialTabs button{display:block;width:100%;min-width:0;min-height:44px;padding:7px 3px;border:2px solid #b88e63;border-radius:11px;background:#fff2cf;color:#68472f;font:inherit;font-size:13px;white-space:nowrap;line-height:1.4;text-align:center}
+.socialTabs button:before{display:none}
+.socialTabs button[aria-pressed=true]{background:#e8c98c;border-color:#795332;box-shadow:inset 0 -3px #be9157}
+.socialSearch label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.socialSearch>div{display:flex;gap:7px}.socialSearch input{width:100%;min-width:0;min-height:44px;border:2px solid #b98f63;border-radius:10px;background:#fffbea;color:#69452f;padding:8px;font-size:16px;box-sizing:border-box}
+.socialSearch button{min-height:44px;min-width:56px;padding:8px;border:2px solid #8b633d;border-radius:10px;background:#b9d291;color:#364f34;font:inherit;font-size:14px}
+.socialFriend{display:flex;align-items:center;width:100%;gap:10px;min-height:72px;margin:7px 0;padding:9px;border:2px solid #c8a373;border-radius:13px;background:#fff4d7;color:#61452e;text-align:left}
+.socialFriend canvas,.socialFound canvas,.socialPair canvas{flex:0 0 56px;width:56px;height:56px;image-rendering:pixelated;background:#d3dba7;border-radius:12px;border:1px solid #aeb47a}
+.socialFriend span{flex:1;min-width:0}.socialFriend b,.socialFound b{display:block;font-size:15px}.socialFriend small,.socialFound small{display:block;font-size:12px;line-height:1.6;margin-top:3px;color:#7b6547}.socialFriend i{font-style:normal;font-size:22px}
+.socialFriend:active,.socialSearch button:active{transform:translateY(1px)}
+.socialFound,.socialPair{display:flex;align-items:center;gap:12px;margin:14px 0}.socialPair h2{margin:0 0 4px}.socialPair p{font-size:13px;margin:0}.socialPair p span{color:#c86656}
+.socialCard{background:#fff7df;border:2px solid #cba777;border-radius:14px;padding:12px;margin:13px 0}
+.socialPairButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.socialGiftChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.socialGiftChoices .row{font-size:12px;padding:8px 3px;white-space:normal}
+.socialProgress{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.socialProgress span{text-align:center;padding:11px 6px;border:2px dashed #c3ae7d;border-radius:10px;background:#f0e4c1;color:#86704e;font-size:14px}.socialProgress .done{border:2px solid #719a65;background:#d3e4b7;color:#385734}
+.socialTownNumber{text-align:center;padding:14px 6px;border:2px dashed #b8905c;border-radius:15px;background:#fff4d6;margin:12px 0}.socialTownNumber p{font-size:14px}.socialTownNumber strong{font:700 clamp(20px,5.5vw,27px)/1.6 ui-monospace,monospace;letter-spacing:1px;user-select:all;white-space:nowrap}
+.socialPrivacy{margin-top:20px}.socialPrivacy summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.socialStory{list-style:none;padding:0;margin:12px 0 0}.socialStory li{font-size:13px;line-height:1.7;padding:8px 0 8px 13px;border-left:2px solid #cda56e;border-bottom:1px dashed #d9bf92}.socialStory li:first-child{color:#715033;font-weight:700}
+.socialRefresh{margin-top:18px;text-align:center}.socialRefresh .row{background:#f2e5c4}.socialRefresh small{font-size:11px;color:#8b765d}
+.socialStatus{border:2px solid #bc835e;border-radius:10px;background:#ffe5cb;padding:10px;font-size:13px;line-height:1.7;color:#75412f}
+.townSocial button:focus-visible,.townSocial input:focus-visible{outline:3px solid #68889c;outline-offset:3px}.townSocial button:disabled{opacity:.55}
+@media(max-width:350px){.socialCard{padding:9px}.socialGiftChoices{gap:3px}.socialGiftChoices .row{font-size:11px}.socialTownNumber strong{font-size:20px;letter-spacing:0}}

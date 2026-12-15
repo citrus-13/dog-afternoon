@@ -1,0 +1,94 @@
+.lettersPage{--paper:#fff9e9;--pencil:#65513e;--soft:#907b61;--rule:#ddc8a9;--sage:#687d57;--rose:#af7765;color:var(--pencil);font-weight:500;min-width:0}
+.lettersPage *{box-sizing:border-box}
+.lettersPage :focus-visible{outline:2px solid #759466;outline-offset:3px}
+.lettersPage button,.lettersPage select{touch-action:manipulation}
+.lettersPage button:disabled{opacity:.42;cursor:default}
+.lettersTabs{position:static;inset:auto;transform:none;width:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#e7d2ab80;border:1px solid #d8bc93;border-radius:13px!important;margin:0 0 16px}
+.lettersButton{display:flex;justify-content:center;align-items:center;gap:6px;min-height:44px;padding:9px 10px;border:1px solid #cbb38e;border-radius:10px;background:#fff8e4;color:var(--pencil);font-size:13px;font-weight:600;line-height:1.4;text-align:center;min-width:0;overflow-wrap:anywhere}
+.lettersTabs .lettersButton{width:100%;flex-direction:row;min-height:44px;border-radius:9px;border-color:transparent;background:transparent;font-size:13px;padding:7px 4px;color:#8e7657}
+.lettersTabs .lettersButton:before{display:none}
+.lettersTabs .isActive{background:var(--paper);border-color:#d3bc96;color:#645039;box-shadow:0 2px 3px #8f734c15}
+.lettersPrimary{background:#74865f;border-color:#63764e;color:#fffceb;box-shadow:inset 0 1px #98a384;letter-spacing:.5px}
+.lettersLink{background:none;border-color:transparent;color:var(--sage);padding:6px 0;min-height:44px;font-size:13px;justify-content:flex-start}
+.lettersToday{background:var(--paper);border:1px solid var(--rule);border-radius:13px;padding:14px 12px 12px;box-shadow:0 3px 0 #e8d1ad66}
+.lettersDate,.lettersLeafDate{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;letter-spacing:.4px;color:var(--soft);margin-bottom:13px}
+.lettersPage time{display:inline;margin:0;color:inherit;font-size:inherit}
+.lettersIllustration{display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none;flex-shrink:0}
+.lettersToday>.lettersIllustration{border-radius:8px 8px 2px 2px}
+.lettersWriting{margin:18px 2px 15px}
+.lettersWriting label{display:block;font-size:15px;letter-spacing:1px;font-weight:600;margin-bottom:9px}
+.lettersWriting textarea{display:block;width:100%;min-height:140px;padding:6px 1px 5px;border:0;border-radius:0;background:repeating-linear-gradient(transparent 0,transparent 31px,#d8cbb14d 31px,#d8cbb14d 32px);font:400 16px/32px "Songti SC","STSong","PingFang SC",serif;color:#5d4c3a;resize:vertical;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;touch-action:pan-y}
+.lettersWriting textarea::placeholder{color:#ac987b;opacity:1}
+.lettersWriting textarea:focus{outline:none;box-shadow:0 2px #8b9b77}
+.lettersWriting textarea[aria-invalid=true]{box-shadow:0 2px #b87760}
+.lettersWritingFoot{display:flex;justify-content:space-between;gap:6px;margin-top:8px;font-size:11px;color:#8b765d;line-height:1.5}
+.lettersWritingFoot output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.lettersWritingFoot .isOver{color:#a75342}
+.lettersToday>.lettersButton{width:100%;min-height:46px}
+.lettersStatus{font-size:12px;line-height:1.65;text-align:center;min-height:0;margin:11px 3px 0;color:var(--sage);overflow-wrap:anywhere}
+.lettersStatus:empty{display:none}
+.lettersStatus.isError{color:#9e513c}
+.lettersTools{margin:16px 2px 3px;border-top:1px solid #cdb18a77;padding-top:3px}
+.lettersTools summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;list-style:none;font-size:12px;color:#8f7759;cursor:pointer;touch-action:manipulation;text-align:left;text-decoration:none}
+.lettersTools summary::-webkit-details-marker{display:none}
+.lettersTools summary:after{content:"＋";font-size:15px}
+.lettersTools[open] summary:after{content:"−"}
+.lettersTools p{font-size:11px;line-height:1.6;color:#978269;margin:0 0 10px}
+.lettersToolGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lettersToolGrid .lettersButton{font-size:11px;background:#fff6df;border-color:#d4be9e;padding-inline:5px}
+.lettersToolGrid .lettersButton:last-child{grid-column:1/-1}
+.lettersConflicts{margin:14px 0 0;border:1px solid #d5bd98;border-radius:10px;background:#fff2d6;padding:0 10px}
+.lettersConflicts>summary{font-size:11px;color:#98704e;min-height:44px;padding:13px 0;cursor:pointer;line-height:1.6;text-align:left;text-decoration:none}
+.lettersConflict{border-top:1px dashed #d8c29e;padding:12px 0}
+.lettersConflict>time{font-size:11px;color:#987b58}
+.lettersConflictChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.lettersConflictChoices>div{display:flex;flex-direction:column;min-width:0;background:#fff9e9;border:1px solid #e0ccac;border-radius:7px;padding:8px}
+.lettersConflictChoices p{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;margin:0 0 9px;flex:1}
+.lettersConflictChoices .lettersButton{font-size:10px;min-height:44px;padding:5px 3px;color:#7a694f;background:#f4ead1}
+.lettersCalendar{background:var(--paper);border:1px solid var(--rule);border-radius:13px;padding:10px 8px 13px}
+.lettersCalendarBar{display:flex;align-items:center;gap:5px;margin:0 0 10px}
+.lettersArrow{width:38px;min-height:44px;font-size:27px;line-height:1;flex-shrink:0;border-color:transparent;background:transparent;padding:0}
+.lettersCalendarSelect{display:flex;justify-content:center;gap:4px;flex:1;min-width:0}
+.lettersCalendarSelect label{min-width:0}
+.lettersPage select{max-width:100%;border:1px solid #d2bf9e;border-radius:8px;background:#fff9e9;color:#776044;min-height:44px;padding:6px 7px;font:500 16px/1.3 "PingFang SC",system-ui,sans-serif;cursor:pointer}
+.lettersCalendarSelect select{border-color:transparent;background:transparent;padding-inline:3px}
+.lettersWeek,.lettersCalendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 1px}
+.lettersWeek{font-size:10px;color:#a38b6c;text-align:center;margin-bottom:5px}
+.lettersWeek span{padding:6px 0}
+.lettersDay{position:relative;min-height:44px;width:100%;border:1px solid transparent;border-radius:8px;font-size:12px;padding:6px 0 10px;font-variant-numeric:tabular-nums;background:none}
+.lettersDay.isToday{color:#8c6b41;font-weight:800;border-color:#d1b78e}
+.lettersDay i,.lettersCalendarKey i{display:block;width:4px;height:4px;border-radius:50%;background:#a77c5e}
+.lettersDay i{position:absolute;left:calc(50% - 2px);bottom:5px}
+.lettersDay.isSelected{background:#7c8e67;border-color:#7c8e67;color:#fff9e5}
+.lettersDay.isSelected i{background:#f9edcc}
+.lettersDay:disabled{opacity:.28}
+.lettersCalendarKey{display:flex;align-items:center;justify-content:center;gap:6px;font-size:10px;color:#988062;text-align:center;margin:13px 0 3px}
+.lettersPeek{border-top:1px dashed #d5c09e;margin:16px 7px 0;padding-top:13px}
+.lettersPeek>time{font-size:11px;color:#978061}
+.lettersPeek p{font:400 16px/1.9 "Songti SC","STSong",serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 3px;user-select:text;-webkit-user-select:text}
+.lettersPeek .lettersQuiet{font:400 12px/1.8 "PingFang SC",system-ui,sans-serif;color:#a38e73}
+.lettersFilters{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.lettersFilters label{flex:1;min-width:0}
+.lettersFilters select{width:100%;background:#fff7e2}
+.lettersLeaf{position:relative;border:1px solid #d0ba96;border-radius:4px 12px 12px 4px;background:var(--paper);padding:17px 15px 13px 22px;box-shadow:2px 3px 0 #e0cbaa,4px 5px 0 #c9b18b5c;overflow:hidden}
+.lettersLeaf:before{content:"";position:absolute;inset:0 auto 0 8px;width:2px;background:#c9b18b45}
+.lettersLeafDate{font-size:12px;letter-spacing:1px;margin-bottom:12px}
+.lettersLeafDate>span{font-size:15px;color:#bc9b72}
+.lettersLeaf>.lettersIllustration{border:5px solid #fffdf4;outline:1px solid #e6d5b6;transform:rotate(-1deg);width:100%}
+.lettersEntry{white-space:pre-wrap;overflow-wrap:anywhere;font:400 17px/1.95 "Songti SC","STSong",serif;min-height:98px;margin:22px 1px 18px;user-select:text;-webkit-user-select:text}
+.lettersLeafFoot{border-top:1px solid #e3d3b9;padding-top:11px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:11px;color:#8b765d;letter-spacing:.5px}
+.lettersLeafFoot>span:first-child{overflow-wrap:anywhere}
+.lettersLeafFoot>span:last-child{font-family:Georgia,serif;font-size:15px}
+.lettersPagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 1px 12px}
+.lettersPagination>.lettersButton{border-color:transparent;background:none;font-size:19px;padding:6px 4px;gap:5px}
+.lettersPagination .lettersButton span{font-size:11px}
+.lettersPagination>span{font-size:11px;font-variant-numeric:tabular-nums;color:#9a8060}
+.lettersBookActions{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:7px;margin-top:10px}
+.lettersBookActions .lettersButton{font-size:12px;min-height:45px;padding-inline:6px}
+.lettersEmpty{padding:14px 12px 10px;background:var(--paper);border:1px solid var(--rule);border-radius:12px;text-align:center}
+.lettersEmpty>.lettersIllustration{border-radius:60px 60px 5px 5px;margin-bottom:18px}
+.lettersEmpty p{font-size:13px;color:#967e60;line-height:1.7;margin:12px 0}
+.lettersEmpty .lettersButton{margin:auto;justify-content:center}
+.lettersSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:350px){.lettersToday{padding-inline:10px}.lettersDate{font-size:11px}.lettersCalendar{padding-inline:5px}.lettersCalendarBar{gap:1px}.lettersArrow{width:31px}.lettersLeaf{padding:15px 12px 13px 19px}.lettersEntry{font-size:16px}.lettersBookActions{grid-template-columns:minmax(0,1fr) 56px}}
+@media(prefers-reduced-motion:no-preference){.lettersLeaf{animation:lettersUnfold .18s ease-out}@keyframes lettersUnfold{from{opacity:.55;transform:translateX(5px)}to{opacity:1;transform:translateX(0)}}}

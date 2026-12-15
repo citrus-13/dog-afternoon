@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nativeCSP as csp, readAuthPlan } from './auth-policy.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = process.argv.indexOf('--source');
@@ -17,13 +18,14 @@ const entries = Object.entries(JSON.parse(filesMatch[1]));
 const release = JSON.parse(releaseMatch[1]);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const manifest = { appId: 'io.github.citrus13.tailtown', version: '1.2.0', generatedAt: new Date().toISOString(), source, sourceCacheRelease: release, sourceCacheSha256: digest(cache), entry: 'town.html?app=1', files: [], staleCacheEntries: [] };
+const authPlan = readAuthPlan(root, source);
+manifest.nativeAuth = { providers: authPlan.ready, configurationMatched: Object.keys(authPlan.platforms), realSignInTested: false };
 const staged = join(root, '.tmp', 'www-next');
 mkdirSync(join(root, '.tmp'), { recursive: true });
 rmSync(staged, { recursive: true, force: true });
 mkdirSync(staged, { recursive: true });
 const copied = new Set();
 const local = spec => spec.split(/[?#]/)[0];
-const csp = "default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'none'; form-action 'none'";
 for (const [urlPath, expectedHash] of entries) {
   if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(urlPath)) throw Error(`Remote cache entry: ${urlPath}`);
   const path = local(urlPath);
@@ -40,7 +42,7 @@ for (const [urlPath, expectedHash] of entries) {
   } else if (path === 'town.html') {
     let html = String(input).replace(/((?:src|href)=["'])(\.\/[^"']+)(["'])/g, (all, before, spec, after) => /\.(?:js|css|png|jpg|webmanifest)(?:\?|$)/i.test(spec) ? before + local(spec) + after : all);
     html = html.replace(/<meta\s+property="og:image"[^>]+>/, '<meta property="og:image" content="./assets/town-512.png">');
-    const native = `<meta http-equiv="Content-Security-Policy" content="${csp}">\n  <script id="tail-town-native">window.__TAIL_TOWN_NATIVE__=true;</script>`;
+    const native = `<meta http-equiv="Content-Security-Policy" content="${csp}">\n  <script id="tail-town-native">window.__TAIL_TOWN_NATIVE__=true;window.__TAIL_TOWN_NATIVE_AUTH__=${JSON.stringify(authPlan.ready)};</script>`;
     if (!/<head\b[^>]*>/.test(html)) throw Error('town.html has no head element.');
     html = html.replace(/<head\b[^>]*>/, match => match + '\n  ' + native);
     output = Buffer.from(html);
@@ -51,6 +53,7 @@ for (const [urlPath, expectedHash] of entries) {
   manifest.files.push({ path, sourceSha256: digest(input), packagedSha256: digest(output), bytes: output.length });
 }
 if (!copied.has('town.html') || !copied.has('town.js')) throw Error('The cache must include town.html and town.js.');
+for (const path of ['vendor/town-firebase.js', 'town-native-auth.js']) if (!copied.has(path)) throw Error(`The cache must include the local authentication dependency ${path}.`);
 if (manifest.staleCacheEntries.length && !process.argv.includes('--allow-stale-cache')) {
   throw Error(`Web cache is stale for ${manifest.staleCacheEntries.join(', ')}. Run node build-town-cache.mjs in the web checkout first.`);
 }

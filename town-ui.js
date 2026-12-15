@@ -75,7 +75,8 @@ export function panel(kind,s,i,now,canSave){
   const count=Object.keys(s.done).length;
   switch(kind){
     case 'today':return ['第 '+s.visits+' 天 · '+s.life.pet.name+'的日记',
-      button('nose','bow','闻见你','跟着鼻子走','row primary')+
+      button('letters','diary','给'+s.life.pet.name+'的一句话','写日记','row primary')+
+      button('nose','bow','闻见你','跟着鼻子走')+
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('year','diary','明年也坐这里')+'</div>'+
       button('grow','paw','等我一下',Math.min(6,(s.grow?.chapter||0)+1)+' / 6','row primary')+
       button('dailyPack','daisy','今日小队','一起出发')+
@@ -119,7 +120,8 @@ export function panel(kind,s,i,now,canSave){
         note('<span id="seconds">'+Math.ceil((p.ready-now)/1000)+'</span> 秒后成熟')+
         (p.watered?note('已经浇过水了'):button('water','can','浇水','剩余时间减半','row primary')))];
     case 'friends':return ['狗狗邻居',
-      button('nose','bow','闻见你','藏一件礼物','row primary')+
+      button('mail','diary','好友来信','小镇号 · 信箱','row primary')+
+      button('nose','bow','闻见你','藏一件礼物')+
       '<div class="pair">'+button('ramble','ball','一起去玩')+button('albumScents','diary','气味册')+'</div>'+
       button('pack','paw','搭档任务','一起找宝贝','row primary')+
       '<div class="pair">'+button('post','diary','好友册',s.post.length?String(s.post.length)+' 位':'串门')+button('share','bow','邀请朋友')+'</div>'+list(friends.map((f,i)=>

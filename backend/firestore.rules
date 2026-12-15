@@ -30,6 +30,212 @@ service cloud.firestore {
         && request.resource.data.history.size() >= 1
         && request.resource.data.history[0].payload == resource.data.payload
         && request.resource.data.history[0].at == resource.data.at;
+      match /letters/{day} {
+        function daily(data) {
+          return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.keys().hasOnly(['revision','entry','at'])
+            && data.at == request.time && data.revision is int
+            && data.entry is string && data.entry.size() > 0 && data.entry.size() <= 2048;
+        }
+        allow get, list, delete: if owner();
+        allow create: if owner() && daily(request.resource.data) && request.resource.data.revision == 1;
+        allow update: if owner() && daily(request.resource.data)
+          && request.resource.data.revision == resource.data.revision + 1;
+      }
+    }
+    // Social fragment
+    // Insert inside match /databases/{database}/documents. No directory scans,
+    // private saves, emails, birthdays, photographs or diary payloads are shared.
+    function socialAuth() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function socialCode(code) { return code is string && code.matches('^[0-9]{12}$'); }
+    function socialDog(d) {
+      return d is map && d.keys().hasOnly(['name','breed','colors','blaze','scarf'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.breed in ['hana','puff','corgi','bear'] && d.scarf in ['hana','puff','corgi','bear']
+        && d.blaze is bool && (d.colors == null || (d.colors is list && d.colors.size() == 3
+          && d.colors[0] is string && d.colors[0].matches('^#[a-fA-F0-9]{6}$')
+          && d.colors[1] is string && d.colors[1].matches('^#[a-fA-F0-9]{6}$')
+          && d.colors[2] is string && d.colors[2].matches('^#[a-fA-F0-9]{6}$')));
+    }
+    match /townProfiles/{uid} {
+      allow get: if socialAuth() && request.auth.uid == uid;
+      allow create: if socialAuth() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v','code','createdAt'])
+        && request.resource.data.v == 1 && socialCode(request.resource.data.code)
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/townCodes/$(request.resource.data.code)).data.uid == uid;
+      allow delete: if socialAuth() && request.auth.uid == uid
+        && !existsAfter(/databases/$(database)/documents/townCodes/$(resource.data.code));
+    }
+    match /townCodes/{code} {
+      allow get: if socialAuth();
+      allow create, update: if socialAuth() && socialCode(code)
+        && request.resource.data.keys().hasOnly(['v','uid','dog'])
+        && request.resource.data.v == 1 && request.resource.data.uid == request.auth.uid
+        && socialDog(request.resource.data.dog)
+        && getAfter(/databases/$(database)/documents/townProfiles/$(request.auth.uid)).data.code == code
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if socialAuth() && resource.data.uid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/townProfiles/$(request.auth.uid));
+    }
+    function socialMember(d) { return socialAuth() && request.auth.uid in d.members; }
+    function socialLive(d) {
+      return get(/databases/$(database)/documents/townProfiles/$(d.members[0])).data.code == d.codes[0]
+        && get(/databases/$(database)/documents/townProfiles/$(d.members[1])).data.code == d.codes[1];
+    }
+    function socialGift(g) {
+      return g is map && g.keys().hasOnly(['n','item','opened','reply','seen','sentAt'])
+        && g.n is int && g.n >= 0 && g.n <= 1000000 && g.item in ['none','flower','shell','star']
+        && g.opened is bool && g.reply in ['','paw','leaf','heart'] && g.seen is bool && g.sentAt is timestamp;
+    }
+    function socialVisit(v) {
+      return v is map && v.keys().hasOnly(['n','state','at']) && v.n is int && v.n >= 0 && v.n <= 1000000
+        && v.state in ['none','pending','approved','declined','arrived'] && v.at is timestamp;
+    }
+    function socialEvent(e) {
+      return e is map && e.keys().hasOnly(['v','seq','kind','by','at','detail'])
+        && e.v == 1 && e.seq is int && e.seq >= 1 && e.seq <= 1000000000
+        && e.by == request.auth.uid && e.at == request.time && e.detail is string && e.detail.size() <= 10
+        && e.kind in ['request','accept','decline','cancel','remove','task-step','task-done','task-new',
+          'gift','open','return','return-read','invite','approve','visit-decline','visit-cancel','arrive'];
+    }
+    function socialShape(d,id) {
+      return d.keys().hasOnly(['v','members','codes','from','status','closedBy','bond','task','giftA','giftB','visitA','visitB','seq','last','createdAt','updatedAt'])
+        && d.v == 1 && d.members is list && d.members.size() == 2
+        && d.members[0] is string && d.members[1] is string && d.members[0] != d.members[1]
+        && d.codes is list && d.codes.size() == 2 && socialCode(d.codes[0]) && socialCode(d.codes[1])
+        && int(d.codes[0]) < int(d.codes[1]) && id == d.codes[0] + '_' + d.codes[1]
+        && d.from in d.members && d.status in ['pending','accepted','declined','removed']
+        && (d.closedBy == '' || d.closedBy in d.members) && d.bond is int && d.bond >= 0 && d.bond <= 9999
+        && d.task is map && d.task.keys().hasOnly(['round','a','b']) && d.task.round is int
+        && d.task.round >= 1 && d.task.round <= 1000000 && d.task.a is bool && d.task.b is bool
+        && socialGift(d.giftA) && socialGift(d.giftB) && socialVisit(d.visitA) && socialVisit(d.visitB)
+        && d.seq is int && d.seq == d.last.seq && socialEvent(d.last)
+        && d.createdAt is timestamp && d.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/townLinks/$(id)/story/$('e' + string(d.seq))).data == d.last;
+    }
+    function socialChanged(d,o,fields) {
+      return d.diff(o).affectedKeys().difference(['seq','last','updatedAt'].toSet()).hasOnly(fields);
+    }
+    // Creation validates the full document. Updates preserve that schema by
+    // allowing only named field diffs and exact nested transitions, avoiding
+    // re-evaluation of every untouched map on each atomic event write.
+    function socialEnvelope(d,o,id) {
+      return o.v == 1 && d.v == 1 && d.seq is int && d.seq == o.seq+1
+        && d.seq == d.last.seq && socialEvent(d.last) && d.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/townLinks/$(id)/story/$('e' + string(d.seq))).data == d.last;
+    }
+    function socialIs(d,kind,detail) { return d.last.kind == kind && d.last.detail == detail; }
+    function socialBond(d,o,n) { return d.bond == (o.bond+n > 9999 ? 9999 : o.bond+n); }
+    function socialInitial(d) {
+      return d.seq == 1 && d.from == request.auth.uid && d.status == 'pending' && d.closedBy == ''
+        && d.bond == 0 && d.createdAt == request.time && socialIs(d,'request','')
+        && d.task == {'round':1,'a':false,'b':false}
+        && d.giftA == {'n':0,'item':'none','opened':true,'reply':'','seen':true,'sentAt':request.time}
+        && d.giftB == d.giftA && d.visitA == {'n':0,'state':'none','at':request.time} && d.visitB == d.visitA;
+    }
+    function socialRequest(d,o) {
+      return socialIs(d,'request','') && o.status in ['declined','removed'] && o.closedBy == request.auth.uid
+        && d.status == 'pending' && d.from == request.auth.uid && d.closedBy == ''
+        && socialChanged(d,o,['status','from','closedBy']);
+    }
+    function socialAnswer(d,o) {
+      return o.status == 'pending' && socialChanged(d,o,['status','closedBy'])
+        && ((socialIs(d,'accept','') && request.auth.uid != o.from && d.status == 'accepted' && d.closedBy == '')
+          || (socialIs(d,'decline','') && request.auth.uid != o.from && d.status == 'declined' && d.closedBy == request.auth.uid)
+          || (socialIs(d,'cancel','') && request.auth.uid == o.from && d.status == 'declined' && d.closedBy == request.auth.uid));
+    }
+    function socialRemove(d,o) {
+      return socialIs(d,'remove','') && d.status == 'removed' && d.closedBy == request.auth.uid
+        && socialChanged(d,o,['status','closedBy','visitA','visitB'])
+        && d.visitA.diff(o.visitA).affectedKeys().hasOnly(['state']) && d.visitA.state == 'none'
+        && d.visitB.diff(o.visitB).affectedKeys().hasOnly(['state']) && d.visitB.state == 'none';
+    }
+    function socialTask(d,o) {
+      let a=request.auth.uid == o.members[0] ? 'a' : 'b';
+      let b=request.auth.uid == o.members[0] ? 'b' : 'a';
+      return (d.last.kind in ['task-step','task-done'] && d.last.detail == '' && socialChanged(d,o,['task','bond'])
+          && d.task.keys().hasOnly(['round','a','b'])
+          && !o.task[a] && d.task[a] && d.task[b] == o.task[b] && d.task.round == o.task.round
+          && (o.task[b] ? (d.last.kind == 'task-done' && socialBond(d,o,2)) : (d.last.kind == 'task-step' && d.bond == o.bond)))
+        || (socialIs(d,'task-new','') && socialChanged(d,o,['task']) && o.task.a && o.task.b
+          && d.task == {'round':o.task.round+1,'a':false,'b':false} && d.task.round <= 1000000);
+    }
+    function socialSend(d,o) {
+      let k=request.auth.uid == o.members[0] ? 'giftA' : 'giftB';
+      return d.last.kind == 'gift' && d.last.detail in ['flower','shell','star'] && socialChanged(d,o,[k])
+        && o[k].n < 1000000
+        && (o[k].n == 0 || (o[k].opened && o[k].seen && request.time >= o[k].sentAt + duration.value(24,'h')))
+        && d[k] == {'n':o[k].n+1,'item':d.last.detail,'opened':false,'reply':'','seen':true,'sentAt':request.time};
+    }
+    function socialReceive(d,o) {
+      let k=request.auth.uid == o.members[0] ? 'giftB' : 'giftA';
+      return socialChanged(d,o,[k,'bond']) && o[k].n > 0
+        && ((socialIs(d,'open','') && !o[k].opened && d[k].opened
+            && d[k].diff(o[k]).affectedKeys().hasOnly(['opened']) && socialBond(d,o,1))
+          || (d.last.kind == 'return' && d.last.detail in ['paw','leaf','heart'] && o[k].opened && o[k].reply == ''
+            && d[k].reply == d.last.detail && !d[k].seen
+            && d[k].diff(o[k]).affectedKeys().hasOnly(['reply','seen']) && socialBond(d,o,1)));
+    }
+    function socialReadReturn(d,o) {
+      let k=request.auth.uid == o.members[0] ? 'giftA' : 'giftB';
+      return socialIs(d,'return-read','') && socialChanged(d,o,[k]) && o[k].reply != '' && !o[k].seen
+        && d[k].seen && d[k].diff(o[k]).affectedKeys().hasOnly(['seen']);
+    }
+    function socialInvite(d,o) {
+      let k=request.auth.uid == o.members[0] ? 'visitA' : 'visitB';
+      return (socialIs(d,'invite','') && socialChanged(d,o,[k]) && !(o[k].state in ['pending','approved'])
+          && o[k].n < 1000000
+          && (o[k].n == 0 || request.time >= o[k].at + duration.value(5,'m'))
+          && d[k] == {'n':o[k].n+1,'state':'pending','at':request.time})
+        || (socialIs(d,'visit-cancel','') && socialChanged(d,o,[k]) && o[k].state in ['pending','approved']
+          && d[k].state == 'declined' && d[k].diff(o[k]).affectedKeys().hasOnly(['state']))
+        || (socialIs(d,'arrive','') && socialChanged(d,o,[k,'bond']) && o[k].state == 'approved'
+          && d[k].state == 'arrived' && d[k].diff(o[k]).affectedKeys().hasOnly(['state']) && socialBond(d,o,1));
+    }
+    function socialApprove(d,o) {
+      let k=request.auth.uid == o.members[0] ? 'visitB' : 'visitA';
+      return socialChanged(d,o,[k]) && o[k].state == 'pending' && d[k].diff(o[k]).affectedKeys().hasOnly(['state'])
+        && ((socialIs(d,'approve','') && d[k].state == 'approved')
+          || (socialIs(d,'visit-decline','') && d[k].state == 'declined'));
+    }
+    function socialUpdate(d,o) {
+      let kind=d.last.kind;
+      return kind == 'request' ? socialRequest(d,o)
+        : kind in ['accept','decline','cancel'] ? socialAnswer(d,o)
+        : o.status == 'accepted' && (kind == 'remove' ? socialRemove(d,o)
+          : kind in ['task-step','task-done','task-new'] ? socialTask(d,o)
+          : kind == 'gift' ? socialSend(d,o)
+          : kind in ['open','return'] ? socialReceive(d,o)
+          : kind == 'return-read' ? socialReadReturn(d,o)
+          : kind in ['invite','visit-cancel','arrive'] ? socialInvite(d,o)
+          : kind in ['approve','visit-decline'] && socialApprove(d,o));
+    }
+    match /townLinks/{id} {
+      allow get: if socialAuth() && (resource == null || request.auth.uid in resource.data.members);
+      allow list: if socialMember(resource.data);
+      allow create: if socialMember(request.resource.data) && socialShape(request.resource.data,id)
+        && socialLive(request.resource.data) && socialInitial(request.resource.data);
+      allow update: if socialMember(resource.data) && socialEnvelope(request.resource.data,resource.data,id)
+        && socialLive(resource.data) && socialUpdate(request.resource.data,resource.data);
+      // Profile removal closes all writes before cleanup. Relationships are
+      // normally closed via remove, preserving a block against renewed spam.
+      allow delete: if socialMember(resource.data)
+        && !exists(/databases/$(database)/documents/townProfiles/$(request.auth.uid));
+      match /story/{eventId} {
+        function parent() { return get(/databases/$(database)/documents/townLinks/$(id)).data; }
+        function after() { return getAfter(/databases/$(database)/documents/townLinks/$(id)).data; }
+        allow get, list: if socialMember(parent());
+        allow create: if socialMember(after()) && socialEvent(request.resource.data)
+          && eventId == 'e' + string(request.resource.data.seq) && after().last == request.resource.data
+          && ((!exists(/databases/$(database)/documents/townLinks/$(id)) && request.resource.data.seq == 1)
+            || request.resource.data.seq == parent().seq+1);
+        allow delete: if socialMember(parent())
+          && (!exists(/databases/$(database)/documents/townProfiles/$(request.auth.uid))
+            || (after().seq == parent().seq+1 && resource.data.seq == after().seq-80));
+      }
     }
   }
 }

@@ -18,6 +18,13 @@ export function profile(base,id='',onChange=()=>{}){
     removeItem:k=>base.removeItem(prefix+k)
   };
 }
+export function purgeSlot(base,uid){
+  if(!uid)throw Error('Missing account');
+  const {prefix}=profile(base,uid);
+  const keys=[];
+  for(let i=0;i<base.length;i++){const k=base.key(i);if(k?.startsWith(prefix))keys.push(k);}
+  for(const k of keys)base.removeItem(k);
+}
 export function localProfile(onChange){
   try{
     const id=localStorage.getItem(activeKey)||'';

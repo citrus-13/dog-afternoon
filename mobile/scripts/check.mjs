@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { authPlugin, basePlugins, nativeCSP, firebaseConnections } from './auth-policy.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(join(root, path), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -28,13 +29,19 @@ check('local entry and native marker precede every game module', () => {
   const html = read('www/town.html');
   const marker = html.indexOf('window.__TAIL_TOWN_NATIVE__=true;');
   assert.ok(marker >= 0 && marker < html.indexOf('<script type="module"'));
-  assert.match(html, /connect-src 'self';/);
+  assert.ok(html.includes(`content="${nativeCSP}"`));
+  assert.deepEqual(nativeCSP.match(/connect-src ([^;]+);/)[1].split(' '), ["'self'", ...firebaseConnections]);
+  assert.match(html, /frame-src 'none';/);
   assert.match(html, /worker-src 'none';/);
+  const flags = html.match(/window\.__TAIL_TOWN_NATIVE_AUTH__=(\{[^;]+\});/);
+  assert.ok(flags, 'Packaged native provider configuration is explicit.');
+  assert.deepEqual(JSON.parse(flags[1]), manifest.nativeAuth.providers);
   assert.doesNotMatch(html, /<(?:script|img|link)\b[^>]*(?:src|href)=["']https?:/i);
 });
 check('source cache is current and all packaged assets match recorded hashes', () => {
   assert.deepEqual(manifest.staleCacheEntries, [], 'Regenerate source cache, then refresh the package.');
   assert.ok(manifest.files.length >= 38);
+  for (const required of ['vendor/town-firebase.js', 'town-native-auth.js']) assert.ok(manifest.files.some(f => f.path === required), required);
   for (const file of manifest.files) {
     assert.ok(!/[?#]/.test(file.path));
     assert.equal(digest(readFileSync(join(root, 'www', file.path))), file.packagedSha256, file.path);
@@ -73,15 +80,43 @@ check('native identifiers and version are consistent', () => {
   assert.match(read('ios/App/CapApp-SPM/Package.swift'), /exact: "8\.7\.1"/);
   assert.equal(json('package.json').dependencies['@capacitor/core'], '8.7.1');
 });
-check('Haptics and Share are registered on iOS and Android', () => {
+check('Haptics, Share and Filesystem are registered on iOS and Android', () => {
   const ios = json('ios/App/App/capacitor.config.json');
-  for (const name of ['HapticsPlugin', 'SharePlugin']) assert.ok(ios.packageClassList.includes(name), name);
+  for (const name of ['HapticsPlugin', 'SharePlugin', 'FilesystemPlugin']) assert.ok(ios.packageClassList.includes(name), name);
   const android = json('android/app/src/main/assets/capacitor.plugins.json');
   assert.ok(android.some(plugin => plugin.pkg === '@capacitor/haptics' && plugin.classpath === 'com.capacitorjs.plugins.haptics.HapticsPlugin'));
   assert.ok(android.some(plugin => plugin.pkg === '@capacitor/share' && plugin.classpath === 'com.capacitorjs.plugins.share.SharePlugin'));
-  for (const name of ['CapacitorHaptics', 'CapacitorShare']) assert.match(read('ios/App/CapApp-SPM/Package.swift'), new RegExp(name));
+  assert.ok(android.some(plugin => plugin.pkg === '@capacitor/filesystem' && plugin.classpath === 'com.capacitorjs.plugins.filesystem.FilesystemPlugin'));
+  for (const name of ['CapacitorHaptics', 'CapacitorShare', 'CapacitorFilesystem']) assert.match(read('ios/App/CapApp-SPM/Package.swift'), new RegExp(name));
   assert.match(read('android/capacitor.settings.gradle'), /capacitor-haptics/);
   assert.match(read('android/capacitor.settings.gradle'), /capacitor-share/);
+  assert.match(read('android/capacitor.settings.gradle'), /capacitor-filesystem/);
+  assert.match(read('ios/App/App/PrivacyInfo.xcprivacy'), /NSPrivacyAccessedAPICategoryFileTimestamp/);
+  assert.match(read('ios/App/App/PrivacyInfo.xcprivacy'), /C617\.1/);
+  assert.match(read('ios/App/App.xcodeproj/project.pbxproj'), /PrivacyInfo\.xcprivacy in Resources/);
+});
+check('native social providers require matching packaged client configuration', () => {
+  const proof = json('evidence/native-auth.json');
+  assert.deepEqual(proof.providers, manifest.nativeAuth.providers);
+  const ios = json('ios/App/App/capacitor.config.json');
+  const android = json('android/app/src/main/assets/capacitor.plugins.json');
+  for (const platform of ['ios', 'android']) {
+    const enabled = Object.values(proof.providers[platform]).some(Boolean);
+    assert.deepEqual(config[platform].includePlugins, [...basePlugins, ...(enabled ? [authPlugin] : [])]);
+    assert.equal(platform === 'ios' ? ios.packageClassList.includes('FirebaseAuthenticationPlugin')
+      : android.some(p => p.pkg === authPlugin), enabled);
+    const path = platform === 'ios' ? 'ios/App/App/GoogleService-Info.plist' : 'android/app/google-services.json';
+    assert.equal(existsSync(join(root, path)), enabled, path);
+    if (enabled) assert.equal(config.plugins.FirebaseAuthentication.skipNativeAuth, true);
+  }
+  if (proof.providers.ios.google) {
+    assert.match(read('ios/App/App/Info.plist'), /com\.googleusercontent\.apps\./);
+    assert.match(read('ios/App/CapApp-SPM/Package.swift'), /traits: \["Google"\]/);
+    assert.match(read('ios/App/App/SceneDelegate.swift'), /GIDSignIn\.sharedInstance\.handle\(\$0\.url\)/);
+    assert.match(read('ios/App/App/AppDelegate.swift'), /GIDSignIn\.sharedInstance\.handle\(url\)/);
+  }
+  if (proof.providers.ios.apple) assert.match(read('ios/App/App/TailTown.entitlements'), /com\.apple\.developer\.applesignin/);
+  if (proof.providers.android.google) assert.match(read('android/variables.gradle'), /rgcfaIncludeGoogle = true/);
 });
 check('platform icon sizes and Android wrapper are valid', () => {
   const png = (path, size) => { const data = readFileSync(join(root, path)); assert.equal(data.subarray(1, 4).toString(), 'PNG'); assert.equal(data.readUInt32BE(16), size, path); assert.equal(data.readUInt32BE(20), size, path); };
@@ -90,9 +125,10 @@ check('platform icon sizes and Android wrapper are valid', () => {
   assert.ok(statSync(join(root, 'android/gradle/wrapper/gradle-wrapper.jar')).size > 10000);
   assert.ok(statSync(join(root, 'android/gradlew')).mode & 0o111);
 });
-check('no credentials or local SDK paths are packaged', () => {
-  for (const path of ['android/local.properties', 'android/app/google-services.json', 'ios/App/App/GoogleService-Info.plist']) assert.ok(!existsSync(join(root, path)), path);
+check('no private credentials or local SDK paths are packaged', () => {
+  assert.ok(!existsSync(join(root, 'android/local.properties')));
   for (const directory of ['ios', 'android']) for (const path of walk(join(root, directory))) assert.doesNotMatch(path, /\.(?:p12|p8|mobileprovision|keystore|jks)$/i);
+  for (const path of ['android/app/google-services.json', 'ios/App/App/GoogleService-Info.plist']) if (existsSync(join(root, path))) assert.doesNotMatch(read(path), /PRIVATE KEY|"private_key"|"type"\s*:\s*"service_account"/);
 });
 if (process.platform === 'darwin') {
   check('Xcode project and Info.plist pass plutil syntax validation', () => {

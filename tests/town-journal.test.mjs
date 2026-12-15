@@ -1,0 +1,72 @@
+import test from 'node:test';
+import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
+import {journal,localDay} from '../town-journal.js';
+import {retention} from '../town-vault.js';
+import {seal,unseal,makeSeal,writeArchive} from '../town-archive.js';
+import {profile,purgeSlot} from '../town-session.js';
+import {fresh,key} from '../town-state.js';
+import {encodeSave} from '../town-backup.js';
+
+function setup(){
+  const m=new Map(),storage={get length(){return m.size;},key:i=>Array.from(m.keys())[i],setItem:(k,v)=>m.set(k,v),getItem:k=>m.get(k)??null,removeItem:k=>m.delete(k)};
+  const slot=profile(storage,'alice'),state=fresh(Date.now());
+  const get=()=>state;
+  slot.setItem(key,JSON.stringify(state));
+  const now=new Date(2026,1,1,23,59);
+  const own=journal({get,slot,clock:()=>new Date(now)});
+  return {m,storage,slot,get,now,own};
+}
+test('local midnight separates entries, editing on a day keeps its first timestamp and captures the actual dog',()=>{
+  const {own,get,now,slot}=setup(),game=encodeSave(slot);
+  const first=own.write('小脚印');
+  assert.equal(first.day,'2026-02-01');
+  get().life.pet={name:'小栗',colors:['#012345','#aaaaaa','#ffffff'],breed:'puff',photo:'skip'};
+  now.setSeconds(44);
+  const update=own.write('🐾'.repeat(120));
+  assert.equal(update.createdAt,first.createdAt);assert.ok(update.updatedAt>first.updatedAt);
+  assert.equal(own.list().length,1);assert.equal(update.dog.name,'小栗');assert.ok(!own.exportText().includes('photo'));
+  assert.throws(()=>own.write('🐾'.repeat(121)));assert.throws(()=>own.write('   '));
+  now.setMinutes(61);assert.throws(()=>own.write('late',first.day));own.write('今天你也很好');
+  assert.deepEqual(own.list().map(e=>e.day),['2026-02-02','2026-02-01']);
+  assert.equal(game,encodeSave(slot));
+});
+test('journal backup keeps many years outside cloud game size limits, is scoped and merges without replacing a day',()=>{
+  const {now,own,storage,get,slot}=setup();
+  const entry=own.write('早上好'),entries=[entry];
+  for(let n=0;n<800;n++){now.setDate(now.getDate()+1);entries.push({...entry,day:localDay(now),text:'下雪啦'});}
+  own.merge(JSON.stringify({...JSON.parse(own.exportText()),entries}));
+  assert.equal(own.list().length,801);assert.ok(own.exportText().length>60000);assert.ok(encodeSave(slot).length<60000);
+  const guest=journal({slot:profile(storage),get}),bob=journal({slot:profile(storage,'alice2'),get});
+  assert.equal(guest.list().length+bob.list().length,0);
+  guest.write('游客');bob.write('别的玩家');
+  const raw=JSON.parse(own.exportText());raw.entries[0].text='不要覆盖';
+  own.merge(JSON.stringify(raw));assert.equal(own.list()[0].text,'下雪啦');
+  raw.entries[0].day='2026-02-30';assert.throws(()=>bob.merge(JSON.stringify(raw)));
+  assert.equal(bob.list().length,1);assert.throws(()=>purgeSlot(storage,''));
+  purgeSlot(storage,'alice');assert.equal(own.list().length,0);
+  assert.equal(guest.list()[0].text,'游客');assert.equal(bob.list()[0].text,'别的玩家');
+});
+test('archive encryption, authenticated recovery, daily file write-back verification and denied access',async()=>{
+  const {own,slot}=setup();own.write('一场小雨让小狗有点困');
+  const data={at:Date.now(),text:encodeSave(slot),letters:own.exportText()},pw='a test phrase for the archive';
+  const meta=await makeSeal(pw);assert.equal(meta.key.extractable,false);
+  const encrypted=await seal(data,meta);
+  assert.ok(!encrypted.includes('小狗'));assert.notEqual(encrypted,await seal(data,meta));
+  assert.deepEqual(await unseal(encrypted,pw),data);
+  await assert.rejects(unseal(encrypted,pw+'x'));
+  const box=JSON.parse(encrypted);box.ciphertext=(box.ciphertext[0]==='Q'?'Z':'Q')+box.ciphertext.slice(1);
+  await assert.rejects(unseal(JSON.stringify(box),pw));
+  let content,granted=false,path;
+  const dir={queryPermission:()=>granted?'granted':'denied',getFileHandle:name=>{path=name;return {
+    createWritable:()=>({write:text=>{content=text;},close(){}}),getFile:()=>({text:()=>content})
+  };}};
+  const write=()=>writeArchive({dir,tag:'local',seal:meta},data,'2026-09-10');
+  await assert.rejects(write(),/permission/);assert.equal(content,undefined);granted=true;
+  await write();assert.equal(path,'尾巴镇-local-2026-09-10.json');assert.deepEqual(await unseal(content,pw),data);
+});
+test('daily snapshot rotation never deletes another account and deployed social fragment matches the reviewed source',()=>{
+  assert.deepEqual(retention(['guest/01','guest/02',...Array.from({length:15},(_,i)=>'me/'+(10+i))],'me/'),['me/10']);
+  const file=name=>readFileSync(new URL('../backend/'+name,import.meta.url),'utf8');
+  assert.ok(file('firestore.rules').includes(file('social.rules').trimEnd()));
+});
