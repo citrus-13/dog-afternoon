@@ -9,8 +9,8 @@ const lite=require('firebase/firestore/lite');
 const {initializeApp,deleteApp}=require('firebase/app');
 const port=Number(process.env.SOCIAL_TEST_PORT||18108),projectId='demo-tail-town-social';
 assert.equal(Number.isInteger(port)&&port>1024&&port<65536,true);
-const rules='rules_version = "2"; service cloud.firestore { match /databases/{database}/documents {\n'+
-  readFileSync(new URL('./social.rules',import.meta.url),'utf8')+'\n}}';
+const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+assert.ok(rules.includes(readFileSync(new URL('./social.rules',import.meta.url),'utf8').trimEnd()));
 const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port,rules}});
 let checks=0;
 const ok=text=>{checks++;console.log('PASS '+text);};

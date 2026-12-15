@@ -15,7 +15,7 @@
     }
     match /townProfiles/{uid} {
       allow get: if socialAuth() && request.auth.uid == uid;
-      allow create: if socialAuth() && request.auth.uid == uid
+      allow create: if socialAuth() && request.auth.uid == uid && accountWritable(uid)
         && request.resource.data.keys().hasOnly(['v','code','createdAt'])
         && request.resource.data.v == 1 && socialCode(request.resource.data.code)
         && request.resource.data.createdAt == request.time

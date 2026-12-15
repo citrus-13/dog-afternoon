@@ -2,6 +2,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import {doc,setDoc,getDoc,getDocs,collection,serverTimestamp,deleteDoc} from 'firebase/firestore';
 import {readFileSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
+import {createHash} from 'node:crypto';
 // Use only against the isolated loopback emulator.
 const env=await initializeTestEnvironment({projectId:'demo-tail-town',
   firestore:{host:'127.0.0.1',port:18088,rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8')}});
@@ -40,4 +41,24 @@ try{
   assert.equal((await getDoc(letter(me))).data().entry,'private');
   console.log('PASS private diary get, list, writes and deletion denied for other verified accounts, guests and unverified users');
   console.log('PASS restricted reads, writes, deletes, collection scans, size, version checks and snapshot preservation');
+  // Simulate an interrupted deletion and a still-authenticated second device.
+  // Removing the parent alone cannot stop a later subcollection write.
+  const second=env.authenticatedContext(owner,{email_verified:true,auth_time:Math.floor(Date.now()/1000)}).firestore();
+  const expired=env.authenticatedContext(owner,{email_verified:true,auth_time:Math.floor(Date.now()/1000)-420}).firestore();
+  const hash=createHash('sha256').update('tail-town-close-v1:'+owner).digest('hex');
+  const lock=db=>doc(db,'closedAccounts',hash);
+  for(const db of [other,unverified,guest,expired])await assertFails(setDoc(lock(db),{}));
+  await assertFails(setDoc(lock(second),{email:'forbidden'}));
+  await assertSucceeds(setDoc(lock(second),{}));
+  await assertSucceeds(setDoc(lock(second),{}));
+  for(const db of [me,second,other]){
+    await assertFails(getDoc(lock(db)));await assertFails(deleteDoc(lock(db)));
+    await assertFails(getDocs(collection(db,'closedAccounts')));
+  }
+  await assertFails(setDoc(letter(me),{...entry,revision:2}));
+  await assertSucceeds(deleteDoc(letter(second)));await assertSucceeds(deleteDoc(ref(second)));
+  await assertFails(setDoc(letter(me),entry));
+  await assertFails(setDoc(ref(me),a));
+  await assertSucceeds(setDoc(doc(other,'players','other'),a));
+  console.log('PASS fresh owner can seal twice, lock unreadable and immutable, stale device cannot recreate letters or progress, other account unaffected');
 }finally{await env.cleanup();}

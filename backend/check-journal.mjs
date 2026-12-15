@@ -2,6 +2,7 @@
 import {strict as assert} from 'node:assert';
 import {randomUUID} from 'node:crypto';
 import {journal} from '../town-journal.js';
+import {socialStore} from '../town-social-data.js';
 import {profile} from '../town-session.js';
 import {fresh} from '../town-state.js';
 import {initializeApp,deleteApp} from 'firebase/app';
@@ -52,10 +53,18 @@ try{
   await a.write(uid,0,'demo');
   await assert.rejects(a.remove(uid,'password','invalid',async()=>assert.fail('wrong password passed')));
   assert.equal((await a.read(uid)).payload,'demo');
+  const store=socialStore(second);
+  const old=await store.join({name:'小麦',breed:'corgi'});
   await a.remove(uid,'password',password,async()=>ja.stop());
   assert.equal(a.user(),null);
   const docs=await (await fetch('http://'+host+':18088/v1/projects/'+projectId+'/databases/(default)/documents/players/'+uid+'/letters',{headers:{authorization:'Bearer owner'}})).json();
   assert.ok(!docs.error&&!docs.documents?.length);
+  // A second SDK may still hold its once-valid ID token. It must not be able
+  // to resurrect a profile, a diary, or a town number after account deletion.
+  assert.equal(await store.lookup(old.code),null);
+  await assert.rejects(store.join({name:'小麦',breed:'corgi'}),e=>e.code==='permission-denied');
+  await assert.rejects(sdk.setDoc(ref,{entry:'retry',revision:1,at:sdk.serverTimestamp()}),e=>e.code==='permission-denied');
+  console.log('PASS stale account cannot restore its public identity or private diary after deletion');
   await assert.rejects(auth.signInWithEmailAndPassword(b,email,password));
   console.log('PASS emulator account removal requires fresh credentials, removes diary, save and Auth identity');
 }finally{await deleteApp(app);}

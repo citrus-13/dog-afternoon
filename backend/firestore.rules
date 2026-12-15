@@ -2,6 +2,21 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // All paths including collection scans are denied unless explicitly granted.
+    // Closing an account must block a second device before the first cleanup
+    // scan. Only an opaque key is retained. The document has no fields.
+    function closureKey(uid) {
+      return hashing.sha256('tail-town-close-v1:' + uid).toHexString().lower();
+    }
+    function accountWritable(uid) {
+      return !existsAfter(/databases/$(database)/documents/closedAccounts/$(closureKey(uid)));
+    }
+    match /closedAccounts/{digest} {
+      // Retrying a failed cleanup after fresh authentication is idempotent.
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && digest == closureKey(request.auth.uid)
+        && request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000
+        && request.resource.data.keys().size() == 0;
+    }
     match /players/{uid} {
       function owner() {
         return request.auth != null && request.auth.uid == uid
@@ -23,9 +38,9 @@ service cloud.firestore {
           && (data.history.size() < 5 || snapshot(data.history[4]));
       }
       allow get, delete: if owner();
-      allow create: if owner() && valid(request.resource.data)
+      allow create: if owner() && accountWritable(uid) && valid(request.resource.data)
         && request.resource.data.revision == 1 && request.resource.data.history.size() == 0;
-      allow update: if owner() && valid(request.resource.data)
+      allow update: if owner() && accountWritable(uid) && valid(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.history.size() >= 1
         && request.resource.data.history[0].payload == resource.data.payload
@@ -38,8 +53,8 @@ service cloud.firestore {
             && data.entry is string && data.entry.size() > 0 && data.entry.size() <= 2048;
         }
         allow get, list, delete: if owner();
-        allow create: if owner() && daily(request.resource.data) && request.resource.data.revision == 1;
-        allow update: if owner() && daily(request.resource.data)
+        allow create: if owner() && accountWritable(uid) && daily(request.resource.data) && request.resource.data.revision == 1;
+        allow update: if owner() && accountWritable(uid) && daily(request.resource.data)
           && request.resource.data.revision == resource.data.revision + 1;
       }
     }
@@ -61,7 +76,7 @@ service cloud.firestore {
     }
     match /townProfiles/{uid} {
       allow get: if socialAuth() && request.auth.uid == uid;
-      allow create: if socialAuth() && request.auth.uid == uid
+      allow create: if socialAuth() && request.auth.uid == uid && accountWritable(uid)
         && request.resource.data.keys().hasOnly(['v','code','createdAt'])
         && request.resource.data.v == 1 && socialCode(request.resource.data.code)
         && request.resource.data.createdAt == request.time
