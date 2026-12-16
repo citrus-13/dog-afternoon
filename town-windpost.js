@@ -49,11 +49,15 @@ function letter(g,x,y,kind){
   icon(g,kind,x+9,y-6);
 }
 const puppy={breed:'bear',colors:['#403f4c','#2c293a','#a49a9d'],name:'豆包'};
-export function make(index,{state={},side=0,signal=()=>{},quiet=false}={}){
+export function make(index,{state={},side=0,signal=()=>{},quiet=false,now=null}={}){
   if(![6,7,8,9].includes(index))throw new RangeError('windpost index');
   side=side?1:0;
   let t=0,done=false,step=0,held=false,charge=0,msg='',drag=-1,px=0,py=0,flash=0;
   let runX=65,hopAge=1,soar=0;
+  let downAt=0;
+  // Time the gesture with a monotonic clock. Render steps are capped on
+  // slow phones and must not stretch the release window.
+  const elapsed=dt=>clamp(now?(now()-downAt)/1000:charge+dt,0,3.5);
   const pet=state.life?.pet?{...state.life.pet,crown:state.life.crown}:state.pet,scarf=state.scarf||pet?.scarf;
   const placed=[false,false,false],sent=[false,false,false];
   let balanced=false;
@@ -154,7 +158,7 @@ export function make(index,{state={},side=0,signal=()=>{},quiet=false}={}){
     if(index===6){
       if(type==='down'){
         if(step===0){
-          held=true;
+          held=true;downAt=now?now():0;
           charge=0;
           msg='按住奔跑，绿格亮起松手';
         }
@@ -166,6 +170,7 @@ export function make(index,{state={},side=0,signal=()=>{},quiet=false}={}){
         else if(step===2&&x<74&&y>130)win();
       }
       if(type==='up'&&held){
+        charge=elapsed(0);
         held=false;
         if(charge>=.8&&charge<=2.8){
           step=1;
@@ -248,7 +253,7 @@ export function make(index,{state={},side=0,signal=()=>{},quiet=false}={}){
     dt=Number.isFinite(dt)?clamp(dt,0,.05):0;
     t+=dt;
     flash=Math.max(0,flash-dt);
-    if(held)charge=Math.min(3.5,charge+dt);
+    if(held)charge=elapsed(dt);
     hopAge+=dt;
     if(index===6){
       const target=done?42:step===2?174:step===1?138:65+(held?Math.min(charge*18,53):0);

@@ -76,3 +76,4 @@ dialog:has(.fieldGame) #content{padding:1px 5px 5px;overflow:hidden}
  .fieldRibbon,.fieldControls{flex-direction:column;text-align:center}
  .fieldRibbon progress{flex:auto;width:100%}
 }
+.fieldGame,.fieldGame *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

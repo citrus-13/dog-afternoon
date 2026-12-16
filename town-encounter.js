@@ -1,6 +1,6 @@
 import {make as brook} from './town-brook.js?v=wind41';
 import {make as dusk} from './town-dusk.js?v=wind41';
-import {make as post} from './town-windpost.js?v=wind41';
+import {make as post} from './town-windpost.js?v=wind42';
 import {sites,scentSide} from './town-scent-path.js?v=wind41';
 import {hills} from './town-wind.js?v=wind41';
 
@@ -8,7 +8,7 @@ export function sceneFor(index,state,signal,quiet=false){
   if(!Number.isInteger(index)||index<0||index>=10)throw RangeError('unknown stop');
   const w=index>=6,path=(w?state.story.wind:state.story.echo).path.slice(0,w?index-6:index);
   const side=w?Number(path.at(-1)||0):scentSide(path);
-  return (index<3?brook:index<6?dusk:post)(index,{state,signal,quiet,side});
+  return (index<3?brook:index<6?dusk:post)(index,{state,signal,quiet,side,now:()=>performance.now()});
 }
 export function activity(index,replay){
   const wind=index>=6,n=wind?index-6:index,site=(wind?hills:sites)[n];
@@ -48,7 +48,11 @@ export function mountActivity(root,scene,win,back){
     if(!settled)send('up',e);
   };
   c.onlostpointercapture=c.onpointercancel=e=>{if(pointer===e.pointerId)cancel();};
-  c.oncontextmenu=e=>e.preventDefault();
+  // The Android WebView can select neighbouring text on a long press
+  // even when a pointer event has been cancelled. Only block it on the board.
+  const blockSelection=e=>e.preventDefault();
+  c.oncontextmenu=c.onselectstart=blockSelection;
+  c.addEventListener?.('touchstart',blockSelection,{passive:false});
   help.onclick=()=>{if(!dead&&!settled&&pointer===null&&!scene.done)scene.input('help',0,0);};
   function render(){
     g.save();try{scene.draw(g);}finally{g.restore();}
@@ -59,6 +63,8 @@ export function mountActivity(root,scene,win,back){
   render();
   return {cancel,leave(){
     dead=true;cancel();help.onclick=null;
+    c.removeEventListener?.('touchstart',blockSelection);
+    c.onselectstart=null;
     c.onpointerdown=c.onpointermove=c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.oncontextmenu=null;
   },frame(dt){
     if(dead)return;

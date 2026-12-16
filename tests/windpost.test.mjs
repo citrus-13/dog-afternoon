@@ -24,3 +24,12 @@ test('pine cones support wrong weight, removal, canceled drag, exact balance and
 test('letters require meaningful stamp matches, canceled drag preserves letter, then explicit bell dispatch',()=>{
  for(const side of [0,1]){const m=make(9,{side,quiet:true});const order=side?[2,0,1]:[0,1,2];drag(m,46,146,46+order.indexOf(1)*66,66);assert.equal(m.progress,0);m.input('down',46,146);m.input('cancel');assert.equal(m.progress,0);for(let i=0;i<3;i++){drag(m,46+i*66,146,46+order.indexOf(i)*66,66);assert.equal(m.progress,(i+1)/4);}assert.equal(m.done,false);tap(m,112,28);assert.equal(m.done,true);}
 });
+
+test('kite release window follows actual hold length even when a phone drops frames',()=>{
+  let t=18000;
+  const game=make(6,{now:()=>t});
+  game.input('down',112,160);t+=3100;game.update(.05);
+  game.input('up',112,160);assert.equal(game.progress,0);
+  game.input('down',112,160);t+=1450;game.update(.05);
+  game.input('up',112,160);assert.equal(game.progress,1/3);
+});
