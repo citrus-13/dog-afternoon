@@ -26,7 +26,7 @@ import {places} from './town-places.js?v=wind41';
 import {bindHouseholdMeals} from './household-meals.js?v=mobile1';
 import {accounts} from './town-accounts.js?v=wind41';
 import {localProfile,activeKey} from './town-session.js?v=wind41';
-import {initInstall,installPanel} from './town-install.js?v=wind41';
+import {initInstall,installPanel} from './town-install.js?v=wind43';
 import {hiding} from './town-hide.js?v=wind41';
 import {feedback,privacy} from './town-feedback.js?v=whistle26';
 
