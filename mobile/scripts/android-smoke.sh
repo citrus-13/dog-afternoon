@@ -28,8 +28,8 @@ done
 if ((stable<5));then echo 'Could not confirm an offline emulator';exit 1;fi
 device shell cmd statusbar collapse
 echo 'Installing the offline build'
-current=tailtown/TailTown-1.9.0-smoke.apk
-previous=tailtown/TailTown-1.8.1.apk
+current=tailtown/TailTown-1.10.0-smoke.apk
+previous=tailtown/TailTown-1.9.0.apk
 if [[ -f "$previous" ]];then device install "$previous";else device install -t "$current";fi
 app=io.github.citrus13.tailtown
 device shell am start -W -n "$app/.MainActivity"
@@ -90,7 +90,7 @@ device shell am force-stop "$app"
 if [[ -f "$previous" ]];then
   device install -r "$current"
   device shell dumpsys package "$app" > updated.txt
-  grep -F 'versionName=1.9.0' updated.txt
+  grep -F 'versionName=1.10.0' updated.txt
 fi
 device shell am start -W -n "$app/.MainActivity"
 wait_for_game restored

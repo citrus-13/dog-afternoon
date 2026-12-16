@@ -50,4 +50,29 @@
 .echoBook>button.row{justify-content:center;text-align:center;min-height:46px}
 .echoBook>p{text-align:left;overflow-wrap:anywhere}
 .echoBook>p b{color:#865230}
-#targets button.leading,#targets button[data-id="trailCall"],#targets button[data-id^="trailBush"]{z-index:1}
+#targets button.leading,#targets button[data-id="trailCall"]{z-index:1}
+
+.windMap{width:100%;height:auto;border-radius:9px;border:2px solid #865431}
+.windPins{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:6px}
+.windPins button{display:grid;place-items:center;min-height:56px;background:#ffe5a7;box-shadow:inset 0 -3px #efc682;border:2px solid #a46637;border-radius:10px;font-size:13px}
+.windPins button:disabled{background:#ffedc8;box-shadow:none;border:2px dashed #ca9357}
+.windPins span{color:#40806a;font-size:17px}
+dialog:has(.fieldGame){width:min(438px,97vw);max-width:97vw;max-height:96dvh}
+dialog:has(.fieldGame) #content{padding:1px 5px 5px;overflow:hidden}
+.fieldGame{display:grid;gap:6px}
+.fieldGame canvas{width:min(100%,calc(100dvh - 151px));height:auto;max-height:calc(100dvh - 151px);justify-self:center;cursor:pointer;pointer-events:auto;touch-action:none;outline:2px solid #875536;outline-offset:-2px;border-radius:8px;-webkit-touch-callout:none}
+.fieldRibbon,.fieldControls{display:flex;align-items:center;justify-content:space-between;gap:9px;padding-inline:4px}
+.fieldRibbon{font-size:12px;line-height:18px;color:#865230}
+.fieldRibbon progress{flex:1;min-width:40px;height:10px;border:1px solid #8a582d;border-radius:4px;overflow:hidden;background:#e6bc7c;accent-color:#67983d;appearance:none}
+.fieldRibbon progress::-webkit-progress-bar{background:#e6bc7c}
+.fieldRibbon progress::-webkit-progress-value{background:#7daf4d;box-shadow:inset 0 2px #c5e874}
+.fieldRibbon progress::-moz-progress-bar{background:#7daf4d}
+.fieldControls button.row{min-height:42px;width:auto;flex-shrink:0;padding:5px 11px;font-size:13px}
+#fieldTip{font-weight:750;font-size:clamp(13px,3.8vw,16px);line-height:1.35}
+@media (orientation:landscape) and (max-height:530px){
+ dialog:has(.fieldGame){width:min(calc(100dvh + 200px),96vw)}
+ .fieldGame{grid-template-columns:minmax(0,1fr) 148px;grid-template-rows:1fr 2fr;align-items:center}
+ .fieldGame canvas{grid-row:span 2;width:min(100%,calc(100dvh - 92px));max-height:calc(100dvh - 92px)}
+ .fieldRibbon,.fieldControls{flex-direction:column;text-align:center}
+ .fieldRibbon progress{flex:auto;width:100%}
+}

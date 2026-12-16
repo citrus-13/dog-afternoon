@@ -1,7 +1,7 @@
 import {memoryKey} from './town-bond.js?v=snout14';
 import {route,distance} from './town-world.js?v=release10';
 
-// 0 available, 1 met halfway, 2 at the grass, 3 uncovered, 4 dog answered.
+// 0 available, 1 met halfway, 2 at the scene, 3 uncovered, 4 dog answered.
 // A single small record travels with the town through backup and cloud restore.
 export function openStops(p){
   if(p.bay.endings.some(Boolean)||p.bay.path.length===6)return 6;
@@ -17,13 +17,9 @@ export function readEcho(p,raw){
   return {path,step};
 }
 export const sites=[
-  [270,270,'溪边','拨开草叶','brush'],
-  [96,294,'桥西','轻碰两次','tap'],
-  [528,288,'菜园','拉出丝带','pull'],
-  [390,414,'林间','捂亮提灯','hold'],
-  [234,468,'下游','听听海螺','hold'],
-  [342,288,'家门口','拂去落叶','brush']
-].map(([x,y,name,hint,gesture])=>({x,y,name,hint,gesture,spots:[{x:x-39,y:y-3},{x:x+39,y:y-3}]}));
+  [270,270,'溪边','救出纸船'],[96,294,'桥西','合拍摇铃'],[528,288,'菜园','解开丝带'],
+  [390,414,'林间','提灯照路'],[234,468,'下游','海螺合奏'],[342,288,'家门口','寻找旧信']
+].map(([x,y,name,task])=>({x,y,name,task}));
 export function scentSide(path){
   // The dog checks a different bank according to where we went together.
   return (path.length+path.split('1').length)%2;
@@ -63,12 +59,4 @@ export function leg(start,dest,pause){
     out.push(p);last=p;left-=len;
   }
   return out;
-}
-// Tap alternatives also allow assistive input and short fingers to finish.
-export function brush(gesture,progress,kind,amount=0){
-  if(kind==='tap')return Math.min(1,progress+.5);
-  if(gesture==='tap')return progress;
-  if(kind==='hold')return Math.min(1,progress+amount/(gesture==='hold'?.72:1.04));
-  if(kind==='move'&&gesture!=='hold')return Math.min(1,progress+amount/(gesture==='pull'?32:45));
-  return progress;
 }

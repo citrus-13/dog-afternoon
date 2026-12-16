@@ -1,7 +1,8 @@
 import {distance,free} from './town-world.js?v=release10';
-import {leg,sites,brush,echoReady,echoTicket,scentSide} from './town-scent-path.js?v=paws39';
-import {echoPage} from './town-echo.js?v=paws39';
-import {page} from './town-story.js?v=paws39';
+import {leg,sites,echoReady,echoTicket} from './town-scent-path.js?v=wind41';
+import {hills,windTicket} from './town-wind.js?v=wind41';
+import {echoPage} from './town-echo.js?v=wind41';
+import {page} from './town-story.js?v=wind41';
 import {duty} from './town-bay.js?v=tide33';
 
 // A walk leads to the current errand, even when the optional collection is
@@ -31,60 +32,60 @@ export function leadTask(s,goal){
 const cue=(stage,text,action='leadStep')=>({stage,text,action,target:''});
 const id=(s,goal)=>{
   const p=s.story,b=p.bay,e=p.echo;
-  return [echoTicket(s).owner,p.chapter,p.route,p.ready,b.path,b.plan,b.turn,b.reply,e.path,e.step,goal.action,goal.text].join('/');
+  return [echoTicket(s).owner,p.chapter,p.route,p.ready,b.path,b.plan,b.turn,b.reply,e.path,e.step,p.wind.path,p.wind.step,goal.action,goal.text].join('/');
 };
-export function leadWalk({hero,get,main,walk,change,signal,found,arrive,notify,quiet}){
-  let v=null,timer=0,idle=0,prior='',touch=null,wrong=0;
-  function cancel(){v=null;timer=idle=0;touch=null;wrong=0;}
+export function leadWalk({hero,get,main,walk,change,signal,encounter,arrive,quiet}){
+  let v=null,timer=0,idle=0,prior='';
+  function cancel(){v=null;timer=idle=0;}
   function fresh(){return v&&v.id===id(get(),main());}
   function phase(next){
-    v.phase=next;timer=0;touch=null;
-    if(next==='wait'||next==='search'){hero.dir='down';signal('bark');}
+    v.phase=next;timer=0;
+    if(next==='wait'){hero.dir='down';signal('bark');}
   }
-  function commit(type,extra={}){
-    const receipt=echoTicket(get());
-    if(!fresh()||!change(type,{...receipt,...extra})){cancel();return false;}
+  function checkpoint(){
+    const ok=fresh()&&(v.wind?change('windWalk',windTicket(get())):change('echoWalk',echoTicket(get())));
+    if(!ok){cancel();return false;}
     v.id=prior=id(get(),main());return true;
   }
-  function setup(echo){
+  function setup(book){
     cancel();
-    const s=get(),goal=main(),e=s.story.echo,focus=scentSide(e.path);
-    if(echo&&(!echoReady(s.story)||e.step>=3))return false;
-    const clue=echo?echoPage(s,e.path):null,site=echo?sites[e.path.length]:leadTask(s,goal);
+    const s=get(),goal=main(),wind=book==='wind',echo=book===true;
+    const mark=wind?s.story.wind:s.story.echo;
+    if(echo&&(!echoReady(s.story)||mark.step>=3)||wind&&(mark.path.length>=4||mark.step>=3))return false;
+    const index=mark.path.length,clue=echo?echoPage(s,mark.path):null;
+    const site=wind?hills[index]:echo?sites[index]:leadTask(s,goal);
     prior=id(s,goal);
-    v={hero,id:prior,phase:'invite',kind:clue?.kind||site.kind,invite:clue?.invite,echo,site,
-      focus,spots:site.spots||[],marks:[],progress:0,points:[],index:e.path.length};
+    v={hero,id:prior,phase:'invite',kind:clue?.kind||site.kind,invite:clue?.invite||site.invite,echo,wind,site,
+      marks:[],points:[],index,partner:wind&&index===3?(mark.path[2]==='1'?'guide':'buddy'):null};
     hero.scent=null;
     return true;
   }
-  // An unsolicited invitation is a bounded sniff and a look back. A tap
-  // consents to the longer walk. Never move a player who is dragging.
+  // An invitation only moves a few steps. Reading a finished task or a letter
+  // has priority. Once a player follows the kite, lead the rest of that trip.
   function offer(dt){
     if(v)return;
     idle+=dt;if(idle<2.6)return;
     idle=0;
-    const s=get(),p=s.story,b=p.bay,q=main();
-    if(prior===id(s,q)||p.ready||b.reply||q.action.startsWith('pier:')&&b.draft)return;
-    const pending=echoReady(p);
-    if(pending&&p.echo.step>=3)return;
-    if(!setup(pending))return;
+    const s=get(),p=s.story,b=p.bay,q=main(),w=p.wind,e=p.echo;
+    if(prior===id(s,q)||p.ready||b.reply||b.draft||e.step>=3||w.step>=3)return;
+    const wind=w.path.length<4&&!e.step&&(w.step||w.path.length||e.path.length&&!echoReady(p));
+    if(!setup(wind?'wind':echoReady(p)))return;
     if(!quiet())v.points=leg(hero,v.site,true);
   }
   function go(){
-    const wait=v.echo?get().story.echo.step===0:!v.paused;
+    const wait=v.wind?!get().story.wind.step:v.echo?!get().story.echo.step:!v.paused;
     v.points=leg(hero,v.site,wait);
     v.pause=wait&&v.points.length>0;
     v.last={x:hero.x,y:hero.y};
     phase('run');signal('sniff');
   }
-  function start(echo){
-    if(!setup(echo))return false;
+  function start(book){
+    if(!setup(book))return false;
     go();return true;
   }
   function step(){
     if(!fresh()){cancel();return;}
     if(v.phase==='invite'||v.phase==='wait')go();
-    else if(v.phase==='search')tap(v.focus);
   }
   function mark(){
     if(distance(hero,v.last)<12)return;
@@ -93,94 +94,78 @@ export function leadWalk({hero,get,main,walk,change,signal,found,arrive,notify,q
   }
   function atEnd(){
     if(v.pause){
-      if(v.echo&&!commit('echoWalk'))return;
-      v.paused=true;phase('wait');return;
+      if((v.echo||v.wind)&&!checkpoint())return;
+      v.paused=true;
+      if(v.partner==='guide')v.points=leg(hero,v.site,false);
+      phase('wait');return;
     }
-    if(!v.echo){const task=v.site;cancel();arrive(task);return;}
-    while(get().story.echo.step<2)if(!commit('echoWalk'))return;
-    v.marks=[];phase('search');
-  }
-  function testSide(i){
-    if(!fresh()||v.phase!=='search'||(i!==0&&i!==1))return false;
-    if(i===v.focus)return true;
-    wrong=.68;signal('sniff');notify('它又闻了闻，转向'+(v.focus?'右':'左')+'边',1150);
-    return false;
-  }
-  function add(kind,n){
-    const before=v.progress;
-    v.progress=brush(v.site.gesture,before,kind,n);
-    if(v.progress>=1){
-      if(!commit('echoFind',{side:v.focus}))return;
-      signal('found');phase('found');hero.dir='down';hero.pose='happy';
-    }else if(before===0||before<.5&&v.progress>=.5)signal('brush');
-  }
-  function tap(i){if(testSide(i))add('tap');}
-  function down(i,pos,pointer){
-    if(testSide(i))touch={pointer,pos,age:0,moved:0};
-  }
-  function move(pos){
-    if(!touch)return;
-    const d=distance(touch.pos,pos);
-    if(d<1)return;
-    touch.moved+=d;touch.pos=pos;
-    add('move',d);
-  }
-  function up(){
-    if(!touch)return;
-    if(v.site.gesture==='tap'||touch.age<.22&&touch.moved<5)add('tap');
-    touch=null;
+    const {site,echo,wind,index}=v;
+    if(!echo&&!wind){cancel();arrive(site);return;}
+    const field=wind?'wind':'echo';
+    while(get().story[field].step<2)if(!checkpoint())return;
+    const receipt=wind?windTicket(get()):echoTicket(get());
+    cancel();
+    encounter(index+(wind?6:0),receipt);
   }
   function update(dt){
     if(!fresh()){cancel();return;}
-    timer+=dt;wrong=Math.max(0,wrong-dt);
+    timer+=dt;
     switch(v.phase){
       case 'invite':
-        if(timer>15){cancel();return;}
+        if(timer>18){cancel();return;}
         if(timer<.65){hero.pose='sniff';hero.dir=v.site.x<hero.x?'left':'right';}
         else if(v.points.length&&timer<1.12){walk(hero,v.points,dt*51);hero.pose='walk';}
         else {hero.dir='down';hero.pose=timer%3<.5?'bow':timer%3<1?'paw':'idle';}
         break;
       case 'run':
-        walk(hero,v.points,dt*(quiet()?112:129));mark();hero.pose='walk';
+        walk(hero,v.points,dt*(quiet()||v.partner==='buddy'?112:v.wind?147:129));mark();hero.pose='walk';
         if(!v.points.length)atEnd();
         break;
       case 'wait':
         hero.dir='down';hero.pose=timer%3<.64?'paw':timer%3<1.16?'bow':'idle';break;
-      case 'search':
-        hero.dir=wrong?(v.focus?'left':'right'):(v.focus?'right':'left');
-        hero.pose=touch||v.progress&&timer%1.6<.42?'dig':timer%2<1.26?'sniff':'idle';
-        if(touch){touch.age+=dt;add('hold',dt);}
-        break;
-      case 'found':
-        hero.pose='happy';
-        if(timer>1.18){cancel();found();}
-        break;
     }
   }
   function tip(){
     if(!v)return null;
-    const name=v.site.name,tag=v.echo?'回声小径 '+(v.index+1)+'/6':'小狗带路';
-    if(v.phase==='invite')return timer<8?cue(v.invite||v.site.text,'点小狗，跟它去'+name):null;
-    if(v.phase==='wait')return cue(tag+' · '+name,'它在等你，点小狗跟上');
-    if(v.phase==='run')return cue(tag,'跟着脚印去'+name,'');
-    if(v.phase==='found')return cue(tag,'它把宝贝叼回来了','');
-    const side=v.focus?'右':'左';
-    const hint=v.site.gesture==='tap'?(v.progress?'再点一下':'轻点两下'):
-      v.site.gesture==='hold'?'按住草丛':v.site.gesture==='pull'?'向外拖一拖':'划开草叶';
-    return cue(name+' · '+v.site.hint,(timer<4&&!v.progress?'看它闻哪边':side+'边草丛')+'，'+hint);
+    const name=v.site.name,tag=v.wind?'风信邮局 '+(v.index+1)+'/4':v.echo?'回声小径 '+(v.index+1)+'/6':'小狗带路';
+    if(v.phase==='invite')return cue(v.invite||v.site.text,'点小狗，跟它去'+name);
+    if(v.phase==='wait')return cue(tag+' · '+name,v.partner?'点任一只，陪豆包出发':'它在等你，点小狗跟上');
+    if(v.partner)return cue(tag,v.partner==='guide'?'豆包在前面带路':'陪豆包慢慢走','');
+    return cue(tag,'跟着脚印去'+name,'');
   }
-  return {cancel,start,step,offer,update,tip,tap,down,move,up,
-    view:()=>v,pointer:()=>touch?.pointer,release(){touch=null;},resetIdle(){idle=0;}};
+  return {cancel,start,step,offer,update,tip,view:()=>v,resetIdle(){idle=0;}};
 }
 
 // Pick the shortest reachable sidestep on open ground. The active dog
 // stays under the player's finger while the neighbour moves out of the way.
-export function asidePoint(p,hero,v){
-  const patches=v.phase==='search'?v.spots:[];
+export function asidePoint(p,hero){
   const options=[];
   for(const [x,y] of [[-36,0],[36,0],[0,38],[0,-60],[-33,34],[33,34],[-36,-40],[36,-40],[-75,0],[75,0]]){
     const q={x:hero.x+x,y:hero.y+y};
-    if(free(q)&&patches.every(a=>distance(a,q)>29))options.push(q);
+    if(free(q))options.push(q);
   }
   return options.sort((a,b)=>distance(a,p)-distance(b,p))[0]||p;
+}
+
+// Follow the navigable route on either side of the player, even on bridges.
+export function postalPartner(hero,view){
+  if(!view?.partner)return null;
+  let p={x:hero.x,y:hero.y},left=32;
+  const forward=view.partner==='guide';
+  const lane=forward?view.points:[...view.marks].reverse();
+  if(view.phase==='run'||view.phase==='wait'){
+    for(const to of lane){
+      const d=distance(p,to);if(!d)continue;
+      const ratio=Math.min(1,left/d);
+      p={x:p.x+(to.x-p.x)*ratio,y:p.y+(to.y-p.y)*ratio};
+      left-=d;if(left<=0)break;
+    }
+  }
+  if(distance(p,hero)<17){
+    const sign=forward?1:-1;
+    const near=[{x:hero.x+sign*31,y:hero.y},{x:hero.x-sign*31,y:hero.y},{x:hero.x,y:hero.y+32}].find(free);
+    if(!near)return null;
+    p=near;
+  }
+  return {...p,dir:view.phase==='run'?hero.dir:p.x<hero.x?'right':'left',pose:view.phase==='run'?'walk':forward?'paw':'bow'};
 }

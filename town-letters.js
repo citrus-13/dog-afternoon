@@ -1,4 +1,4 @@
-import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=paws39';
+import {page,finale,chapterName,stampName,beaconRoute,guides} from './town-story.js?v=wind41';
 import {drawStory} from './town-story-art.js?v=hearth12';
 
 import {homecomingPage,bookLinks} from './town-homecoming.js?v=tide33';

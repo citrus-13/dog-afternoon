@@ -1,5 +1,5 @@
-import {echoReady} from './town-scent-path.js?v=paws39';
-import {page} from './town-story.js?v=paws39';
+import {echoReady} from './town-scent-path.js?v=wind41';
+import {page} from './town-story.js?v=wind41';
 import {duty,mission,starCount} from './town-bay.js?v=tide33';
 import {memoryKey} from './town-bond.js?v=snout14';
 
@@ -92,6 +92,7 @@ export function guidePage(s,skip){
   const row=(action,icon,title,detail,primary='')=>'<button class="row '+primary+'" data-action="tour:'+action+'"><canvas data-icon="'+icon+'"></canvas><span><b>'+escape(title)+'</b><small>'+escape(detail)+'</small></span><i>›</i></button>';
   return '<div class="guidePage">'+row('next','paw',next.stage,next.text,'primary')+
     row('lead','hana','让小狗带路','跟着脚印，等它回头再点它')+
+    row('wind','keepsake-boat','风信邮局 · '+s.story.wind.path.length+'/4',s.story.wind.path.length===4?'读豆包的回信，重走邮路':'追上红风筝，找小邮差')+
     row('trail','keepsake-bell','回声小径 · '+s.story.echo.path.length+'/6',echoReady(s.story)?'它闻到线索了，去看看':'翻看小狗捡回来的东西')+
     (beginning(s)&&!skip?row('story','keepsake-boat','直接开始故事','打开灯塔来信，跳过初见指引'):
       row('story','keepsake-boat','继续故事','读右上角的信，做完任务再拆信'))+

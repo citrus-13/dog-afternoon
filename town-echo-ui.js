@@ -1,6 +1,6 @@
-import {echoPage,echoEnding} from './town-echo.js?v=paws39';
-import {sites,echoReady,echoTicket} from './town-scent-path.js?v=paws39';
-import {drawToken} from './town-lead-art.js?v=paws39';
+import {echoPage,echoEnding} from './town-echo.js?v=wind41';
+import {sites,echoReady,echoTicket} from './town-scent-path.js?v=wind41';
+import {drawToken} from './town-lead-art.js?v=wind41';
 import {drawDog} from './town-dogs.js?v=release10';
 import {keeper} from './town-homecoming-art.js?v=tide33';
 const esc=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -31,7 +31,10 @@ export function trailPage(s,goal,which='book'){
     else{
       html+='<p><b>'+esc(pick.label)+'</b><br>'+esc(pick.reply)+'</p>'+shelf;
       if(!viewing)html+=button('keep',n===6?'拆开最后一封信':'收进绘本','primary');
-      else if(i+1<n)html+=button(i+1,'下一页');
+      else{
+        if(i+1<n)html+=button(i+1,'下一页');
+        html+=button('again'+i,'再玩一次 · '+sites[i].task);
+      }
     }
     return wrap(scene.title,html+journal,{kind:scene.kind,answer:e.path[i],receipt:echoTicket(s)});
   }
@@ -41,6 +44,7 @@ export function trailPage(s,goal,which='book'){
     const i=completed?n-1:n,scene=echoPage(s,e.path.slice(0,i));
     html+='<p>'+esc(e.step>=3?'它还在等你回应。':scene.invite)+'</p>'+next+button('direct',goal.text);
   }else html+='<p>下一处气味<br><b>'+esc(unlock[n])+'</b></p>'+main;
+  if(!available)html+='<button class="row" data-action="wind:book">去风信邮局 · '+p.wind.path.length+'/4</button>';
   return wrap(ending&&!completed?ending.title:'回声小径 · '+n+' / 6',html,{kind:ending?'letter':null,ending:!!ending});
 }
 

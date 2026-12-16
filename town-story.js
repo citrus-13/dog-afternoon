@@ -1,4 +1,5 @@
-import {readEcho} from './town-scent-path.js?v=paws39';
+import {readWind} from './town-wind.js?v=wind41';
+import {readEcho} from './town-scent-path.js?v=wind41';
 import {readBay,bayAction,pierAction,noticeKeeper} from './town-bay.js?v=tide33';
 // The quest listens to successful game events. Opening a scene, losing focus,
 // a rejected action or tapping through a letter cannot complete an errand.
@@ -13,6 +14,7 @@ export function readStory(raw){
     games:int(raw?.games,999999),mail:flags?int(raw?.mail,999999):0,
     last:flags?int(raw?.last,9999999):0};
   story.echo=readEcho(story,raw?.echo);
+  story.wind=readWind(raw?.wind);
   return story;
 }
 const mail=[

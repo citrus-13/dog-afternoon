@@ -2,7 +2,8 @@ import {drawDog} from './town-dogs.js?v=release10';
 import {dailyAdventure,keepsakeCollection,drawKeepsake} from './town-life.js?v=snout14';
 import {drawItem} from './town-items.js?v=release10';
 import {friends,houses,beds,spots,W,H,stream,radius,bridges,trees} from './town-world.js?v=release10';
-import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=paws39';
+import {hills} from './town-wind.js?v=wind41';
+import {names,crops,finds,decor,stage,activeSpots,wish,tasks,scarves,scarfReady} from './town-state.js?v=wind41';
 
 import {neighborLabel} from './town-neighbors.js?v=hearth12';
 const dog=id=>id==='hana'||friends.some(f=>f.id===id);
@@ -104,6 +105,7 @@ export function panel(kind,s,i,now,canSave){
       note(canSave?'进度自动保存在本机':'暂时无法存档，离开后进度可能丢失')+
       '<div class="pair phoneActions">'+button('account','diary','账号与存档')+button('install','home','安装与离线')+'</div>'];
     case 'map':return ['尾巴镇', '<canvas id="atlas" width="272" height="208" aria-label="小镇全景"></canvas>'+
+      '<button class="row" data-action="wind:book">风信邮局 · '+s.story.wind.path.length+'/4</button>'+
       '<div class="pair">'+button('rail','keepsake-bell','星夜小火车')+button('rail:play','ball','游乐场')+'</div>'+
       '<div class="pair">'+button('story','keepsake-boat','灯塔来信')+button('glow','keepsake-bell','提灯引萤')+'</div>'+
       button('hide','paw','捉迷藏',s.life.seekWins?'完成 '+s.life.seekWins+' 局':'一起找朋友','row primary')+
@@ -172,6 +174,11 @@ export function atlas(canvas,s,hero,npcs){
   for(const p of beds)mark(p.x,p.y,8,8,'#c2874a');
   for(const p of houses)drawItem(g,p.id==='home'?'kennel':'biscuit',Math.round(p.x/3),Math.round((p.y-36)/3));
   for(const i of activeSpots(s))mark(spots[i].x,spots[i].y,6,6,'#fff5bf');
+  for(const [j,p] of hills.entries()){
+    if(j>s.story.wind.path.length)continue;
+    mark(p.x,p.y-21,10,9,'#744331');mark(p.x,p.y-22,8,7,'#ffecaf');
+    mark(p.x,p.y-22,4,3,j===s.story.wind.path.length?'#db452e':'#538a6b');
+  }
   for(const o of [...npcs,hero]){
     g.save();g.translate(Math.round(o.x/3),Math.round(o.y/3));g.scale(.75,.75);drawDog(g,o.id,0,0);g.restore();
   }
